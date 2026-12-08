@@ -3,6 +3,7 @@ import {
     completeMessageAttachment,
     createMessageAttachmentReadUrl,
     createMessageAttachmentUploadIntent,
+    getMessageAttachmentTranscript,
 } from '../services/attachmentApplication.service';
 import { AppError } from '../utils/AppError';
 
@@ -41,6 +42,14 @@ export async function createReadUrl(req: Request, res: Response, next: NextFunct
     try {
         const result = await createMessageAttachmentReadUrl(actor(req), req.params.id as string);
         res.json(result);
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function getTranscript(req: Request, res: Response, next: NextFunction) {
+    try {
+        res.set('Cache-Control', 'no-store').json(await getMessageAttachmentTranscript(actor(req), req.params.id as string));
     } catch (error) {
         next(error);
     }

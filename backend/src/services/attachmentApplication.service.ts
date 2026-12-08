@@ -244,6 +244,30 @@ export async function createMessageAttachmentReadUrl(actorUserId: string, attach
     };
 }
 
+/**
+ * What an audio says, for someone allowed to hear it (the same check as
+ * playing it). pending while the server is still writing it out.
+ */
+export async function getMessageAttachmentTranscript(actorUserId: string, attachmentId: string) {
+    const { data, error } = await supabaseAdmin.rpc('authorize_message_attachment_read', {
+        p_attachment_id: attachmentId,
+        p_actor_user_id: actorUserId,
+    });
+    if (error) throw attachmentError(error, 'Unable to authorize attachment read');
+    if (!rpcRow(data)) throw new AppError('Attachment is unavailable or unauthorized', 403);
+
+    const { data: row, error: readError } = await supabaseAdmin
+        .from('audio_transcriptions')
+        .select('status, transcript_text')
+        .eq('attachment_id', attachmentId)
+        .maybeSingle();
+    if (readError) throw new AppError('Unable to read transcript', 502);
+    const text = typeof row?.transcript_text === 'string' ? row.transcript_text.trim() : '';
+    if (row?.status === 'completed' && text) return { status: 'completed' as const, text };
+    if (!row || row.status === 'pending' || row.status === 'processing') return { status: 'pending' as const, text: null };
+    return { status: 'unavailable' as const, text: null };
+}
+
 export async function registerLegacyMessageAttachment(input: {
     actorUserId: string;
     conversationId: string;

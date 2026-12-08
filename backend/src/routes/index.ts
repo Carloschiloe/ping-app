@@ -347,6 +347,14 @@ router.post(
     attachmentController.createReadUrl
 );
 
+// Driving mode: the words of an audio the person can already play.
+router.get(
+    '/attachments/:id/transcript',
+    requireAuth,
+    validateRequest(attachmentSchema.attachmentIdSchema),
+    attachmentController.getTranscript
+);
+
 // AI (legacy — coexiste con el asistente de /agent/turn)
 router.post('/ai/summarize', requireAuth, requirePlan, aiController.summarize);
 
