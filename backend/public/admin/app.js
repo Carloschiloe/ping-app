@@ -696,7 +696,7 @@
   }
 
   // ---------- Gastos ----------
-  var FEATURES = { asistente: 'Asistente Vorian (texto)', voz_en_vivo: 'Asistente por voz', voz_transcripcion: 'Voz: entender lo que dices', transcripcion: 'Notas de voz y llamadas', resumen_chat: 'Resúmenes de chats', resumen_llamada: 'Resúmenes de llamadas', compromisos: 'Detectar compromisos', muestra_voz: 'Muestras de voz del panel', reunion_transcripcion: 'Reuniones: pasar a texto', reunion_resumen: 'Reuniones: resumen y compromisos' };
+  var FEATURES = { asistente: 'Asistente Vorian (texto)', voz_en_vivo: 'Asistente por voz', voz_transcripcion: 'Voz: entender lo que dices', transcripcion: 'Notas de voz y llamadas', resumen_chat: 'Resúmenes de chats', resumen_llamada: 'Resúmenes de llamadas', compromisos: 'Detectar compromisos', muestra_voz: 'Muestras de voz del panel', reunion_transcripcion: 'Reuniones: pasar a texto', reunion_resumen: 'Reuniones: resumen y compromisos', voz_conducir: 'Modo conducir: voz de Vorian' };
   function usd(v) {
     v = Number(v || 0);
     var digits = v === 0 ? 2 : v < 0.01 ? 4 : v < 0.1 ? 3 : 2;

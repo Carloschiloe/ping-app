@@ -18,7 +18,8 @@ export type AiFeature =
     | 'compromisos'
     | 'muestra_voz'
     | 'reunion_transcripcion'
-    | 'reunion_resumen';
+    | 'reunion_resumen'
+    | 'voz_conducir';
 
 // US dollars per 1M tokens (whisper: per minute), from
 // developers.openai.com/api/docs/pricing, November 2026.
@@ -39,6 +40,10 @@ export const PRICES: Record<string, Price> = {
     // Meeting transcription (ai.google.dev/gemini-api/docs/pricing, 2026-11-15).
     'gemini-3.1-flash-lite': { input: 0.25, cached: 0.025, output: 1.5, audioInput: 0.5 },
     'gemini-3.8-live': { input: 0.75, cached: 0.075, output: 4.5, audioInput: 3, audioOutput: 12, audioCached: 0.3 },
+    // Vorian's voice for driving mode phrases. Estimated from Google's
+    // earlier flash TTS price (US$0.50 text in, US$10 audio out per 1M);
+    // check ai.google.dev/gemini-api/docs/pricing before relying on it.
+    'gemini-3.8-flash-tts': { input: 0.5, cached: 0.5, output: 10, audioOutput: 10 },
     // Spoken output, priced by the minute of audio.
     'gpt-4o-mini-tts': { input: 0, cached: 0, output: 0, perMinute: 0.015 },
 };
