@@ -3,6 +3,7 @@ import { generateTraceId } from '../utils/overdueTrace';
 import { AgentVoiceError, transcribeAgentVoiceCapture } from '../services/agentVoice.service';
 import { TranscriptionProviderError } from '../services/transcription.service';
 import { AppError } from '../utils/AppError';
+import { MAX_SPOKEN_CHARS, speakAsVorian } from '../services/vorianSpeech.service';
 import { publicErrorMessage } from '../utils/safeError';
 
 export function agentVoiceRawBodyError(error: any, _req: Request, res: Response, next: NextFunction): void {
@@ -67,5 +68,25 @@ export async function transcribe(req: Request, res: Response): Promise<void> {
             return;
         }
         res.status(502).json({ error: 'transcription_failed' });
+    }
+}
+
+/** POST /agent/voice/say — one short phrase in Vorian's voice (WAV), for driving mode. */
+export async function say(req: Request, res: Response): Promise<void> {
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!text || text.length > MAX_SPOKEN_CHARS) {
+        res.status(400).json({ error: 'invalid_text' });
+        return;
+    }
+    try {
+        const { audio, voice } = await speakAsVorian(text, req.user!.id);
+        res.status(200)
+            .set('Content-Type', 'audio/wav')
+            .set('Cache-Control', 'no-store')
+            .set('X-Vorian-Voice', voice)
+            .send(audio);
+    } catch {
+        // The phone falls back to its own reader; nothing else to say here.
+        res.status(503).json({ error: 'voice_unavailable' });
     }
 }
