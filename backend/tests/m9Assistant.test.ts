@@ -25,6 +25,7 @@ import type {
     AssistantModelResponse,
     AssistantTurnOutput,
 } from '../src/services/assistant/assistantTypes';
+import { sameCommitmentTitle } from '../src/services/assistant/assistantTools';
 import { BenchWorld } from './support/m9BenchWorld';
 import { BENCH_ACTOR, BENCH_NOW, BENCH_TIMEZONE } from './fixtures/m9AssistantBench';
 
@@ -549,5 +550,74 @@ describe('M9 assistant — the agenda around today arrives already looked up', (
         expect(output.trace).toHaveLength(0);
         // Looked up is not used: nothing shows as a source of the answer.
         expect(output.citations).toHaveLength(0);
+    });
+});
+
+describe('M9 assistant — "ya está agendado" only at the very same date and time', () => {
+    const EMI = 'dddddddd-0000-4000-8000-0000000000e1';
+    function withEmi(chat: Conversation, dueAt: string): void {
+        chat.world.commitments.push({
+            id: EMI, title: 'Ver a Emi', dueAt, status: 'accepted',
+            ownerUserId: BENCH_ACTOR, assignedToUserId: BENCH_ACTOR, entityType: 'commitment',
+        } as any);
+    }
+
+    it('an old "Ver a Emi" that already passed does not stop a new one tomorrow', async () => {
+        const chat = new Conversation();
+        withEmi(chat, '2026-10-30T21:00:00.000Z'); // viernes 30, 18:00: ya pasó, sigue abierta
+        const output = await chat.say('Emi: «Mamá, ¿vas a venir a verme mañana a las seis?»', [
+            [['propose_create_commitment', { title: 'Ver a Emi', due: '2026-11-01T18:00', kind: 'meeting', person: null, with: null }]],
+            'NUNCA SE USA',
+        ], { channel: 'voice' });
+        const result = toolResults(output)[0];
+        expect(result.already_scheduled).toBeUndefined();
+        expect(result.status).toBe('waiting_for_user_confirmation');
+        expect(output.answer).toContain('domingo 1 de noviembre a las 18:00');
+    });
+
+    it('another meeting at that same hour today is not the same one', async () => {
+        const chat = new Conversation();
+        // «Reunión con Ana sobre el presupuesto» es hoy a las 18:00.
+        const output = await chat.say('agenda ver a Emi hoy a las seis', [
+            [['propose_create_commitment', { title: 'Ver a Emi', due: '2026-10-31T18:00', kind: 'meeting', person: null, with: null }]],
+            'NUNCA SE USA',
+        ], { channel: 'voice' });
+        expect(toolResults(output)[0].status).toBe('waiting_for_user_confirmation');
+    });
+
+    it('the same meeting at the same date and time is told as already scheduled, with its real day', async () => {
+        const chat = new Conversation();
+        withEmi(chat, '2026-11-01T21:00:00.000Z'); // domingo 1, 18:00
+        const output = await chat.say('Emi: «Mamá, ¿vas a venir a verme mañana a las seis?»', [
+            [['propose_create_commitment', { title: 'Visita a Emi', due: '2026-11-01T18:00', kind: 'meeting', person: null, with: null }]],
+            (messages) => {
+                const last = JSON.parse(String(messages[messages.length - 1].content));
+                return `Ya tienes «${last.title}» ${last.when}.`;
+            },
+        ], { channel: 'voice' });
+        const result = toolResults(output)[0];
+        expect(result).toMatchObject({ already_scheduled: true, title: 'Ver a Emi' });
+        expect(result.when).toContain('domingo 1 de noviembre a las 18:00');
+        expect(output.memory.actions).toHaveLength(0);
+        expect(output.answer).toBe(`Ya tienes «Ver a Emi» ${result.when}.`);
+    });
+
+    it('the same title an hour apart is a new one', async () => {
+        const chat = new Conversation();
+        withEmi(chat, '2026-11-01T21:00:00.000Z');
+        const output = await chat.say('agenda ver a Emi mañana a las 7', [
+            [['propose_create_commitment', { title: 'Ver a Emi', due: '2026-11-01T19:00', kind: 'meeting', person: null, with: null }]],
+            'NUNCA SE USA',
+        ]);
+        expect(toolResults(output)[0].status).toBe('waiting_for_user_confirmation');
+    });
+
+    it('tells titles of the same thing apart from different things', () => {
+        expect(sameCommitmentTitle('Ver a Emi', 'Visita a Emi')).toBe(true);
+        expect(sameCommitmentTitle('Reunión con Emi', 'ver a emi')).toBe(true);
+        expect(sameCommitmentTitle('Ver a Emi', 'Presentación de Sofía')).toBe(false);
+        expect(sameCommitmentTitle('Reunión con Ana', 'Reunión con Pedro')).toBe(false);
+        expect(sameCommitmentTitle('reunión', 'Reunión')).toBe(true);
+        expect(sameCommitmentTitle('reunión', 'llamada')).toBe(false);
     });
 });

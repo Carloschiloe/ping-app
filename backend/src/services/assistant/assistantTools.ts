@@ -198,6 +198,50 @@ function buildStep(toolId: string, operation: string, args: Record<string, unkno
     };
 }
 
+// Words that say what kind of thing it is, not which one: two meetings that
+// share only these are not the same meeting.
+const GENERIC_TITLE_WORDS = new Set([
+    'a', 'al', 'con', 'de', 'del', 'el', 'en', 'la', 'las', 'lo', 'los', 'mi', 'para', 'por', 'que', 'su', 'tu', 'un', 'una', 'y',
+    'ver', 'reunion', 'reunirse', 'junta', 'cita', 'llamada', 'llamar', 'hablar', 'visita', 'visitar', 'ir',
+]);
+
+function titleWords(title: string): Set<string> {
+    const folded = title.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    return new Set(folded.split(/[^a-z0-9ñ]+/).filter((word) => word && !GENERIC_TITLE_WORDS.has(word)));
+}
+
+/** Two titles name the same thing: they share a telling word, or have none and read the same. */
+export function sameCommitmentTitle(a: string, b: string): boolean {
+    const left = titleWords(a);
+    const right = titleWords(b);
+    if (left.size === 0 && right.size === 0) {
+        return a.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') === b.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    }
+    for (const word of left) if (right.has(word)) return true;
+    return false;
+}
+
+/**
+ * An open commitment of the user's that already is this one: a like title at
+ * the very same date and time. One on another day or at another hour (an old
+ * "Ver a Emi" that already passed) is not it, and does not stop a new one.
+ */
+async function sameTimeTwin(title: string, dueAt: string, ctx: AssistantToolContext): Promise<AssistantCommitment | null> {
+    const at = new Date(dueAt).getTime();
+    const minute = 60 * 1000;
+    try {
+        const near = await ctx.data.listCommitments({
+            from: new Date(at - minute).toISOString(), to: new Date(at + minute).toISOString(), statuses: OPEN, limit: 40,
+        });
+        return near.find((item) => item.entityType === 'commitment'
+            && item.dueAt !== null
+            && Math.abs(new Date(item.dueAt).getTime() - at) < minute
+            && sameCommitmentTitle(item.title, title)) ?? null;
+    } catch {
+        return null;
+    }
+}
+
 async function propose(
     ctx: AssistantToolContext,
     toolName: string,
@@ -381,6 +425,15 @@ const handlers: Record<string, ToolHandler> = {
             who = ` para ${person.name}`;
         }
         const title = String(args.title ?? '').trim();
+        const twin = await sameTimeTwin(title, dueAt as string, ctx);
+        if (twin) {
+            return {
+                already_scheduled: true,
+                title: twin.title,
+                when: describeLocal(twin.dueAt!, ctx.timezone),
+                instruction: 'Nothing was proposed: the user already has this, open, at this same date and time. In one short sentence tell them it is already on their agenda, saying its title and the day and time from "when" exactly; do not ask to schedule it.',
+            };
+        }
         const what = type === 'meeting' ? 'la reunión ' : '';
         return propose(ctx, 'propose_create_commitment', 'create_commitment', 'create_personal_commitment',
             { title, dueAt, responsiblePersonId, conversationId, type },
