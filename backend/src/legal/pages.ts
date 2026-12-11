@@ -5,7 +5,7 @@
 
 export const LEGAL_OWNER = 'Marvex';
 export const LEGAL_CONTACT = 'contacto@marvex.cl';
-const UPDATED = '5 de noviembre de 2026';
+const UPDATED = '10 de diciembre de 2026';
 
 function page(title: string, body: string): string {
     return `<!doctype html>
@@ -59,12 +59,13 @@ export const PRIVACY_PAGE = page('Política de privacidad', `
 <ul>
   <li>Prestarte el servicio de mensajería, llamadas, compromisos y asistente: es necesario para cumplir el contrato que aceptas al usar Vorian.</li>
   <li>Contactos, micrófono, cámara, ubicación y calendario: solo con tu consentimiento, que puedes retirar en cualquier momento desde los ajustes del teléfono o de la app.</li>
+  <li>Modo conducir: solo mientras tú lo enciendes, Vorian sigue escuchando con la pantalla bloqueada para que puedas hablarle sin tocar el teléfono. Se ve un aviso permanente mientras está activo y se apaga cuando tú lo detienes.</li>
   <li>Proteger la cuenta, prevenir abusos y revisar denuncias: interés legítimo en mantener un servicio seguro.</li>
   <li>Cumplir obligaciones legales cuando una autoridad competente lo requiera.</li>
 </ul>
 
 <h2>4. Inteligencia artificial</h2>
-<p>Vorian usa un servicio de inteligencia artificial (OpenAI) para resumir chats, detectar compromisos, transcribir notas de voz y responder lo que le preguntas. Solo se envía el contenido necesario para cada tarea. Según las condiciones de ese proveedor, estos datos no se usan para entrenar sus modelos. Las respuestas de Vorian pueden contener errores: revísalas antes de actuar. Vorian no toma por sí sola decisiones que produzcan efectos jurídicos sobre ti. Puedes denunciar cualquier respuesta inadecuada desde la propia app.</p>
+<p>Vorian usa servicios de inteligencia artificial (OpenAI y Google Gemini) para resumir chats, detectar compromisos, transcribir notas de voz, responder lo que le preguntas y conversar contigo por voz. Solo se envía el contenido necesario para cada tarea. Según las condiciones de esos proveedores, estos datos no se usan para entrenar sus modelos. Las respuestas de Vorian pueden contener errores: revísalas antes de actuar. Vorian no toma por sí sola decisiones que produzcan efectos jurídicos sobre ti. Puedes denunciar cualquier respuesta inadecuada desde la propia app.</p>
 
 <h2>5. Con quién se comparten</h2>
 <p>Tus mensajes los ven las personas de cada chat. Además, usamos proveedores que tratan datos por encargo nuestro y solo para prestar el servicio:</p>
@@ -72,6 +73,7 @@ export const PRIVACY_PAGE = page('Política de privacidad', `
   <li>Supabase (base de datos, archivos e inicio de sesión).</li>
   <li>Render (servidor de la aplicación).</li>
   <li>OpenAI (funciones de inteligencia artificial).</li>
+  <li>Google (conversación por voz con Vorian y su voz hablada, mediante Gemini).</li>
   <li>Agora (llamadas de voz y video).</li>
   <li>Expo (envío de avisos al teléfono).</li>
   <li>Google, solo si conectas tu calendario.</li>
