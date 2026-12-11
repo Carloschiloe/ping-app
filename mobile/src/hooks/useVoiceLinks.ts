@@ -9,17 +9,19 @@ import { syncBriefingAlarm } from '../utils/briefingAlarm';
 // Ways into the live voice from outside the app:
 //  - ping://briefing: the summary alarm rang; Vorian says the day out loud.
 //  - ping://voz: the "Hablar con Vorian" shortcut on the app icon.
+//  - ping://conducir: the "Modo conducir" shortcut and its notification.
 // Also keeps the phone's summary alarm in step with Ajustes on every start.
 
-export function voiceLinkKind(url: string | null | undefined): 'briefing' | 'voice' | null {
+export function voiceLinkKind(url: string | null | undefined): 'briefing' | 'voice' | 'driving' | null {
     if (!url) return null;
     const clean = url.split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase();
     if (clean === 'ping://briefing') return 'briefing';
     if (clean === 'ping://voz') return 'voice';
+    if (clean === 'ping://conducir') return 'driving';
     return null;
 }
 
-export function openVoiceFromLink(navigationRef: any, kind: 'briefing' | 'voice'): void {
+export function openVoiceFromLink(navigationRef: any, kind: 'briefing' | 'voice' | 'driving'): void {
     const go = (attempt: number) => {
         const nav = navigationRef?.current ?? navigationRef;
         if (!nav?.isReady?.()) {
@@ -27,6 +29,10 @@ export function openVoiceFromLink(navigationRef: any, kind: 'briefing' | 'voice'
             return;
         }
         try {
+            if (kind === 'driving') {
+                nav.navigate('Driving');
+                return;
+            }
             nav.navigate('Main', {
                 screen: 'Chats',
                 params: {

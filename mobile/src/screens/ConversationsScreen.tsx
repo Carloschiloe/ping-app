@@ -407,6 +407,15 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                         </View>
                         <View style={styles.headerActions}>
                             <Pressable
+                                onPress={() => { Haptics.selectionAsync(); (navigation as any).navigate('Driving'); }}
+                                accessibilityRole="button"
+                                accessibilityLabel="Modo conducir"
+                            >
+                                <Glass style={styles.iconButton}>
+                                    <Ionicons name="car-sport-outline" size={21} color={colors.text} />
+                                </Glass>
+                            </Pressable>
+                            <Pressable
                                 onPress={() => { Haptics.selectionAsync(); handleOpenCreateSheet(); }}
                                 accessibilityRole="button"
                                 accessibilityLabel="Crear nuevo chat o grupo"

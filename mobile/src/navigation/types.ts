@@ -91,6 +91,7 @@ export type RootStackParamList = {
     CompleteProfile: undefined;
     PasswordRecovery: undefined;
     IncomingCall: any;
+    Driving: undefined;
     Call: {
         conversationId: string;
         otherUser?: any | null;

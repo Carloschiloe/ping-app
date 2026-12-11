@@ -31,8 +31,17 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     },
 });
 
+// Driving mode keeps working with the screen locked, so the session must
+// keep renewing itself there too.
+let keptAlive = false;
+export function setSessionKeptAlive(on: boolean): void {
+    keptAlive = on;
+    if (on) supabase.auth.startAutoRefresh();
+    else if (AppState.currentState !== 'active') supabase.auth.stopAutoRefresh();
+}
+
 AppState.addEventListener('change', (state) => {
-    if (state === 'active') {
+    if (state === 'active' || keptAlive) {
         supabase.auth.startAutoRefresh();
     } else {
         supabase.auth.stopAutoRefresh();

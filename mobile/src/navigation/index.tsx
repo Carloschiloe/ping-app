@@ -37,6 +37,7 @@ import { hasSeenWelcome, markWelcomeSeen } from '../utils/welcome';
 import { loadAppSoundsPreference } from '../utils/appSounds';
 import CallScreen from '../screens/CallScreen';
 import IncomingCallScreen from '../screens/IncomingCallScreen';
+import DrivingScreen from '../screens/DrivingScreen';
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const ConversationsStackNav = createNativeStackNavigator<ConversationsStackParamList>();
@@ -208,6 +209,11 @@ export const AppNavigator = () => {
                 <RootStack.Screen
                     name="IncomingCall"
                     component={IncomingCallScreen}
+                    options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+                />
+                <RootStack.Screen
+                    name="Driving"
+                    component={DrivingScreen}
                     options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
                 />
                 <RootStack.Screen

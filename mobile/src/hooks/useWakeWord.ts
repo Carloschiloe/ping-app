@@ -77,15 +77,19 @@ export function useWakeWord(navigationRef: any) {
 
         const subscriptions = [
             ExpoSpeechRecognitionModule.addListener('result', (event: any) => {
+                // Driving mode listens with the same recogniser; its answers are not "Hola Vorian".
+                if (!listening) return;
                 failures = 0;
                 const heard = (event?.results ?? []).map((r: any) => r?.transcript ?? '').join(' ');
                 if (isWakePhrase(heard)) openVoice();
             }),
             ExpoSpeechRecognitionModule.addListener('end', () => {
+                if (!listening) return;
                 listening = false;
                 scheduleRestart(RESTART_MS);
             }),
             ExpoSpeechRecognitionModule.addListener('error', (event: any) => {
+                if (!listening) return;
                 listening = false;
                 if (lastTriedOnDevice && isMissingLanguage(event)) {
                     useOnDevice = false;
