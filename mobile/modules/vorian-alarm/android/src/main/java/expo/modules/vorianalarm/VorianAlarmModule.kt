@@ -8,6 +8,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -16,6 +17,50 @@ class VorianAlarmModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("VorianAlarm")
+
+    Events("onDrivingSpeechDone", "onDrivingPlaybackDone", "onDrivingStopped", "onDrivingTimer")
+
+    OnCreate {
+      DrivingVoice.emit = { name, body -> this@VorianAlarmModule.sendEvent(name, body) }
+    }
+
+    OnDestroy {
+      DrivingVoice.emit = null
+    }
+
+    // --- Driving mode: Vorian talks and listens with the screen locked. ---
+
+    /** Starts the driving service (its notification) and the phone's voice. */
+    Function("startDriving") {
+      DrivingVoice.init(context)
+      DrivingService.start(context)
+    }
+
+    Function("stopDriving") {
+      DrivingVoice.shutdown()
+      DrivingService.stop(context)
+    }
+
+    Function("isDriving") { DrivingService.running }
+
+    Function("drivingSpeak") { text: String, id: String -> DrivingVoice.speak(text, id) }
+
+    Function("drivingStopSpeaking") { DrivingVoice.stopSpeaking() }
+
+    Function("drivingPlay") { url: String, id: String -> DrivingVoice.play(url, id) }
+
+    Function("drivingRoute") { DrivingVoice.route() }
+
+    AsyncFunction("drivingBeginDialog") { useCarMic: Boolean, promise: Promise ->
+      DrivingVoice.beginDialog(useCarMic) { route -> promise.resolve(route) }
+    }
+
+    Function("drivingEndDialog") { DrivingVoice.endDialog() }
+
+    /** A timer that also runs with the screen locked; ends with onDrivingTimer { id }. */
+    Function("drivingStartTimer") { id: String, ms: Double -> DrivingVoice.startTimer(id, ms.toLong()) }
+
+    Function("drivingClearTimer") { id: String -> DrivingVoice.clearTimer(id) }
 
     /** Saves the summary time and days and sets the next alarm. Returns its time in ms, or null. */
     Function("configureBriefing") { enabled: Boolean, hour: Int, minute: Int, days: List<Int>, title: String, body: String ->
@@ -57,7 +102,13 @@ class VorianAlarmModule : Module() {
           .setIcon(Icon.createWithResource(context, android.R.drawable.ic_btn_speak_now))
           .setIntent(intent)
           .build()
-        manager.dynamicShortcuts = listOf(shortcut)
+        val driving = ShortcutInfo.Builder(context, "vorian_driving")
+          .setShortLabel("Modo conducir")
+          .setLongLabel("Modo conducir")
+          .setIcon(Icon.createWithResource(context, android.R.drawable.ic_menu_directions))
+          .setIntent(Intent(Intent.ACTION_VIEW, Uri.parse("ping://conducir")).setPackage(context.packageName))
+          .build()
+        manager.dynamicShortcuts = listOf(shortcut, driving)
         true
       } else {
         false

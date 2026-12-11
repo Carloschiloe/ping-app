@@ -13,3 +13,15 @@ mobile/.expo/
 *.apk
 *.aab
 *.log
+# Company media and local tests next to the app: never uploaded (the commercial alone is ~40 GB).
+/comercial-lanzamiento
+/prueba-voz-google
+/video-bienvenida
+/app-para-probar
+.env
+**/.env
+**/.env.*
+!**/.env.example
+**/credentials.json
+**/*.jks
+**/credentials/

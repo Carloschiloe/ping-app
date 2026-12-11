@@ -21,6 +21,10 @@ const blockedPermissions = [
 
 export default ({ config }: ConfigContext): ExpoConfig => {
     const m8LiveVoiceEnabled = process.env.EXPO_PUBLIC_M8_LIVE_VOICE_ENABLED === 'true';
+    // «Vorian Prueba»: a separate app installed next to the real one, to try
+    // new phone features before the owner approves the real build. It never
+    // replaces the installed Vorian and has no push notifications.
+    const testVariant = process.env.APP_VARIANT === 'prueba';
     const base = appJson.expo as ExpoConfig;
     const plugins = (base.plugins || []).filter((plugin) => {
         const name = Array.isArray(plugin) ? plugin[0] : plugin;
@@ -30,8 +34,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     return {
         ...config,
         ...base,
-        name: 'Vorian',
-        version: '1.0.5',
+        name: testVariant ? 'Vorian Prueba' : 'Vorian',
+        version: '1.0.6',
         runtimeVersion: { policy: 'appVersion' },
         updates: {
             url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
@@ -59,16 +63,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ],
         android: {
             ...base.android,
-            package: 'com.carloschiloe.ping',
+            package: testVariant ? 'com.carloschiloe.ping.prueba' : 'com.carloschiloe.ping',
             // Notifications on Android travel through Firebase (FCM). The file
             // comes from the Firebase console; without it no push arrives.
-            ...(existsSync(join(__dirname, 'google-services.json')) ? { googleServicesFile: './google-services.json' } : {}),
+            ...(!testVariant && existsSync(join(__dirname, 'google-services.json')) ? { googleServicesFile: './google-services.json' } : {}),
             // Chats and the session never go to Google Drive backups.
             allowBackup: false,
             // Native permission changes require a real Android update. Keep
             // the production version code monotonic so the final APK can be
             // installed over the current production baseline.
-            versionCode: 21,
+            versionCode: 22,
             // Contacts and camera are read/capture capabilities used by the
             // product. Media selection itself uses Android's system picker and
             // must not request READ_MEDIA_* permissions.

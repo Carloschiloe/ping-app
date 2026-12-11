@@ -1,0 +1,753 @@
+import { Platform } from 'react-native';
+import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
+import { drivingNative, hasDrivingMode, type DrivingRoute } from '../../modules/vorian-alarm';
+import { Directory, File, Paths } from 'expo-file-system';
+import { API_URL, apiClient, getAuthHeaders } from '../api/client';
+import { supabase, setSessionKeptAlive } from '../lib/supabase';
+import { resolveAttachmentUrl, resolvePrivateFileUrl } from '../lib/privateFiles';
+import { resolveMessageAttachmentPresentation, resolveMessageContent, resolvableAttachmentId } from './messageCompat';
+import { setMicBusy } from './micBusy';
+import { createDrivingClock, type ClockHandle } from './drivingClock';
+import { getDeviceTimeZone } from './timeZone';
+import {
+    announcement, ASK_WHAT_TO_SAY, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName,
+    forSpeech, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
+    saidNothingToSchedule, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
+} from './drivingScript';
+
+// Driving mode. Turned on before driving; then the phone goes away with the
+// screen locked. When someone writes in Vorian, Vorian says who it is,
+// offers to read the message or play the audio, proposes to schedule what
+// can become a commitment and offers to reply. Every change (a reply sent,
+// a commitment created) goes through Vorian's own brain, which proposes it
+// and runs it only after the person's "sí". "Después" leaves it for later.
+
+export type DrivingPhase = 'off' | 'idle' | 'speaking' | 'listening' | 'thinking' | 'playing';
+
+export type DrivingState = {
+    phase: DrivingPhase;
+    /** What Vorian said or is saying. */
+    line: string;
+    /** What Vorian last understood from the person. */
+    heard: string;
+    route: DrivingRoute;
+    /** People whose messages were left for later. */
+    later: string[];
+    error: string | null;
+};
+
+const initial: DrivingState = { phase: 'off', line: '', heard: '', route: 'phone', later: [], error: null };
+let state: DrivingState = initial;
+const listeners = new Set<(next: DrivingState) => void>();
+
+function update(patch: Partial<DrivingState>): void {
+    state = { ...state, ...patch };
+    listeners.forEach((listener) => listener(state));
+}
+
+export const getDrivingState = () => state;
+export function onDrivingState(listener: (next: DrivingState) => void): () => void {
+    listeners.add(listener);
+    return () => { listeners.delete(listener); };
+}
+export const drivingModeAvailable = () => hasDrivingMode();
+
+// Every wait in driving mode uses this clock: the app's own timers stop while
+// the screen is locked, and this one keeps going (see drivingClock.ts).
+const clock = createDrivingClock(drivingNative);
+
+// --- Saying, playing and hearing, one at a time ---
+
+let sequence = 0;
+const nextId = (prefix: string) => `${prefix}-${Date.now()}-${++sequence}`;
+
+function waitFor(event: 'onDrivingSpeechDone' | 'onDrivingPlaybackDone', id: string, timeoutMs: number): Promise<boolean> {
+    return new Promise((resolve) => {
+        let finished = false;
+        const finish = (ok: boolean) => {
+            if (finished) return;
+            finished = true;
+            clock.cancel(timer);
+            off();
+            resolve(ok);
+        };
+        const off = drivingNative.on(event, (body) => { if (body?.id === id) finish(body?.ok !== false); });
+        const timer = clock.later(() => finish(false), timeoutMs);
+        cancelCurrent = () => finish(false);
+    });
+}
+let cancelCurrent: (() => void) | null = null;
+
+// --- Vorian's own voice ---
+// Every phrase is spoken with the same voice as the assistant: the server
+// makes it and the phone keeps it, so a fixed phrase is asked for once.
+// Without internet, or if it takes too long, the phone's reader says it.
+
+const VOICE_WAIT_MS = 7000;
+const FIXED_PHRASES = [START_LINE, START_LINE_BLUETOOTH_MUSIC, END_LINE, ASK_WHAT_TO_SAY, LEAVE_FOR_LATER, DONE, 'Bueno.'];
+
+function voiceFolder(): Directory {
+    const folder = new Directory(Paths.cache, 'vorian-voz');
+    if (!folder.exists) folder.create({ intermediates: true });
+    return folder;
+}
+
+function phraseKey(text: string): string {
+    let a = 5381;
+    let b = 52711;
+    for (let i = 0; i < text.length; i += 1) {
+        const c = text.charCodeAt(i);
+        a = ((a << 5) + a) ^ c;
+        b = ((b << 5) + b) ^ c;
+    }
+    return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}${text.length}`;
+}
+
+/** The phrase in Vorian's voice, as a file on the phone; null when not available. */
+async function vorianVoice(spoken: string): Promise<string | null> {
+    try {
+        const folder = voiceFolder();
+        const clip = new File(folder, `${phraseKey(spoken)}.wav`);
+        if (clip.exists && (clip.size ?? 0) > 100) return clip.uri;
+        const controller = new AbortController();
+        const timer = clock.later(() => controller.abort(), VOICE_WAIT_MS);
+        try {
+            const res = await fetch(`${API_URL.replace(/\/$/, '')}/agent/voice/say`, {
+                method: 'POST',
+                headers: await getAuthHeaders(),
+                body: JSON.stringify({ text: spoken }),
+                signal: controller.signal,
+            });
+            if (!res.ok) return null;
+            // When the owner picks another voice in the panel, the kept phrases go.
+            const voice = res.headers.get('x-vorian-voice') ?? '';
+            const marker = new File(folder, 'voz.txt');
+            const keptVoice = marker.exists ? marker.textSync() : '';
+            if (voice && keptVoice !== voice) {
+                for (const entry of folder.list()) entry.delete();
+                const fresh = new File(folder, 'voz.txt');
+                fresh.create();
+                fresh.write(voice);
+            }
+            const bytes = new Uint8Array(await res.arrayBuffer());
+            if (bytes.length < 100) return null;
+            const target = new File(folder, `${phraseKey(spoken)}.wav`);
+            if (target.exists) target.delete();
+            target.create();
+            target.write(bytes);
+            return target.uri;
+        } finally {
+            clock.cancel(timer);
+        }
+    } catch {
+        return null;
+    }
+}
+
+/** The fixed phrases are fetched once, quietly, when driving starts. */
+async function keepFixedPhrases(): Promise<void> {
+    for (const phrase of FIXED_PHRASES) {
+        if (!running) return;
+        await vorianVoice(forSpeech(phrase));
+    }
+}
+
+async function say(text: string): Promise<void> {
+    if (!running || !text.trim()) return;
+    update({ phase: 'speaking', line: text });
+    const clip = await vorianVoice(forSpeech(text));
+    if (clip && running) {
+        const playId = nextId('say');
+        const played = waitFor('onDrivingPlaybackDone', playId, 60_000);
+        drivingNative.play(clip, playId);
+        if (await played) return;
+    }
+    if (!running) return;
+    const id = nextId('say');
+    const done = waitFor('onDrivingSpeechDone', id, 15000 + text.length * 120);
+    drivingNative.speak(forSpeech(text), id);
+    await done;
+}
+
+async function play(url: string): Promise<boolean> {
+    if (!running) return false;
+    update({ phase: 'playing' });
+    const id = nextId('play');
+    const done = waitFor('onDrivingPlaybackDone', id, 6 * 60 * 1000);
+    drivingNative.play(url, id);
+    return done;
+}
+
+let listening = false;
+/**
+ * Whether this phone keeps one listening session open the whole time
+ * (Android 13 and newer). When it does not, the listener is opened again
+ * each time it gives up. Learned on the first try.
+ */
+let longListeningWorks: boolean | null = null;
+/** After the person stops talking, how long Vorian waits in case they go on. */
+const QUIET_AFTER_SPEECH_MS = 1600;
+/** However long the person talks, Vorian stops listening after this much extra time. */
+const MAX_EXTRA_WHILE_TALKING_MS = 20_000;
+
+/**
+ * Listens to one answer. Returns what was heard ('' for silence).
+ * The person has the whole time to start talking, and once they talk,
+ * Vorian does not cut them in the middle: it waits until they stop.
+ */
+function hear(maxMs: number): Promise<string> {
+    if (!running) return Promise.resolve('');
+    update({ phase: 'listening', heard: '' });
+    return new Promise((resolve) => {
+        let said = '';      // finished pieces of what the person said
+        let partial = '';   // the piece being said right now
+        let finished = false;
+        let openedAt = 0;
+        let lastWordsAt = 0;
+        let long = longListeningWorks !== false && Platform.OS === 'android' && Number(Platform.Version) >= 33;
+        const startedAt = Date.now();
+        const subscriptions: { remove(): void }[] = [];
+        let restartTimer: ClockHandle | null = null;
+        let quietTimer: ClockHandle | null = null;
+        let deadline: ClockHandle | null = null;
+        const current = () => `${said} ${partial}`.trim();
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            listening = false;
+            for (const t of [restartTimer, quietTimer, deadline]) if (t) clock.cancel(t);
+            subscriptions.forEach((s) => s.remove());
+            try { ExpoSpeechRecognitionModule.abort(); } catch { /* already stopped */ }
+            const heard = current();
+            update({ heard });
+            resolve(heard);
+        };
+        // Time is up: unless the person is talking right now.
+        const timeUp = () => {
+            deadline = null;
+            if (partial && Date.now() - lastWordsAt < QUIET_AFTER_SPEECH_MS && Date.now() - startedAt < maxMs + MAX_EXTRA_WHILE_TALKING_MS) {
+                deadline = clock.later(timeUp, 1000);
+                return;
+            }
+            finish();
+        };
+        const waitForMore = () => {
+            if (quietTimer) clock.cancel(quietTimer);
+            quietTimer = clock.later(finish, QUIET_AFTER_SPEECH_MS);
+        };
+        subscriptions.push(
+            ExpoSpeechRecognitionModule.addListener('result', (event: any) => {
+                const text = String((event?.results ?? [])[0]?.transcript ?? '').trim();
+                if (event?.isFinal) {
+                    if (text) said = `${said} ${text}`.trim();
+                    partial = '';
+                    if (said) { if (long) longListeningWorks = true; waitForMore(); }
+                } else if (text && text !== partial) {
+                    // The phone may never mark a short answer ("Sí") as finished:
+                    // once the words stop changing for a moment, it is the answer.
+                    partial = text;
+                    lastWordsAt = Date.now();
+                    waitForMore();
+                }
+                if (current()) update({ heard: current() });
+            }),
+            ExpoSpeechRecognitionModule.addListener('end', () => ended()),
+            ExpoSpeechRecognitionModule.addListener('error', () => ended()),
+        );
+        // The listener closed. A long session that closes right away does not
+        // work on this phone: from now on, open the short one again and again.
+        const ended = () => {
+            if (finished) return;
+            if (long && !said && Date.now() - openedAt < 1500) { long = false; longListeningWorks = false; }
+            if (partial) { said = current(); partial = ''; }
+            if (said) { waitForMore(); listenAgain(); return; }
+            listenAgain();
+        };
+        deadline = clock.later(timeUp, maxMs);
+        cancelCurrent = finish;
+        listening = true;
+        const listenAgain = () => {
+            if (finished || restartTimer) return;
+            if (!running) { finish(); return; }
+            if (!said && Date.now() - startedAt > maxMs - 800) { finish(); return; }
+            restartTimer = clock.later(() => { restartTimer = null; if (!finished) open(); }, 150);
+        };
+        const open = () => {
+            openedAt = Date.now();
+            try {
+                ExpoSpeechRecognitionModule.start({
+                    lang: 'es-CL',
+                    interimResults: true,
+                    continuous: long,
+                    addsPunctuation: true,
+                    androidIntentOptions: {
+                        EXTRA_LANGUAGE_MODEL: 'free_form',
+                        // A dictated reply may have a breath in the middle.
+                        EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 2000,
+                        EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 2000,
+                    },
+                });
+            } catch {
+                if (long) { long = false; longListeningWorks = false; listenAgain(); return; }
+                finish();
+            }
+        };
+        open();
+    });
+}
+
+/** Asks and listens; one more try after silence. */
+async function ask(question: string, maxMs = 12000): Promise<DrivingAnswer> {
+    await say(question);
+    let answer = readAnswer(await hear(maxMs));
+    if (answer.kind === 'silence' && running) {
+        await say(NOT_HEARD + question);
+        answer = readAnswer(await hear(maxMs));
+    }
+    return answer;
+}
+
+// --- Vorian's brain (the same as the chat) ---
+
+type BrainAnswer = { text: string; pending: string[] };
+
+async function brain(input: string, decision?: { action: string; decision: 'confirm' | 'discard' }): Promise<BrainAnswer> {
+    update({ phase: 'thinking' });
+    try {
+        // A plain "sí" or "no" to a proposal is a decision, like tapping its
+        // button: nothing for the brain to interpret, and it is faster.
+        const body = decision
+            ? { input, actionDecision: decision, timezone: getDeviceTimeZone(), locale: 'es-CL' }
+            : { input: input.slice(0, 2000), channel: 'mobile_voice', voiceInputSource: 'transcript', timezone: getDeviceTimeZone(), locale: 'es-CL' };
+        const result: any = await apiClient.post('/agent/turn', body, { 'Idempotency-Key': nextId('driving') }, { timeoutMs: 25000 });
+        const text = String(result?.response?.answer ?? result?.response?.message ?? '').trim();
+        const pending = Array.isArray(result?.pendingActions) ? result.pendingActions.map((action: any) => String(action.ref)) : [];
+        return { text, pending };
+    } catch {
+        return { text: 'No pude conectarme con Vorian. Lo dejamos para después.', pending: [] };
+    }
+}
+
+/** A proposal the person does not want now: it is dropped, nothing changes. */
+async function dropPending(pending: string[]): Promise<void> {
+    for (const action of pending) {
+        try {
+            await apiClient.post('/agent/turn', {
+                input: 'Después',
+                actionDecision: { action, decision: 'discard' },
+                timezone: getDeviceTimeZone(),
+            }, { 'Idempotency-Key': nextId('driving-drop') }, { timeoutMs: 15000 });
+        } catch { /* it expires on its own */ }
+    }
+}
+
+/**
+ * Talks with the brain until it has nothing left to ask: each answer the
+ * person gives goes back to it, which confirms, corrects or discards the
+ * proposal. Returns false when the person said "después".
+ */
+type ConverseOutcome = { end: 'done' | 'later' | 'stop'; reply?: string };
+
+async function converse(first: BrainAnswer): Promise<ConverseOutcome> {
+    const outcome = await converseSteps(first);
+    return typeof outcome === 'string' ? { end: outcome } : outcome;
+}
+
+async function converseSteps(first: BrainAnswer): Promise<'done' | 'later' | 'stop' | ConverseOutcome> {
+    let current = first;
+    for (let turn = 0; turn < 6 && running; turn += 1) {
+        if (!expectsAnswer(current.text, current.pending.length > 0)) {
+            await say(current.text);
+            return 'done';
+        }
+        const answer = await ask(current.text, 15000);
+        if (answer.kind === 'silence' || answer.kind === 'later') {
+            await dropPending(current.pending);
+            return 'later';
+        }
+        if (answer.kind === 'stop_mode') {
+            await dropPending(current.pending);
+            return 'stop';
+        }
+        const only = current.pending.length === 1 ? current.pending[0] : null;
+        if (only && (answer.kind === 'yes' || answer.kind === 'no')) {
+            current = await brain(answer.kind === 'yes' ? 'Sí' : 'No', { action: only, decision: answer.kind === 'yes' ? 'confirm' : 'discard' });
+            continue;
+        }
+        // "Sí, y dile que ahí voy a estar": yes to the proposal, and the rest is a reply.
+        const replyPart = answer.kind === 'yes_with_content' ? replyInstruction(answer.content) : null;
+        if (only && replyPart) {
+            const done = await brain('Sí', { action: only, decision: 'confirm' });
+            if (done.text) await say(done.text);
+            return { end: 'done', reply: replyPart };
+        }
+        const said = answer.kind === 'other' ? answer.text
+            : answer.kind === 'yes_with_content' ? `Sí, ${answer.content}`
+                : answer.kind === 'yes' ? 'Sí' : 'No';
+        current = await brain(said);
+    }
+    return 'done';
+}
+
+// --- One person's messages, start to end ---
+
+async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
+    const who = firstName(items[0].senderName);
+    const leaveForLater = async () => {
+        await say(LEAVE_FOR_LATER);
+        if (!state.later.includes(who)) update({ later: [...state.later, who] });
+        return 'done' as const;
+    };
+
+    // Audios: the server writes out what they say; it is fetched meanwhile.
+    const audioWords = Promise.all(items.map(async (item) => {
+        if (item.kind === 'audio' && !item.transcript) item.transcript = (await transcriptOf(item)) ?? '';
+    }));
+
+    if (!onlyMedia(items)) {
+        // The audio's address is fetched while Vorian asks, so it plays right after the "sí".
+        const audioAddresses = items.map((item) => (item.kind === 'audio' ? audioOnPhone(item) : Promise.resolve(null)));
+        const answer = await ask(announcement(items));
+        if (answer.kind === 'stop_mode') return 'stop';
+        if (answer.kind === 'silence' || answer.kind === 'later') return leaveForLater();
+        if (answer.kind === 'no') {
+            await say('Bueno.');
+            markRead(items);
+            return 'done';
+        }
+        // The brain looks for something to schedule while Vorian reads or plays:
+        // in the texts, and in the audios once their words are ready.
+        const check = (async () => {
+            await audioWords;
+            return items.some((item) => heardText(item)) ? brain(commitmentCheckNote(items)) : null;
+        })();
+        for (const [index, item] of items.entries()) {
+            if (!running) return 'done';
+            if (item.kind === 'audio') {
+                const url = (await audioAddresses[index]) ?? await audioUrl(item);
+                const played = url ? await play(url) : false;
+                if (!played) {
+                    await audioWords;
+                    await say(item.transcript ? readTranscript(item) : 'No pude poner el audio.');
+                }
+            } else {
+                await say(readOut(item, index === 0));
+            }
+        }
+        markRead(items);
+        const proposal = await check;
+        if (proposal) {
+            if (!saidNothingToSchedule(proposal.text, proposal.pending.length > 0)) {
+                const outcome = await converse(proposal);
+                if (outcome.end === 'stop') return 'stop';
+                if (outcome.end === 'later') return leaveForLater();
+                if (outcome.reply && !items[0].groupName) return dictateReply(items, { kind: 'other', text: outcome.reply });
+            }
+        }
+        if (items[0].groupName) {
+            await say(DONE);
+            return 'done';
+        }
+        const reply = await ask(replyQuestion(items));
+        if (reply.kind === 'stop_mode') return 'stop';
+        if (reply.kind === 'silence' || reply.kind === 'later') return leaveForLater();
+        if (reply.kind === 'no') { await say(DONE); return 'done'; }
+        return dictateReply(items, reply);
+    }
+
+    // Only a photo, a video or a file: nothing to read; just the offer to reply.
+    if (items[0].groupName) {
+        await say(announcement(items).replace(' ¿Quieres responderle?', ''));
+        return 'done';
+    }
+    const reply = await ask(announcement(items));
+    if (reply.kind === 'stop_mode') return 'stop';
+    if (reply.kind === 'silence' || reply.kind === 'later') return leaveForLater();
+    if (reply.kind === 'no') { await say(DONE); return 'done'; }
+    return dictateReply(items, reply);
+}
+
+async function dictateReply(items: DrivingMessage[], reply: DrivingAnswer): Promise<'done' | 'stop'> {
+    let content = reply.kind === 'yes_with_content' ? reply.content : reply.kind === 'other' ? reply.text : '';
+    if (!content) {
+        const dictated = await ask(ASK_WHAT_TO_SAY, 20000);
+        if (dictated.kind === 'stop_mode') return 'stop';
+        if (dictated.kind === 'silence' || dictated.kind === 'later' || dictated.kind === 'no') {
+            await say(LEAVE_FOR_LATER);
+            return 'done';
+        }
+        content = dictated.kind === 'other' ? dictated.text : dictated.kind === 'yes_with_content' ? dictated.content : '';
+        if (!content) { await say(DONE); return 'done'; }
+    }
+    const outcome = await converse(await brain(replyRequest(items, content)));
+    if (outcome.end === 'stop') return 'stop';
+    if (outcome.end === 'later') await say(LEAVE_FOR_LATER);
+    return 'done';
+}
+
+/**
+ * The audio brought to the phone while Vorian asks, so it plays at once:
+ * played from the internet it took about ten seconds to start.
+ */
+async function audioOnPhone(item: DrivingMessage): Promise<string | null> {
+    const url = await audioUrl(item);
+    if (!url) return null;
+    try {
+        const folder = new Directory(Paths.cache, 'vorian-audios');
+        if (!folder.exists) folder.create({ intermediates: true });
+        const target = new File(folder, `${item.id.replace(/[^a-zA-Z0-9-]/g, '')}.m4a`);
+        if (target.exists && (target.size ?? 0) > 0) return target.uri;
+        const saved = await File.downloadFileAsync(url, target, { idempotent: true });
+        return typeof saved === 'string' ? saved : (saved as any)?.uri ?? target.uri;
+    } catch {
+        return url;
+    }
+}
+
+async function audioUrl(item: DrivingMessage): Promise<string | null> {
+    try {
+        if (item.attachmentId) return (await resolveAttachmentUrl(item.attachmentId, { forceRefresh: true })).signedUrl;
+        if (item.hasLegacyMedia) return (await resolvePrivateFileUrl('message', item.id, { forceRefresh: true })).signedUrl;
+    } catch { /* not available */ }
+    return null;
+}
+
+/**
+ * What an audio says. A new audio is written out by the server a few seconds
+ * after it arrives; Vorian waits a little for it while it is still pending.
+ */
+async function transcriptOf(item: DrivingMessage): Promise<string | null> {
+    if (item.transcript) return item.transcript;
+    if (!item.attachmentId) return null;
+    const until = Date.now() + 20_000;
+    while (running && Date.now() < until) {
+        try {
+            const data: any = await apiClient.get(`/attachments/${item.attachmentId}/transcript`, { timeoutMs: 8000 });
+            const text = String(data?.text ?? '').trim();
+            if (data?.status === 'completed' && text) return text;
+            if (data?.status === 'unavailable') return null;
+        } catch { /* try again */ }
+        await clock.sleep(1500);
+    }
+    return null;
+}
+
+function markRead(items: DrivingMessage[]): void {
+    void apiClient.patch(`/conversations/${items[0].conversationId}/read`, {}).catch(() => undefined);
+}
+
+// --- Messages arriving ---
+
+type ConversationInfo = { isSelf: boolean; isGroup: boolean; groupName: string | null; otherName: string | null };
+let conversations = new Map<string, ConversationInfo>();
+
+async function loadConversations(): Promise<any[]> {
+    try {
+        const data: any = await apiClient.get('/conversations');
+        const next = new Map<string, ConversationInfo>();
+        for (const c of data?.conversations ?? []) {
+            next.set(c.id, {
+                isSelf: Boolean(c.isSelf),
+                isGroup: Boolean(c.isGroup),
+                groupName: c.isGroup ? (c.groupMetadata?.name ?? 'el grupo') : null,
+                otherName: c.otherUser?.full_name || c.otherUser?.email?.split('@')[0] || null,
+            });
+        }
+        conversations = next;
+        return data?.conversations ?? [];
+    } catch { return []; /* keep what was known */ }
+}
+
+/** The full message as the chat shows it (sender, attachment). */
+async function describe(row: any): Promise<DrivingMessage | null> {
+    if (!conversations.has(row.conversation_id)) await loadConversations();
+    const conversation = conversations.get(row.conversation_id);
+    if (!conversation || conversation.isSelf) return null;
+    let message: any = row;
+    try {
+        const page: any = await apiClient.get(`/conversations/${row.conversation_id}/messages`);
+        message = (page?.messages ?? []).find((m: any) => m.id === row.id) ?? row;
+    } catch { /* the raw row is enough for text */ }
+    if (message.deleted_at) return null;
+    const profile = Array.isArray(message.profiles) ? message.profiles[0] : message.profiles;
+    const senderName = profile?.full_name || conversation.otherName || 'Alguien';
+    const presentation = resolveMessageAttachmentPresentation(message);
+    const text = presentation.kind ? '' : String(resolveMessageContent(message) ?? '').trim();
+    const kind: DrivingMessage['kind'] = presentation.kind ?? (text ? 'text' : 'other');
+    return {
+        id: row.id,
+        conversationId: row.conversation_id,
+        senderName,
+        groupName: conversation.groupName,
+        kind,
+        text,
+        attachmentId: resolvableAttachmentId(message),
+        hasLegacyMedia: Boolean(message.media_bucket && message.media_object_path),
+        transcript: kind === 'audio' ? String(message.metadata?.transcript ?? '').trim() : undefined,
+    };
+}
+
+const waiting: any[] = [];
+let gatherTimer: ClockHandle | null = null;
+let busy = false;
+
+const seen = new Set<string>();
+
+function arrived(row: any): void {
+    if (!running || !row?.id || row.sender_id === currentUserId || !row.sender_id) return;
+    if (row.created_at && Date.parse(row.created_at) < startedAt - 5000) return;
+    if (row.metadata?.isSystem || row.system_event_type) return;
+    // The live line and the regular check can both bring the same message.
+    if (seen.has(row.id)) return;
+    seen.add(row.id);
+    waiting.push(row);
+    // Messages sent one after another are told together.
+    if (gatherTimer) clock.cancel(gatherTimer);
+    gatherTimer = clock.later(() => { gatherTimer = null; void drain(); }, 2500);
+}
+
+async function drain(): Promise<void> {
+    if (busy || !running) return;
+    busy = true;
+    try {
+        while (running && waiting.length > 0) {
+            const firstConversation = waiting[0].conversation_id;
+            const rows = waiting.filter((row) => row.conversation_id === firstConversation);
+            for (const row of rows) waiting.splice(waiting.indexOf(row), 1);
+            const items = (await Promise.all(rows.map(describe))).filter((item): item is DrivingMessage => item != null);
+            if (items.length === 0) continue;
+            const outcome = await dialog(() => handle(items));
+            if (outcome === 'stop') { await stopDriving('voice'); return; }
+        }
+    } finally {
+        busy = false;
+        if (running) update({ phase: 'idle' });
+    }
+}
+
+/** One exchange: the car's music pauses and its microphone is used, then everything is given back. */
+async function dialog<T>(run: () => Promise<T>): Promise<T | undefined> {
+    const route = await drivingNative.beginDialog(true);
+    update({ route });
+    try {
+        return await run();
+    } catch {
+        return undefined;
+    } finally {
+        drivingNative.endDialog();
+        if (running) update({ phase: 'idle' });
+    }
+}
+
+// --- Not missing a message with the screen locked ---
+// After a while locked, the phone can quietly cut the live line to the
+// server. So, while driving, Vorian also looks at the chats every few
+// seconds, and opens the live line again when it closes.
+
+const CHECK_EVERY_MS = 15_000;
+let checkTimer: { cancel(): void } | null = null;
+let reopenTimer: ClockHandle | null = null;
+let checking = false;
+
+async function checkForNew(): Promise<void> {
+    if (!running || checking) return;
+    checking = true;
+    try {
+        for (const c of await loadConversations()) {
+            const last = c?.lastMessage;
+            if (!running || !last?.id || seen.has(last.id) || !last.sender_id || last.sender_id === currentUserId) continue;
+            if (!last.created_at || Date.parse(last.created_at) < startedAt - 5000) continue;
+            // Something new here: bring every new message of this chat, in order.
+            let rows: any[] = [last];
+            try {
+                const page: any = await apiClient.get(`/conversations/${c.id}/messages`);
+                const recent = (page?.messages ?? []).filter((m: any) => m?.id && m.created_at && Date.parse(m.created_at) >= startedAt - 5000);
+                if (recent.length > 0) rows = recent.sort((a: any, b: any) => Date.parse(a.created_at) - Date.parse(b.created_at));
+            } catch { /* the last one is enough */ }
+            for (const row of rows) arrived({ ...row, conversation_id: row.conversation_id ?? c.id });
+        }
+    } finally {
+        checking = false;
+    }
+}
+
+function openLiveLine(userId: string): void {
+    if (channel) { void supabase.removeChannel(channel); channel = null; }
+    const opened = supabase
+        .channel(`driving-${userId}-${Date.now()}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => arrived(payload.new))
+        .subscribe((status) => {
+            if (!running || channel !== opened) return;
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                if (reopenTimer) clock.cancel(reopenTimer);
+                reopenTimer = clock.later(() => {
+                    reopenTimer = null;
+                    if (running && channel === opened) { openLiveLine(userId); void checkForNew(); }
+                }, 5000);
+            }
+        });
+    channel = opened;
+}
+
+// --- On and off ---
+
+let running = false;
+let currentUserId: string | null = null;
+let startedAt = 0;
+let channel: ReturnType<typeof supabase.channel> | null = null;
+let offStopped: (() => void) | null = null;
+
+export async function startDriving(userId: string): Promise<boolean> {
+    if (running) return true;
+    if (!hasDrivingMode()) {
+        update({ error: 'Esta versión de la app aún no tiene el modo conducir.' });
+        return false;
+    }
+    if (!drivingNative.start()) {
+        update({ error: 'Android no dejó activar el modo conducir. Revisa el permiso del micrófono.' });
+        return false;
+    }
+    running = true;
+    currentUserId = userId;
+    startedAt = Date.now();
+    setMicBusy('driving', true);
+    setSessionKeptAlive(true);
+    update({ ...initial, phase: 'idle', route: drivingNative.route() });
+    offStopped = drivingNative.on('onDrivingStopped', () => { void stopDriving('notification'); });
+    seen.clear();
+    void loadConversations();
+    openLiveLine(userId);
+    checkTimer = clock.every(() => { void checkForNew(); }, CHECK_EVERY_MS);
+    void dialog(async () => {
+        const route = drivingNative.route();
+        await say(route === 'bluetooth_music' ? START_LINE_BLUETOOTH_MUSIC : START_LINE);
+    }).then(() => keepFixedPhrases());
+    return true;
+}
+
+export async function stopDriving(by: 'screen' | 'notification' | 'voice' = 'screen'): Promise<void> {
+    if (!running) return;
+    if (by === 'voice') await say(END_LINE);
+    running = false;
+    cancelCurrent?.();
+    if (listening) { try { ExpoSpeechRecognitionModule.abort(); } catch { /* stopped */ } }
+    waiting.length = 0;
+    if (gatherTimer) { clock.cancel(gatherTimer); gatherTimer = null; }
+    if (checkTimer) { checkTimer.cancel(); checkTimer = null; }
+    if (reopenTimer) { clock.cancel(reopenTimer); reopenTimer = null; }
+    if (channel) { void supabase.removeChannel(channel); channel = null; }
+    offStopped?.();
+    offStopped = null;
+    drivingNative.stop();
+    setMicBusy('driving', false);
+    setSessionKeptAlive(false);
+    update({ phase: 'off', line: '' });
+}
+
+export const isDriving = () => running;
+
+/** For testing on the phone: Vorian acts as if this message had just arrived. */
+export async function simulateIncoming(item: DrivingMessage): Promise<void> {
+    if (!running) return;
+    await dialog(() => handle([item]));
+}
