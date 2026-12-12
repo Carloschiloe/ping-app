@@ -5,7 +5,7 @@
 
 export const LEGAL_OWNER = 'Marvex';
 export const LEGAL_CONTACT = 'contacto@marvex.cl';
-const UPDATED = '10 de diciembre de 2026';
+const UPDATED = '12 de diciembre de 2026';
 
 function page(title: string, body: string): string {
     return `<!doctype html>
@@ -51,6 +51,7 @@ export const PRIVACY_PAGE = page('Política de privacidad', `
   <li><strong>Compromisos y recordatorios</strong> que creas o que Vorian detecta en tus conversaciones, y lo que le pides a Vorian que recuerde.</li>
   <li><strong>Contactos del teléfono:</strong> solo si das permiso. Se usan para mostrarte qué contactos ya usan Vorian. No guardamos tu libreta de contactos.</li>
   <li><strong>Calendario:</strong> solo si conectas tu cuenta de Google Calendar.</li>
+  <li><strong>Lista de espera:</strong> si dejas tu correo en vorian.app («Avísame cuando salga»), guardamos solo ese correo, la fecha y desde qué red llegaste. Lo usamos únicamente para avisarte del lanzamiento de Vorian.</li>
   <li><strong>Datos técnicos:</strong> identificador para enviarte avisos, versión de la app y registros de seguridad del servidor (por ejemplo, intentos fallidos de inicio de sesión).</li>
 </ul>
 <p>Vorian no muestra publicidad, no vende datos y no usa herramientas de seguimiento publicitario.</p>
@@ -60,6 +61,7 @@ export const PRIVACY_PAGE = page('Política de privacidad', `
   <li>Prestarte el servicio de mensajería, llamadas, compromisos y asistente: es necesario para cumplir el contrato que aceptas al usar Vorian.</li>
   <li>Contactos, micrófono, cámara, ubicación y calendario: solo con tu consentimiento, que puedes retirar en cualquier momento desde los ajustes del teléfono o de la app.</li>
   <li>Modo conducir: solo mientras tú lo enciendes, Vorian sigue escuchando con la pantalla bloqueada para que puedas hablarle sin tocar el teléfono. Se ve un aviso permanente mientras está activo y se apaga cuando tú lo detienes.</li>
+  <li>Lista de espera: con tu consentimiento, que das al dejar tu correo y puedes retirar cuando quieras.</li>
   <li>Proteger la cuenta, prevenir abusos y revisar denuncias: interés legítimo en mantener un servicio seguro.</li>
   <li>Cumplir obligaciones legales cuando una autoridad competente lo requiera.</li>
 </ul>
@@ -84,6 +86,7 @@ export const PRIVACY_PAGE = page('Política de privacidad', `
 <ul>
   <li>Mientras tu cuenta esté activa.</li>
   <li>Si eliminas tu cuenta, tus datos personales se borran de inmediato del servicio y de las copias de respaldo en un plazo máximo de 30 días. Los mensajes que enviaste a otras personas siguen visibles para ellas, sin tu nombre ni tu foto, como «Cuenta eliminada».</li>
+  <li>Los correos de la lista de espera se borran a más tardar 12 meses después del lanzamiento, o antes si nos lo pides escribiendo a ${mail}.</li>
   <li>Las denuncias y los registros de seguridad se guardan hasta 12 meses, salvo que la ley exija un plazo mayor.</li>
 </ul>
 
