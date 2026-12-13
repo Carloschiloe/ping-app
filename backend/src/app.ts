@@ -14,7 +14,8 @@ import { requestLogger } from './middleware/requestLogger';
 import { isAllowedRequestOrigin, isStrictCorsEnvironment } from './security/corsPolicy';
 import { AppError } from './utils/AppError';
 import { DELETE_ACCOUNT_PAGE, PRIVACY_PAGE, TERMS_PAGE } from './legal/pages';
-import { HOME_PAGE } from './legal/home';
+import { cleanOrigin, homePage } from './legal/home';
+import { waitlistRouter } from './waitlist/waitlist.routes';
 import { AUTH_CONFIRM_PAGE, AUTH_CONFIRM_PATH, AUTH_CONFIRM_SCRIPT, AUTH_CONFIRM_SCRIPT_PATH } from './legal/authConfirm';
 import { legacyMediaUrls } from './middleware/legacyMediaUrls';
 import { adminRouter } from './admin/admin.routes';
@@ -116,9 +117,19 @@ app.get('/invite/:token', async (req, res) => {
   res.type('html').send(invitePage({ firstName, token, android: isAndroid(req) }));
 });
 
-// Public home and legal pages linked from the app and from the Google Play listing.
+// Public home page. A visit from a network (?origen=tiktok) or back from the
+// waiting list (?anotado=1, ?error=1) is personal, so only the plain page is cached.
+app.get('/', (req, res) => {
+  const origin = cleanOrigin(req.query.origen);
+  const state = req.query.anotado === '1' ? 'anotado' : req.query.error === '1' ? 'error' : null;
+  res.setHeader('Cache-Control', origin || state ? 'no-store' : 'public, max-age=300');
+  res.type('html').send(homePage({ origin, state }));
+});
+app.use(waitlistRouter);
+app.use('/landing', express.static(join(process.cwd(), 'public/landing'), { maxAge: '7d', fallthrough: false }));
+
+// Legal pages linked from the app and from the Google Play listing.
 for (const [path, html] of [
-  ['/', HOME_PAGE],
   ['/privacidad', PRIVACY_PAGE],
   ['/terminos', TERMS_PAGE],
   ['/cuenta/eliminar', DELETE_ACCOUNT_PAGE],

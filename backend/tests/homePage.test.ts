@@ -5,7 +5,7 @@ import { HOME_PAGE } from '../src/legal/home';
 
 describe('vorian.app home page', () => {
     it('says what Vorian is, who runs it and links the legal pages', () => {
-        expect(HOME_PAGE).toContain('Conversaciones que se convierten en compromisos cumplidos');
+        expect(HOME_PAGE).toContain('Nunca más se te olvida lo importante.');
         expect(HOME_PAGE).toContain('Vorian es un producto de Marvex');
         expect(HOME_PAGE).toContain('mailto:contacto@marvex.cl');
         for (const path of ['/privacidad', '/terminos', '/cuenta/eliminar']) expect(HOME_PAGE).toContain(`href="${path}"`);
@@ -13,6 +13,6 @@ describe('vorian.app home page', () => {
 
     it('is served at the root address', () => {
         const app = readFileSync(join(__dirname, '../src/app.ts'), 'utf8');
-        expect(app).toContain("['/', HOME_PAGE],");
+        expect(app).toContain("app.get('/', (req, res) => {");
     });
 });
