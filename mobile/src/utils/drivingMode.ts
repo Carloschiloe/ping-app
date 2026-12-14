@@ -173,10 +173,63 @@ async function keepFixedPhrases(): Promise<void> {
     }
 }
 
+/**
+ * A new phrase, played while it still arrives from the server (app 1.0.7 and
+ * later): Vorian starts talking about 2 s sooner than waiting for the whole
+ * phrase. It is also kept on the phone. Says whether it was heard.
+ */
+async function streamVoice(spoken: string): Promise<'played' | 'heard' | 'failed'> {
+    if (!drivingNative.canPlayStream()) return 'failed';
+    try {
+        const folder = voiceFolder();
+        const keepAt = new File(folder, `${phraseKey(spoken)}.wav`).uri;
+        const headers = await getAuthHeaders() as Record<string, string>;
+        if (!running) return 'failed';
+        const id = nextId('stream');
+        const done = new Promise<any>((resolve) => {
+            let finished = false;
+            const finish = (body: any) => {
+                if (finished) return;
+                finished = true;
+                clock.cancel(timer);
+                off();
+                resolve(body);
+            };
+            const off = drivingNative.on('onDrivingPlaybackDone', (body) => { if (body?.id === id) finish(body); });
+            const timer = clock.later(() => { drivingNative.stopSpeaking(); finish({ ok: false, heard: true }); }, 60_000);
+            cancelCurrent = () => { drivingNative.stopSpeaking(); finish({ ok: false, heard: true }); };
+        });
+        if (!drivingNative.playStream(`${API_URL.replace(/\/$/, '')}/agent/voice/say-stream`, headers, JSON.stringify({ text: spoken }), keepAt, id)) return 'failed';
+        const body = await done;
+        // When the owner picks another voice in the panel, the kept phrases go.
+        const voice = String(body?.voice ?? '');
+        if (voice) {
+            const marker = new File(folder, 'voz.txt');
+            if ((marker.exists ? marker.textSync() : '') !== voice) {
+                const fresh = `${phraseKey(spoken)}.wav`;
+                for (const entry of folder.list()) if (entry.name !== fresh) entry.delete();
+                const next = new File(folder, 'voz.txt');
+                next.create();
+                next.write(voice);
+            }
+        }
+        return body?.ok ? 'played' : body?.heard ? 'heard' : 'failed';
+    } catch {
+        return 'failed';
+    }
+}
+
 async function say(text: string): Promise<void> {
     if (!running || !text.trim()) return;
     update({ phase: 'speaking', line: text });
-    const clip = await vorianVoice(forSpeech(text));
+    const spoken = forSpeech(text);
+    // Not kept and not already coming: played while it arrives.
+    const kept = new File(voiceFolder(), `${phraseKey(spoken)}.wav`);
+    if (!(kept.exists && (kept.size ?? 0) > 100) && !voicesComing.has(phraseKey(spoken)) && drivingNative.canPlayStream()) {
+        const result = await streamVoice(spoken);
+        if (result !== 'failed' || !running) return;
+    }
+    const clip = await vorianVoice(spoken);
     if (clip && running) {
         const playId = nextId('say');
         const played = waitFor('onDrivingPlaybackDone', playId, 60_000);

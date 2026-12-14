@@ -377,6 +377,7 @@ router.post(
 // phone keeps every phrase it gets, so fixed ones are asked for once.
 const agentVoiceSayRateLimiter = createAgentRateLimiter('voice-say', 120);
 router.post('/agent/voice/say', requireAuth, requirePlan, agentVoiceSayRateLimiter, agentVoiceController.say);
+router.post('/agent/voice/say-stream', requireAuth, requirePlan, agentVoiceSayRateLimiter, agentVoiceController.sayStream);
 
 // M-8: production WebRTC live-voice broker. The provider key remains on the
 // backend and semantic turns return through the existing Ping Core boundary.

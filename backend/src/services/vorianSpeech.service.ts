@@ -16,13 +16,20 @@ export class VorianSpeechError extends Error {
     constructor(public readonly code: 'not_configured' | 'provider_failed' | 'empty_audio') { super(code); }
 }
 
+/** Where the pieces of a phrase go as Google sends them. */
+export interface SpeechSink {
+    /** Before the first piece: the sound's sample rate (bare 16-bit mono) and the voice. */
+    start(sampleRate: number, voice: string): void;
+    piece(pcm: Buffer): void;
+}
+
 /**
- * One phrase in Vorian's voice, as a WAV file. Asked of Google in pieces
- * (streamed) and put back together here: the same audio arrives about two
- * seconds sooner than asking for it whole (measured 3.0 s against 4.9 s for
- * a seven-second phrase).
+ * One phrase in Vorian's voice, piece by piece as Google makes it (streamed):
+ * the first sound is ready in about 1.5 s instead of the whole phrase in 3 to
+ * 5 s, so the phone can start playing it while the rest is still coming.
+ * Rejects only when no sound came at all.
  */
-export async function speakAsVorian(text: string, userId: string, baseFetch: typeof fetch = fetch): Promise<{ audio: Buffer; voice: string }> {
+export async function streamVorianSpeech(text: string, userId: string, sink: SpeechSink, baseFetch: typeof fetch = fetch): Promise<void> {
     const key = process.env.GEMINI_API_KEY?.trim();
     if (!key) throw new VorianSpeechError('not_configured');
     const { geminiVoice } = await getVoiceProvider();
@@ -39,32 +46,65 @@ export async function speakAsVorian(text: string, userId: string, baseFetch: typ
         }),
         signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) throw new VorianSpeechError('provider_failed');
-    const pieces: Buffer[] = [];
-    let mime = '';
+    if (!res.ok || !res.body) throw new VorianSpeechError('provider_failed');
+    let started = false;
     let usage: any = {};
-    for (const event of (await res.text()).replace(/\r/g, '').split('\n\n')) {
+    let pending = '';
+    const handle = (event: string) => {
         const data = /^data: (.*)$/ms.exec(event.trim())?.[1];
-        if (!data) continue;
+        if (!data) return;
         let chunk: any;
-        try { chunk = JSON.parse(data); } catch { continue; }
+        try { chunk = JSON.parse(data); } catch { return; }
         for (const part of chunk?.candidates?.[0]?.content?.parts ?? []) {
             if (!part?.inlineData?.data) continue;
-            pieces.push(Buffer.from(String(part.inlineData.data), 'base64'));
-            mime ||= String(part.inlineData.mimeType ?? '');
+            const mime = String(part.inlineData.mimeType ?? '');
+            let pcm = Buffer.from(String(part.inlineData.data), 'base64');
+            if (mime.includes('wav') && pcm.subarray(0, 4).toString() === 'RIFF') pcm = pcm.subarray(44);
+            if (!started) { sink.start(sampleRateOf(mime), geminiVoice); started = true; }
+            sink.piece(pcm);
         }
         if (chunk?.usageMetadata) usage = chunk.usageMetadata;
+    };
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            pending += decoder.decode(value, { stream: true }).replace(/\r/g, '');
+            let cut: number;
+            while ((cut = pending.indexOf('\n\n')) >= 0) {
+                handle(pending.slice(0, cut));
+                pending = pending.slice(cut + 2);
+            }
+        }
+        if (pending.trim()) handle(pending);
+    } catch (error) {
+        if (!started) throw new VorianSpeechError('provider_failed');
+        throw error;
+    } finally {
+        if (started) {
+            recordAiUsage({
+                feature: 'voz_conducir',
+                model,
+                userId,
+                usage: { inputTokens: Number(usage.promptTokenCount) || 0, audioOutputTokens: Number(usage.candidatesTokenCount) || 0 },
+            });
+        }
     }
-    if (pieces.length === 0) throw new VorianSpeechError('empty_audio');
-    const raw = Buffer.concat(pieces);
-    const audio = mime.includes('wav') ? raw : wavFromPcm(raw, sampleRateOf(mime));
-    recordAiUsage({
-        feature: 'voz_conducir',
-        model,
-        userId,
-        usage: { inputTokens: Number(usage.promptTokenCount) || 0, audioOutputTokens: Number(usage.candidatesTokenCount) || 0 },
-    });
-    return { audio, voice: geminiVoice };
+    if (!started) throw new VorianSpeechError('empty_audio');
+}
+
+/** One phrase in Vorian's voice, as a whole WAV file (kept on the phone for phrases said often). */
+export async function speakAsVorian(text: string, userId: string, baseFetch: typeof fetch = fetch): Promise<{ audio: Buffer; voice: string }> {
+    const pieces: Buffer[] = [];
+    let rate = 24000;
+    let voice = '';
+    await streamVorianSpeech(text, userId, {
+        start(sampleRate, chosen) { rate = sampleRate; voice = chosen; },
+        piece(pcm) { pieces.push(pcm); },
+    }, baseFetch);
+    return { audio: wavFromPcm(Buffer.concat(pieces), rate), voice };
 }
 
 function sampleRateOf(mime: string): number {

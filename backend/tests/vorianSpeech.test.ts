@@ -4,7 +4,7 @@ vi.mock('../src/services/voiceSettings.service', () => ({
     getVoiceProvider: async () => ({ provider: 'gemini', geminiVoice: 'Aoede', geminiAvailable: true }),
 }));
 
-import { speakAsVorian, VorianSpeechError, wavFromPcm } from '../src/services/vorianSpeech.service';
+import { speakAsVorian, streamVorianSpeech, VorianSpeechError, wavFromPcm } from '../src/services/vorianSpeech.service';
 
 const original = process.env.GEMINI_API_KEY;
 afterEach(() => { process.env.GEMINI_API_KEY = original; });
@@ -49,5 +49,31 @@ describe('driving mode: Vorian speaks with its own voice', () => {
         const wav = wavFromPcm(Buffer.alloc(100), 24000);
         expect(wav.readUInt32LE(24)).toBe(24000);
         expect(wav.readUInt32LE(40)).toBe(100);
+    });
+
+    it('hands each piece over as it comes, so the phone can play while the rest arrives', async () => {
+        process.env.GEMINI_API_KEY = 'test-key';
+        const piece = (data: Buffer) => `data: ${JSON.stringify({
+            candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: data.toString('base64') } }] } }],
+        })}\r\n\r\n`;
+        const encoder = new TextEncoder();
+        const text = piece(Buffer.alloc(10, 1)) + piece(Buffer.alloc(6, 2));
+        // Cut in odd places, the way a network delivers it.
+        const cuts = [text.slice(0, 37), text.slice(37, 120), text.slice(120)];
+        const fakeFetch = (async () => new Response(new ReadableStream({
+            start(controller) { for (const cut of cuts) controller.enqueue(encoder.encode(cut)); controller.close(); },
+        }), { status: 200 })) as unknown as typeof fetch;
+        const seen: string[] = [];
+        await streamVorianSpeech('Hola', 'u', {
+            start(rate, voice) { seen.push(`start ${rate} ${voice}`); },
+            piece(pcm) { seen.push(`piece ${pcm.length}`); },
+        }, fakeFetch);
+        expect(seen).toEqual(['start 24000 Aoede', 'piece 10', 'piece 6']);
+    });
+
+    it('says clearly when Google sent no sound at all', async () => {
+        process.env.GEMINI_API_KEY = 'test-key';
+        const empty = (async () => new Response('data: {}\n\n', { status: 200 })) as unknown as typeof fetch;
+        await expect(streamVorianSpeech('Hola', 'u', { start() {}, piece() {} }, empty)).rejects.toMatchObject({ code: 'empty_audio' });
     });
 });
