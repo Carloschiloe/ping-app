@@ -46,6 +46,27 @@ describe('createCommitmentExecutor — personal vs. shared routing / verificatio
         expect(mockCreateConfirmedCommitment).not.toHaveBeenCalled();
     });
 
+    it('una reunión con alguien (shared): va a su chat como propuesta compartida para que la acepte, igual que desde el chat', async () => {
+        mockCreateSharedProposal.mockResolvedValueOnce({ id: 'pr-9', title: 'Ver a Emi', due_at: '2026-12-12T21:00:00.000Z', status: 'pending' } as any);
+
+        const outcome = await createCommitmentExecutor.execute(ctx(), {
+            title: 'Ver a Emi', dueAt: '2026-12-12T21:00:00Z', responsiblePersonId: null, conversationId: 'conv-emi', type: 'meeting', shared: true,
+        });
+
+        expect(outcome.status).toBe('succeeded');
+        expect(outcome.createdEntityRefs).toEqual([{ entityType: 'commitment_proposal', entityId: 'pr-9' }]);
+        expect(mockCreateConfirmedCommitment).not.toHaveBeenCalled();
+        expect(mockCreateSharedProposal).toHaveBeenCalledWith('actor-1', {
+            title: 'Ver a Emi', due_at: '2026-12-12T21:00:00Z', conversation_id: 'conv-emi', type: 'meeting', source_kind: 'manual',
+        });
+    });
+
+    it('shared sin conversación: fallo estructural, nunca una reunión solo propia en silencio', async () => {
+        const outcome = await createCommitmentExecutor.execute(ctx(), { title: 'Ver a Emi', dueAt: '2026-12-12T21:00:00Z', responsiblePersonId: null, conversationId: null, shared: true });
+        expect(outcome).toEqual({ status: 'failed_terminal', failureCode: 'invalid_lifecycle', verified: false });
+        expect(mockCreateConfirmedCommitment).not.toHaveBeenCalled();
+    });
+
     it('personal (sin responsiblePersonId): SIEMPRE createConfirmedCommitment, nunca createSharedProposal', async () => {
         mockCreateConfirmedCommitment.mockResolvedValueOnce({ id: 'cm-1', title: 'entrenar', due_at: '2026-10-01T08:00:00.000Z', status: 'accepted' } as any);
 

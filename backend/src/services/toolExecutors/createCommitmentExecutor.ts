@@ -29,8 +29,9 @@ export const createCommitmentExecutor: ToolExecutor = {
         const responsiblePersonId = args.responsiblePersonId ? String(args.responsiblePersonId) : null;
         const conversationId = args.conversationId ? String(args.conversationId) : null;
         const type = args.type === 'meeting' ? 'meeting' : 'task';
+        const shared = args.shared === true;
 
-        if (responsiblePersonId && !conversationId) {
+        if ((responsiblePersonId || shared) && !conversationId) {
             // Precondición estructural (sección 17): una proposal compartida
             // exige conversación real -- si esto falta a la hora de
             // ejecutar, es un fallo de contexto, nunca un intento silencioso.
@@ -38,6 +39,20 @@ export const createCommitmentExecutor: ToolExecutor = {
         }
 
         try {
+            if (shared && !responsiblePersonId) {
+                // A meeting with the people of that chat, the way the chat
+                // schedules it: they get it to accept.
+                const proposal = await createSharedProposal(context.actorUserId, {
+                    title, due_at: dueAt, conversation_id: conversationId, type, source_kind: 'manual',
+                });
+                const verified = proposal.title === title && sameInstant(proposal.due_at, dueAt);
+                if (!verified) return { status: 'failed_terminal', failureCode: 'verification_failed', verified: false, resultRef: { proposalId: proposal.id } };
+                return {
+                    status: 'succeeded', verified: true,
+                    resultRef: { proposalId: proposal.id, status: proposal.status },
+                    createdEntityRefs: [{ entityType: 'commitment_proposal', entityId: proposal.id }],
+                };
+            }
             if (responsiblePersonId) {
                 if (responsiblePersonId !== context.actorUserId) {
                     await assertConversationParticipantReference(responsiblePersonId, conversationId!);

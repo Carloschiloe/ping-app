@@ -10,9 +10,9 @@ import { setMicBusy } from './micBusy';
 import { createDrivingClock, type ClockHandle } from './drivingClock';
 import { getDeviceTimeZone } from './timeZone';
 import {
-    announcement, ASK_WHAT_TO_SAY, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName,
-    forSpeech, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
-    saidNothingToSchedule, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
+    announcement, ASK_WHAT_TO_SAY, asksToSchedule, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName,
+    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
+    ownReplyCheckNote, saidNothingToSchedule, saysReplySent, scheduleRequest, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
 } from './drivingScript';
 
 // Driving mode. Turned on before driving; then the phone goes away with the
@@ -103,8 +103,29 @@ function phraseKey(text: string): string {
     return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}${text.length}`;
 }
 
+// Phrases being fetched now: asking twice for the same one waits for the first.
+const voicesComing = new Map<string, Promise<string | null>>();
+
 /** The phrase in Vorian's voice, as a file on the phone; null when not available. */
-async function vorianVoice(spoken: string): Promise<string | null> {
+function vorianVoice(spoken: string): Promise<string | null> {
+    const key = phraseKey(spoken);
+    const coming = voicesComing.get(key);
+    if (coming) return coming;
+    const fetched = fetchVorianVoice(spoken).finally(() => voicesComing.delete(key));
+    voicesComing.set(key, fetched);
+    return fetched;
+}
+
+/**
+ * Starts making a phrase that is about to be said (the message's text while
+ * Vorian asks whether to read it, the reply question while an audio plays),
+ * so it sounds at once when its turn comes instead of about 3 s later.
+ */
+function prepare(text: string): void {
+    if (running && text.trim()) void vorianVoice(forSpeech(text));
+}
+
+async function fetchVorianVoice(spoken: string): Promise<string | null> {
     try {
         const folder = voiceFolder();
         const clip = new File(folder, `${phraseKey(spoken)}.wav`);
@@ -186,7 +207,7 @@ let listening = false;
  */
 let longListeningWorks: boolean | null = null;
 /** After the person stops talking, how long Vorian waits in case they go on. */
-const QUIET_AFTER_SPEECH_MS = 1600;
+const QUIET_AFTER_SPEECH_MS = 1300;
 /** However long the person talks, Vorian stops listening after this much extra time. */
 const MAX_EXTRA_WHILE_TALKING_MS = 20_000;
 
@@ -310,6 +331,8 @@ async function ask(question: string, maxMs = 12000): Promise<DrivingAnswer> {
 // --- Vorian's brain (the same as the chat) ---
 
 type BrainAnswer = { text: string; pending: string[] };
+/** Vorian's last answer, to know whether a reply went out. */
+let lastBrainText = '';
 
 async function brain(input: string, decision?: { action: string; decision: 'confirm' | 'discard' }): Promise<BrainAnswer> {
     update({ phase: 'thinking' });
@@ -322,6 +345,7 @@ async function brain(input: string, decision?: { action: string; decision: 'conf
         const result: any = await apiClient.post('/agent/turn', body, { 'Idempotency-Key': nextId('driving') }, { timeoutMs: 25000 });
         const text = String(result?.response?.answer ?? result?.response?.message ?? '').trim();
         const pending = Array.isArray(result?.pendingActions) ? result.pendingActions.map((action: any) => String(action.ref)) : [];
+        lastBrainText = text;
         return { text, pending };
     } catch {
         return { text: 'No pude conectarme con Vorian. Lo dejamos para después.', pending: [] };
@@ -348,12 +372,12 @@ async function dropPending(pending: string[]): Promise<void> {
  */
 type ConverseOutcome = { end: 'done' | 'later' | 'stop'; reply?: string };
 
-async function converse(first: BrainAnswer): Promise<ConverseOutcome> {
-    const outcome = await converseSteps(first);
+async function converse(first: BrainAnswer, about?: string): Promise<ConverseOutcome> {
+    const outcome = await converseSteps(first, about);
     return typeof outcome === 'string' ? { end: outcome } : outcome;
 }
 
-async function converseSteps(first: BrainAnswer): Promise<'done' | 'later' | 'stop' | ConverseOutcome> {
+async function converseSteps(first: BrainAnswer, about?: string): Promise<'done' | 'later' | 'stop' | ConverseOutcome> {
     let current = first;
     for (let turn = 0; turn < 6 && running; turn += 1) {
         if (!expectsAnswer(current.text, current.pending.length > 0)) {
@@ -384,7 +408,7 @@ async function converseSteps(first: BrainAnswer): Promise<'done' | 'later' | 'st
         const said = answer.kind === 'other' ? answer.text
             : answer.kind === 'yes_with_content' ? `Sí, ${answer.content}`
                 : answer.kind === 'yes' ? 'Sí' : 'No';
-        current = await brain(said);
+        current = await brain(about && asksToSchedule(said) ? scheduleRequest(about, said) : said);
     }
     return 'done';
 }
@@ -407,6 +431,9 @@ async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
     if (!onlyMedia(items)) {
         // The audio's address is fetched while Vorian asks, so it plays right after the "sí".
         const audioAddresses = items.map((item) => (item.kind === 'audio' ? audioOnPhone(item) : Promise.resolve(null)));
+        // What Vorian will say next is made while it asks and listens.
+        items.forEach((item, index) => { if (item.kind === 'text') prepare(readOut(item, index === 0)); });
+        if (!items[0].groupName) prepare(replyQuestion(items));
         const answer = await ask(announcement(items));
         if (answer.kind === 'stop_mode') return 'stop';
         if (answer.kind === 'silence' || answer.kind === 'later') return leaveForLater();
@@ -419,7 +446,11 @@ async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
         // in the texts, and in the audios once their words are ready.
         const check = (async () => {
             await audioWords;
-            return items.some((item) => heardText(item)) ? brain(commitmentCheckNote(items)) : null;
+            if (!items.some((item) => heardText(item))) return null;
+            const found = await brain(commitmentCheckNote(items));
+            // Its proposal is made in Vorian's voice while the message still plays.
+            if (!saidNothingToSchedule(found.text, found.pending.length > 0)) prepare(found.text);
+            return found;
         })();
         for (const [index, item] of items.entries()) {
             if (!running) return 'done';
@@ -438,7 +469,7 @@ async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
         const proposal = await check;
         if (proposal) {
             if (!saidNothingToSchedule(proposal.text, proposal.pending.length > 0)) {
-                const outcome = await converse(proposal);
+                const outcome = await converse(proposal, items[0].senderName);
                 if (outcome.end === 'stop') return 'stop';
                 if (outcome.end === 'later') return leaveForLater();
                 if (outcome.reply && !items[0].groupName) return dictateReply(items, { kind: 'other', text: outcome.reply });
@@ -479,9 +510,19 @@ async function dictateReply(items: DrivingMessage[], reply: DrivingAnswer): Prom
         content = dictated.kind === 'other' ? dictated.text : dictated.kind === 'yes_with_content' ? dictated.content : '';
         if (!content) { await say(DONE); return 'done'; }
     }
-    const outcome = await converse(await brain(replyRequest(items, content)));
+    lastBrainText = '';
+    const outcome = await converse(await brain(replyRequest(items, content)), items[0].senderName);
     if (outcome.end === 'stop') return 'stop';
-    if (outcome.end === 'later') await say(LEAVE_FOR_LATER);
+    if (outcome.end === 'later') { await say(LEAVE_FOR_LATER); return 'done'; }
+    // "¿Nos juntamos a las 16:00?" went out: offer to schedule it, as the chat does.
+    if (running && saysReplySent(lastBrainText) && hasTimeCue(content) && !items[0].groupName) {
+        const found = await brain(ownReplyCheckNote(items, content));
+        if (!saidNothingToSchedule(found.text, found.pending.length > 0)) {
+            const next = await converse(found, items[0].senderName);
+            if (next.end === 'stop') return 'stop';
+            if (next.end === 'later') await say(LEAVE_FOR_LATER);
+        }
+    }
     return 'done';
 }
 

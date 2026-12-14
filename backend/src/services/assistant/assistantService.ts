@@ -219,6 +219,7 @@ export interface AssistantDecisionInput extends Omit<AssistantTurnInput, 'channe
 // once it is done Ping says what it did, the way a person would.
 const DONE_VERBS: Array<[string, string]> = [
     ['Proponer otra fecha para ', 'propuse otra fecha para '],
+    ['Proponerle a ', 'le propuse a '],
     ['Enviar a ', 'le envié a '],
     ['Recordar: ', 'lo recordaré: '],
     ['Olvidar: ', 'olvidé: '],

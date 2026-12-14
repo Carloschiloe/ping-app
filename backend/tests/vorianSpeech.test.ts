@@ -12,16 +12,24 @@ afterEach(() => { process.env.GEMINI_API_KEY = original; });
 describe('driving mode: Vorian speaks with its own voice', () => {
     it('asks Google for the chosen voice and returns a playable WAV', async () => {
         process.env.GEMINI_API_KEY = 'test-key';
-        const pcm = Buffer.alloc(4800);
+        const first = Buffer.alloc(4800, 1);
+        const second = Buffer.alloc(2400, 2);
         let sent: any = null;
-        const fakeFetch = (async (_url: string, init: any) => {
+        let url = '';
+        const piece = (data: Buffer, usage?: object) => `data: ${JSON.stringify({
+            candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: data.toString('base64') } }] } }],
+            ...(usage ? { usageMetadata: usage } : {}),
+        })}\r\n\r\n`;
+        const fakeFetch = (async (target: string, init: any) => {
+            url = target;
             sent = JSON.parse(init.body);
-            return new Response(JSON.stringify({
-                candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm.toString('base64') } }] } }],
-                usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 50 },
-            }), { status: 200 });
+            return new Response(piece(first) + piece(second, { promptTokenCount: 10, candidatesTokenCount: 50 }), { status: 200 });
         }) as unknown as typeof fetch;
         const { audio, voice } = await speakAsVorian('¿Te lo pongo?', 'user-1', fakeFetch);
+        // Asked in pieces (faster) and put back together in order.
+        expect(url).toContain(':streamGenerateContent?alt=sse');
+        expect(audio.subarray(44)).toEqual(Buffer.concat([first, second]));
+        const pcm = Buffer.concat([first, second]);
         expect(voice).toBe('Aoede');
         expect(sent.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Aoede');
         expect(sent.contents[0].parts[0].text).toBe('¿Te lo pongo?');
