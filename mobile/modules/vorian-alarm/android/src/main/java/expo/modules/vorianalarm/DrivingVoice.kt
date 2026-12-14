@@ -4,7 +4,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
@@ -12,6 +14,12 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Locale
 
 /**
@@ -117,7 +125,101 @@ object DrivingVoice {
     main.post {
       try { tts?.stop() } catch (_: Exception) {}
       stopPlayer(false)
+      streamWanted = null
     }
+  }
+
+  // --- Vorian's voice played while it still arrives. ---
+  // The server sends bare 16-bit mono sound piece by piece; each piece is
+  // played as soon as it comes, so Vorian starts talking about 2 s sooner
+  // than waiting for the whole phrase. The whole phrase is also kept in a
+  // file, so a phrase said again plays at once.
+  @Volatile private var streamWanted: String? = null
+
+  fun playStream(url: String, headers: Map<String, String>, body: String, keepAt: String?, id: String) {
+    streamWanted = id
+    Thread {
+      var heard = 0L
+      var ok = false
+      var voice = ""
+      var track: AudioTrack? = null
+      var connection: HttpURLConnection? = null
+      try {
+        connection = (URL(url).openConnection() as HttpURLConnection).apply {
+          requestMethod = "POST"
+          connectTimeout = 8000
+          readTimeout = 10000
+          doOutput = true
+          headers.forEach { (k, v) -> setRequestProperty(k, v) }
+          setRequestProperty("Content-Type", "application/json")
+        }
+        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        if (connection.responseCode == 200 && streamWanted == id) {
+          voice = connection.getHeaderField("X-Vorian-Voice") ?: ""
+          val rate = connection.getHeaderField("X-Sample-Rate")?.toIntOrNull() ?: 24000
+          val minBuffer = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+          val next = AudioTrack.Builder()
+            .setAudioAttributes(attributes())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(maxOf(minBuffer, rate / 2))
+            .build()
+          track = next
+          val kept = ByteArrayOutputStream()
+          val buffer = ByteArray(8192)
+          var carry = -1
+          var playing = false
+          connection.inputStream.use { input ->
+            while (streamWanted == id) {
+              val read = input.read(buffer)
+              if (read < 0) break
+              if (read == 0) continue
+              // Sound comes in pairs of bytes; a lone last byte waits for its pair.
+              var bytes = buffer.copyOf(read)
+              if (carry >= 0) { bytes = byteArrayOf(carry.toByte()) + bytes; carry = -1 }
+              if (bytes.size % 2 == 1) { carry = bytes.last().toInt() and 0xff; bytes = bytes.copyOf(bytes.size - 1) }
+              if (bytes.isEmpty()) continue
+              kept.write(bytes)
+              if (!playing) { next.play(); playing = true }
+              next.write(bytes, 0, bytes.size)
+              heard += bytes.size
+            }
+          }
+          if (streamWanted == id && heard > 0) {
+            // Let the last pieces finish sounding before saying it is done.
+            val frames = heard / 2
+            val until = System.currentTimeMillis() + (frames * 1000 / rate) + 1500
+            while (streamWanted == id && next.playbackHeadPosition < frames && System.currentTimeMillis() < until) Thread.sleep(20)
+            ok = streamWanted == id
+            if (ok && keepAt != null) keep(keepAt, kept.toByteArray(), rate)
+          }
+        }
+      } catch (_: Exception) {
+        ok = false
+      } finally {
+        try { track?.stop() } catch (_: Exception) {}
+        try { track?.release() } catch (_: Exception) {}
+        try { connection?.disconnect() } catch (_: Exception) {}
+        if (streamWanted == id) streamWanted = null
+        emit?.invoke("onDrivingPlaybackDone", mapOf("id" to id, "ok" to ok, "heard" to (heard > 0), "voice" to voice))
+      }
+    }.start()
+  }
+
+  /** The whole phrase as a WAV file on the phone. */
+  private fun keep(path: String, pcm: ByteArray, rate: Int) {
+    try {
+      val target = File(if (path.startsWith("file://")) android.net.Uri.parse(path).path ?: return else path)
+      target.parentFile?.mkdirs()
+      val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+      header.put("RIFF".toByteArray()); header.putInt(36 + pcm.size); header.put("WAVE".toByteArray())
+      header.put("fmt ".toByteArray()); header.putInt(16); header.putShort(1.toShort()); header.putShort(1.toShort())
+      header.putInt(rate); header.putInt(rate * 2); header.putShort(2.toShort()); header.putShort(16.toShort())
+      header.put("data".toByteArray()); header.putInt(pcm.size)
+      val partial = File(target.path + ".part")
+      partial.outputStream().use { it.write(header.array()); it.write(pcm) }
+      partial.renameTo(target)
+    } catch (_: Exception) { /* played anyway; just not kept */ }
   }
 
   fun play(url: String, id: String) {

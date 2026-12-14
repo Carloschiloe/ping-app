@@ -49,6 +49,11 @@ class VorianAlarmModule : Module() {
 
     Function("drivingPlay") { url: String, id: String -> DrivingVoice.play(url, id) }
 
+    /** Vorian's voice played while it arrives (app 1.0.7 and later); ends with onDrivingPlaybackDone { id, ok, heard, voice }. */
+    Function("drivingPlayStream") { url: String, headers: Map<String, String>, body: String, keepAt: String?, id: String ->
+      DrivingVoice.playStream(url, headers, body, keepAt, id)
+    }
+
     Function("drivingRoute") { DrivingVoice.route() }
 
     AsyncFunction("drivingBeginDialog") { useCarMic: Boolean, promise: Promise ->

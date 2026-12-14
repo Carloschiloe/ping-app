@@ -20,6 +20,8 @@ type VorianAlarmNative = {
     drivingSpeak?(text: string, id: string): void;
     drivingStopSpeaking?(): void;
     drivingPlay?(url: string, id: string): void;
+    // App 1.0.7 and later.
+    drivingPlayStream?(url: string, headers: Record<string, string>, body: string, keepAt: string | null, id: string): void;
     drivingRoute?(): DrivingRoute;
     drivingBeginDialog?(useCarMic: boolean): Promise<DrivingRoute>;
     drivingEndDialog?(): void;
@@ -81,6 +83,13 @@ export const drivingNative = {
     },
     play(url: string, id: string): void {
         native?.drivingPlay?.(url, id);
+    },
+    /** Whether this app can play Vorian's voice while it arrives. */
+    canPlayStream(): boolean {
+        return typeof native?.drivingPlayStream === 'function';
+    },
+    playStream(url: string, headers: Record<string, string>, body: string, keepAt: string | null, id: string): boolean {
+        try { native?.drivingPlayStream?.(url, headers, body, keepAt, id); return true; } catch { return false; }
     },
     route(): DrivingRoute {
         try { return native?.drivingRoute?.() ?? 'phone'; } catch { return 'phone'; }
