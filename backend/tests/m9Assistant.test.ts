@@ -201,7 +201,7 @@ describe('M9 assistant tools — safety contract', () => {
         expect(chat.world.executed).toHaveLength(1);
     });
 
-    it('a meeting with someone is the user own meeting in that chat, not a task for them', async () => {
+    it('a meeting with someone goes to them in their chat to accept, as the chat does, not as a task for them', async () => {
         const chat = new Conversation();
         const output = await chat.say('agenda reunión con Ana mañana a las 3', [
             [['find_person', { name: 'Ana' }]],
@@ -209,10 +209,15 @@ describe('M9 assistant tools — safety contract', () => {
             '¿La agendo?',
         ]);
         const proposed = toolResults(output)[1];
-        expect(proposed.summary).toMatch(/^Crear la reunión «Reunión de Personal» con Ana /);
+        expect(proposed.summary).toMatch(/^Proponerle a Ana Torres la reunión «Reunión de Personal» el domingo 1 de noviembre a las 15:00, para que la acepte$/);
         const args = output.trace.find((entry) => entry.proposedAction)!.proposedAction!.arguments;
-        expect(args).toMatchObject({ type: 'meeting', responsiblePersonId: null });
+        expect(args).toMatchObject({ type: 'meeting', responsiblePersonId: null, shared: true });
         expect(args.conversationId).toBeTruthy();
+        expect(output.answer).toBe('Voy a proponerle a Ana Torres la reunión «Reunión de Personal» el domingo 1 de noviembre a las 15:00, para que la acepte. ¿Lo hago?');
+
+        const yes = await chat.say('sí', [[['confirm_action', { action: 'a1', newTitle: null, newDue: null }]], 'NUNCA SE USA'], { userWordsHeard: true });
+        expect(yes.answer).toBe('Listo, le propuse a Ana Torres la reunión «Reunión de Personal» el domingo 1 de noviembre a las 15:00, para que la acepte.');
+        expect(chat.world.executed[0].arguments).toMatchObject({ shared: true, responsiblePersonId: null });
     });
 
     it('"sí, ponle otro título" runs the heard action with that change, without asking again', async () => {

@@ -55,6 +55,9 @@ export const TOOL_ARGUMENT_SCHEMAS: Record<string, z.ZodTypeAny> = {
         conversationId: UUID.nullable(),
         // A meeting with someone: the user attends it, in that person's chat.
         type: z.enum(['task', 'meeting']).optional(),
+        // Shared with the people of that chat: they get it to accept, as
+        // when it is scheduled from the chat itself.
+        shared: z.boolean().optional(),
     }).strict(),
     respond_to_proposal: z.object({
         proposalId: UUID,
@@ -170,7 +173,7 @@ export const TOOL_REGISTRY: Record<string, ToolContract> = {
     create_commitment: {
         toolId: 'create_commitment', version: 1, category: 'WRITE', domain: 'commitment',
         description: 'Creates a new commitment or proposal. Confirmation is ALWAYS explicit — commitments/proposals are never auto-created (product rule, sección 8/37).',
-        argumentNames: ['title', 'dueAt', 'responsiblePersonId', 'conversationId'], sideEffectClass: 'state_change',
+        argumentNames: ['title', 'dueAt', 'responsiblePersonId', 'conversationId', 'type', 'shared'], sideEffectClass: 'state_change',
         authorizationRequirement: 'actor_identity', confirmationPolicy: 'explicit',
         supportsDryRun: true, availability: 'available_now', requiredContext: ['actorUserId'],
         auditCategory: 'write.commitment', failureModes: ['missing_context', 'not_authorized', 'invalid_lifecycle'],

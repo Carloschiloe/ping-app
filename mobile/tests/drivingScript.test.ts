@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
     announcement,
+    asksToSchedule,
+    replyRequest,
+    scheduleRequest,
     commitmentCheckNote,
     heardText,
     readTranscript,
@@ -134,5 +137,42 @@ describe('driving mode: times said the way people say them', () => {
         expect(forSpeech('a las 09:30')).toBe('a las 9 y media de la mañana');
         expect(forSpeech('a las 21:15 hrs')).toBe('a las 9 y cuarto de la noche');
         expect(forSpeech('Voy a enviar a Ana: «Llego a las 10.»')).toBe('Voy a enviar a Ana: Llego a las 10.');
+    });
+});
+
+describe('driving mode: "agenda una reunión con ella" is shared with the person who wrote', () => {
+    const emi = { id: 'm1', conversationId: 'c1', senderName: 'Emi Avendaño', groupName: null, kind: 'text', text: 'hola' } as DrivingMessage;
+
+    it.each([
+        'Agenda una reunión con ella mañana a las seis',
+        'agéndame una reunión con Emi el viernes',
+        'Sí, agenda que nos vemos a las 5',
+        'anota que la veo mañana',
+        'Ponme una reunión con ella',
+        'Programa una llamada con Emi',
+    ])('"%s" asks to schedule', (said) => {
+        expect(asksToSchedule(said)).toBe(true);
+    });
+
+    it.each(['Dile que sí, que nos vemos mañana', 'Llego a las seis', 'No puedo, tengo una reunión', 'Que agende ella'])('"%s" is a reply, not a request to schedule', (said) => {
+        expect(asksToSchedule(said)).toBe(false);
+    });
+
+    it('a request to schedule goes to the brain as that, naming the person to share it with', () => {
+        const note = replyRequest([emi], 'Agenda una reunión con ella mañana a las seis');
+        expect(note).toBe(scheduleRequest('Emi Avendaño', 'Agenda una reunión con ella mañana a las seis'));
+        expect(note.startsWith('Agenda una reunión con ella mañana a las seis')).toBe(true);
+        expect(note).toContain('find_person');
+        expect(note).toContain('pasándolo en with');
+        expect(note).not.toContain('Respóndele');
+    });
+
+    it('a reply stays a reply', () => {
+        expect(replyRequest([emi], 'Llego a las seis')).toBe('Respóndele a Emi Avendaño por el chat: Llego a las seis');
+    });
+
+    it('the check after a message asks to share a meeting with that person', () => {
+        const note = commitmentCheckNote([{ ...emi, text: '¿Nos juntamos mañana a las 10?' }]);
+        expect(note).toContain('búscala con find_person y pásala en with');
     });
 });

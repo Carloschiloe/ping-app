@@ -76,7 +76,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
         due: LOCAL_DATE_TIME,
         kind: { type: 'string', enum: ['task', 'meeting'], description: 'meeting for a reunión, junta, llamada or any appointment at a fixed time; task for something to do' },
         person: nullable(REF('the person who should do it, when it is not the user (they are asked to accept it)')),
-        with: nullable(REF('the person the user meets with, for a meeting both attend; the user keeps it in their own agenda')),
+        with: nullable(REF('the person the user meets with, for a meeting both attend; it goes to them in their chat to accept, as when scheduled from the chat')),
     }),
     tool('propose_reschedule', 'Prepare moving an existing commitment to a new date/time, for the user to confirm.', { ref: REF('the commitment'), due: LOCAL_DATE_TIME }),
     tool('propose_complete', 'Prepare marking an existing commitment as done, for the user to confirm.', {
@@ -410,12 +410,16 @@ const handlers: Record<string, ToolHandler> = {
         let responsiblePersonId: string | null = null;
         let conversationId: string | null = null;
         let who = '';
+        let sharedWith: string | null = null;
         const type = args.kind === 'meeting' ? 'meeting' : 'task';
         if (args.with && !args.person) {
             const other = await personFromRef(args.with, ctx);
             if (!other) return { error: 'unknown_ref', detail: 'Find the person first.' };
             conversationId = other.conversationId ?? null;
-            who = ` con ${other.name}`;
+            // In their chat it goes to them to accept, as the chat does;
+            // with no chat it stays in the user's own agenda.
+            if (conversationId) sharedWith = other.name;
+            else who = ` con ${other.name}`;
         } else if (args.person) {
             const person = await personFromRef(args.person, ctx);
             if (!person) return { error: 'unknown_ref', detail: 'Find the person first.' };
@@ -435,6 +439,11 @@ const handlers: Record<string, ToolHandler> = {
             };
         }
         const what = type === 'meeting' ? 'la reunión ' : '';
+        if (sharedWith) {
+            return propose(ctx, 'propose_create_commitment', 'create_commitment', 'create_commitment_or_proposal',
+                { title, dueAt, responsiblePersonId: null, conversationId, type, shared: true },
+                `Proponerle a ${sharedWith} ${what}«${title}» ${describeLocal(dueAt as string, ctx.timezone)}, para que la acepte`);
+        }
         return propose(ctx, 'propose_create_commitment', 'create_commitment', 'create_personal_commitment',
             { title, dueAt, responsiblePersonId, conversationId, type },
             `Crear ${what}«${title}»${who} ${describeLocal(dueAt as string, ctx.timezone)}`);
