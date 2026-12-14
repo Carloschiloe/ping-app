@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
     announcement,
+    hasTimeCue,
+    ownReplyCheckNote,
+    saysReplySent,
     asksToSchedule,
     replyRequest,
     scheduleRequest,
@@ -174,5 +177,30 @@ describe('driving mode: "agenda una reunión con ella" is shared with the person
     it('the check after a message asks to share a meeting with that person', () => {
         const note = commitmentCheckNote([{ ...emi, text: '¿Nos juntamos mañana a las 10?' }]);
         expect(note).toContain('búscala con find_person y pásala en with');
+    });
+});
+
+describe('driving mode: the user\'s own reply that sets a time is offered for the agenda', () => {
+    const ale = { id: 'm1', conversationId: 'c1', senderName: 'Alejandra Pérez', groupName: null, kind: 'text', text: 'hola' } as DrivingMessage;
+
+    it.each(['¿Nos reunimos a las 16:00?', 'juntémonos mañana', 'nos vemos el viernes', 'te llamo a las cuatro', 'ok, a las 5 pm', 'pasa a las 16 hrs'])('"%s" names a time', (said) => {
+        expect(hasTimeCue(said)).toBe(true);
+    });
+
+    it.each(['ok', 'te quiero', 'ya voy', 'gracias por todo', 'tengo 2 hijos'])('"%s" names no time', (said) => {
+        expect(hasTimeCue(said)).toBe(false);
+    });
+
+    it('knows when the reply went out', () => {
+        expect(saysReplySent('Listo, le envié a Alejandra Pérez: «¿Nos reunimos a las 16:00?»')).toBe(true);
+        expect(saysReplySent('Listo, no hice ningún cambio.')).toBe(false);
+    });
+
+    it('asks the brain to propose the meeting, shared with that person', () => {
+        const note = ownReplyCheckNote([ale], '¿Nos reunimos a las 16:00?');
+        expect(note).toContain('le acaba de enviar a Alejandra Pérez: «¿Nos reunimos a las 16:00?»');
+        expect(note).toContain('propose_create_commitment');
+        expect(note).toContain('pásalo en with');
+        expect(note).toContain('NADA');
     });
 });

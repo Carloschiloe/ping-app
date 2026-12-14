@@ -11,8 +11,8 @@ import { createDrivingClock, type ClockHandle } from './drivingClock';
 import { getDeviceTimeZone } from './timeZone';
 import {
     announcement, ASK_WHAT_TO_SAY, asksToSchedule, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName,
-    forSpeech, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
-    saidNothingToSchedule, scheduleRequest, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
+    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
+    ownReplyCheckNote, saidNothingToSchedule, saysReplySent, scheduleRequest, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
 } from './drivingScript';
 
 // Driving mode. Turned on before driving; then the phone goes away with the
@@ -331,6 +331,8 @@ async function ask(question: string, maxMs = 12000): Promise<DrivingAnswer> {
 // --- Vorian's brain (the same as the chat) ---
 
 type BrainAnswer = { text: string; pending: string[] };
+/** Vorian's last answer, to know whether a reply went out. */
+let lastBrainText = '';
 
 async function brain(input: string, decision?: { action: string; decision: 'confirm' | 'discard' }): Promise<BrainAnswer> {
     update({ phase: 'thinking' });
@@ -343,6 +345,7 @@ async function brain(input: string, decision?: { action: string; decision: 'conf
         const result: any = await apiClient.post('/agent/turn', body, { 'Idempotency-Key': nextId('driving') }, { timeoutMs: 25000 });
         const text = String(result?.response?.answer ?? result?.response?.message ?? '').trim();
         const pending = Array.isArray(result?.pendingActions) ? result.pendingActions.map((action: any) => String(action.ref)) : [];
+        lastBrainText = text;
         return { text, pending };
     } catch {
         return { text: 'No pude conectarme con Vorian. Lo dejamos para después.', pending: [] };
@@ -507,9 +510,19 @@ async function dictateReply(items: DrivingMessage[], reply: DrivingAnswer): Prom
         content = dictated.kind === 'other' ? dictated.text : dictated.kind === 'yes_with_content' ? dictated.content : '';
         if (!content) { await say(DONE); return 'done'; }
     }
+    lastBrainText = '';
     const outcome = await converse(await brain(replyRequest(items, content)), items[0].senderName);
     if (outcome.end === 'stop') return 'stop';
-    if (outcome.end === 'later') await say(LEAVE_FOR_LATER);
+    if (outcome.end === 'later') { await say(LEAVE_FOR_LATER); return 'done'; }
+    // "¿Nos juntamos a las 16:00?" went out: offer to schedule it, as the chat does.
+    if (running && saysReplySent(lastBrainText) && hasTimeCue(content) && !items[0].groupName) {
+        const found = await brain(ownReplyCheckNote(items, content));
+        if (!saidNothingToSchedule(found.text, found.pending.length > 0)) {
+            const next = await converse(found, items[0].senderName);
+            if (next.end === 'stop') return 'stop';
+            if (next.end === 'later') await say(LEAVE_FOR_LATER);
+        }
+    }
     return 'done';
 }
 
