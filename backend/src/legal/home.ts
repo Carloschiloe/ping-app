@@ -263,7 +263,7 @@ h3{font-size:24px;line-height:1.2;letter-spacing:-.025em;margin:0 0 9px}
 </section>
 </main>
 <footer class="footer">
-  <div>Un producto de ${LEGAL_OWNER} · <a href="mailto:${LEGAL_CONTACT}">${LEGAL_CONTACT}</a></div>
+  <div>Vorian es un producto de ${LEGAL_OWNER} · <a href="mailto:${LEGAL_CONTACT}">${LEGAL_CONTACT}</a></div>
   <div class="footer-group social"><a href="https://www.instagram.com/vorian.app_/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.tiktok.com/@vorian.app" target="_blank" rel="noopener noreferrer">TikTok</a></div>
   <div class="footer-group"><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/cuenta/eliminar">Eliminar cuenta</a></div>
 </footer>
