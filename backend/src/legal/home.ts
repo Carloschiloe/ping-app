@@ -34,169 +34,239 @@ function signup(origin: string | null, state: HomeState, id: string): string {
         ? '<p class="err" role="alert">Revisa el correo e inténtalo de nuevo.</p>'
         : '';
     return `<form class="join" id="${id}" method="post" action="/lista-espera">
-    <input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="tu@correo.com" aria-label="Tu correo">
+    <input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="Tu correo electrónico" aria-label="Tu correo">
     <input type="hidden" name="origen" value="${origin ?? ''}">
     <input class="hp" type="text" name="sitio" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <button type="submit">Avísame cuando salga</button>
+    <button type="submit">Quiero probar Vorian</button>
   </form>${error}
-  <p class="fine">Llega primero a Android. Solo te escribimos para avisarte del lanzamiento.</p>`;
+  <p class="fine">Próximamente en Android. Solo te avisaremos del lanzamiento.</p>`;
 }
 
 export function homePage(opts: { origin?: string | null; state?: HomeState } = {}): string {
-    const origin = opts.origin ?? null;
+    const origin = cleanOrigin(opts.origin);
     const state = opts.state ?? null;
     return `<!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vorian · Llegó tu asistente personal. Nunca más se te olvida lo importante.</title>
-  <meta name="description" content="Vorian es tu asistente personal dentro del chat: escucha, recuerda y se encarga. Anótate y te avisamos cuando salga.">
-  <meta property="og:title" content="Llegó Vorian. Nunca más se te olvida lo importante.">
-  <meta property="og:description" content="Tu asistente personal dentro del chat: escucha, recuerda y se encarga.">
-  <meta property="og:image" content="https://vorian.app/landing/chat-hero.webp">
-  <style>
-    :root { color-scheme: dark; --ink:#eef3fb; --soft:#c3cfe0; --blue:#3b82f6; --sky:#93c5fd; --glass:rgba(255,255,255,0.07); --line:rgba(205,220,240,0.20); }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink);
-      background: radial-gradient(1200px 700px at 75% -5%, #2a5ba0 0%, transparent 60%), radial-gradient(900px 600px at 0% 40%, #17336a 0%, transparent 60%), linear-gradient(180deg, #0f1d3a, #0b1530 60%, #0a1328); min-height: 100vh; overflow-x: hidden; }
-    a { color: var(--sky); }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
-    header { display: flex; align-items: center; gap: 10px; padding: 22px 0; }
-    header svg { width: 30px; height: 32px; }
-    header b { letter-spacing: 6px; font-size: 15px; color: #d6e1f0; }
-
-    .hero { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 40px; align-items: center; padding: 30px 0 70px; }
-    .tag { display: inline-block; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(147,197,253,0.45); background: rgba(59,130,246,0.14); color: #cfe3ff; font-size: 14px; font-weight: 600; letter-spacing: .3px; animation: up .6s ease both; }
-    h1 { font-size: clamp(48px, 8.4vw, 96px); line-height: .98; margin: 18px 0 14px; letter-spacing: -2px; animation: up .7s .05s ease both; }
-    h1 span { display: block; padding-bottom: .12em; background: linear-gradient(100deg, #ffffff 0%, #d9e2ee 30%, #93c5fd 55%, #3b82f6 75%, #ffffff 100%); background-size: 220% 100%;
-      -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite; }
-    .punch { font-size: clamp(24px, 3.4vw, 36px); font-weight: 800; line-height: 1.15; margin: 0 0 14px; animation: up .7s .12s ease both; }
-    .lead { font-size: 19px; line-height: 1.55; color: var(--soft); max-width: 560px; margin: 0 0 26px; animation: up .7s .18s ease both; }
-
-    .join { display: flex; gap: 10px; max-width: 540px; padding: 8px; border-radius: 20px; background: var(--glass); border: 1px solid var(--line); border-top-color: rgba(235,243,255,0.38);
-      box-shadow: 0 20px 60px rgba(8,20,48,0.55), 0 0 0 1px rgba(59,130,246,0.10); animation: up .7s .24s ease both; }
-    .join input[type=email] { flex: 1; min-width: 0; padding: 16px 16px; font-size: 17px; border-radius: 14px; border: 0; background: rgba(8,18,40,0.55); color: var(--ink); }
-    .join input[type=email]:focus { outline: 2px solid var(--sky); }
-    .join button { padding: 16px 22px; font-size: 17px; font-weight: 800; color: #fff; border: 0; border-radius: 14px; cursor: pointer; white-space: nowrap;
-      background: linear-gradient(180deg, #5b9bff, #2563eb); box-shadow: 0 8px 26px rgba(59,130,246,0.55), inset 0 1px 0 rgba(255,255,255,0.35); animation: pulse 2.6s ease-in-out 1.4s infinite; }
-    .join button:hover { filter: brightness(1.1); }
-    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-    .fine { font-size: 14px; color: #93a6c2; margin: 12px 4px 0; }
-    .err { color: #ffb4b4; margin: 10px 4px 0; font-weight: 600; }
-    .done { display: flex; flex-direction: column; gap: 4px; max-width: 540px; padding: 20px 22px; border-radius: 20px; background: linear-gradient(180deg, rgba(59,130,246,0.28), rgba(59,130,246,0.12)); border: 1px solid rgba(147,197,253,0.55); }
-    .done strong { font-size: 22px; } .done span { color: #d6e4f7; }
-
-    .phone { position: relative; justify-self: center; width: min(360px, 84vw); animation: float 7s ease-in-out infinite; }
-    .phone::before { content: ""; position: absolute; inset: -18%; background: radial-gradient(closest-side, rgba(59,130,246,0.55), transparent 70%); filter: blur(10px); z-index: -1; animation: glow 4s ease-in-out infinite; }
-    .shot { display: block; width: 100%; border-radius: 34px; border: 6px solid #c9d3e0; box-shadow: 0 30px 80px rgba(4,10,28,0.7), inset 0 0 0 1px rgba(255,255,255,0.4); background: #0d1830; }
-    .chip { position: absolute; left: -40px; top: -18px; padding: 10px 14px; border-radius: 14px; font-weight: 800; font-size: 15px; color: #fff;
-      background: linear-gradient(180deg, #5b9bff, #2563eb); box-shadow: 0 10px 30px rgba(37,99,235,0.6); transform: rotate(-4deg); animation: pop .6s 1s ease both; }
-
-    .band { margin: 0 0 80px; padding: 34px 28px; border-radius: 28px; text-align: center; background: linear-gradient(90deg, rgba(59,130,246,0.22), rgba(147,197,253,0.10), rgba(59,130,246,0.22)); border: 1px solid var(--line); }
-    .band p { margin: 0; font-size: clamp(22px, 3.2vw, 34px); font-weight: 800; line-height: 1.25; }
-    .band small { display: block; margin-top: 10px; font-size: 17px; color: var(--soft); font-weight: 500; }
-
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; align-items: center; margin: 0 0 90px; }
-    .row.flip .media { order: 2; }
-    .media { justify-self: center; width: min(270px, 74vw); position: relative; }
-    .media::before { content: ""; position: absolute; inset: -12%; background: radial-gradient(closest-side, rgba(59,130,246,0.38), transparent 70%); z-index: -1; }
-    .kicker { color: var(--sky); font-weight: 800; letter-spacing: 2px; font-size: 13px; text-transform: uppercase; }
-    .row h2 { font-size: clamp(30px, 4.4vw, 48px); line-height: 1.05; margin: 10px 0 14px; letter-spacing: -1px; }
-    .row p { font-size: 18px; line-height: 1.6; color: var(--soft); margin: 0; }
-    .soon { display: inline-block; margin-left: 8px; padding: 3px 9px; border-radius: 999px; font-size: 12px; vertical-align: middle; background: rgba(147,197,253,0.18); border: 1px solid rgba(147,197,253,0.4); color: #cfe3ff; letter-spacing: 0; }
-
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 0 0 90px; }
-    .card { padding: 24px; border-radius: 22px; background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03)); border: 1px solid var(--line); border-top-color: rgba(235,243,255,0.35); }
-    .card .ic { font-size: 28px; } .card h3 { margin: 10px 0 6px; font-size: 20px; } .card p { margin: 0; color: var(--soft); line-height: 1.55; }
-
-    .final { text-align: center; padding: 60px 24px; margin: 0 0 40px; border-radius: 32px; background: radial-gradient(600px 300px at 50% 0%, rgba(59,130,246,0.35), transparent 70%), var(--glass); border: 1px solid var(--line); }
-    .final h2 { font-size: clamp(34px, 5.4vw, 60px); line-height: 1.02; margin: 0 0 12px; letter-spacing: -1px; }
-    .final > p { color: var(--soft); font-size: 19px; margin: 0 0 26px; }
-    .final .join, .final .done, .final .fine, .final .err { margin-left: auto; margin-right: auto; }
-    footer { padding: 26px 0 40px; color: #8ea0ba; font-size: 14px; line-height: 1.9; text-align: center; }
-    footer a { margin: 0 8px; }
-
-    @keyframes up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-    @keyframes shine { to { background-position: -220% 0; } }
-    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
-    @keyframes glow { 0%,100% { opacity: .75; } 50% { opacity: 1; } }
-    @keyframes pulse { 0%,100% { box-shadow: 0 8px 26px rgba(59,130,246,0.55), inset 0 1px 0 rgba(255,255,255,0.35); } 50% { box-shadow: 0 8px 40px rgba(96,165,250,0.95), inset 0 1px 0 rgba(255,255,255,0.35); } }
-    @keyframes pop { from { opacity: 0; transform: scale(.6) rotate(-4deg); } to { opacity: 1; transform: rotate(-4deg); } }
-    @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
-    @media (max-width: 820px) {
-      .hero, .row { grid-template-columns: 1fr; gap: 34px; } .row.flip .media { order: 0; }
-      .hero { padding-top: 10px; } .join { flex-direction: column; } .chip { left: -10px; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vorian · Llegó Vorian. Tu asistente personal con IA.</title>
+<meta name="description" content="Conversa, organiza tus compromisos y recuerda lo importante. Conoce Vorian, tu asistente personal con IA, y únete a la lista de espera.">
+<meta property="og:title" content="Vorian · Que no se te pase lo importante.">
+<meta property="og:description" content="Tu asistente personal con IA. Convierte conversaciones en compromisos y organiza tu día.">
+<meta property="og:image" content="https://vorian.app/landing/chat-hero.webp">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#080f21">
+<style>
+:root{color-scheme:dark;--bg:#080f21;--panel:#111d34;--ink:#f2f6ff;--muted:#b4c2d7;--blue:#3478f5;--sky:#8ebeff;--line:rgba(172,194,232,.17);--radius:25px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:30px}
+body{margin:0;color:var(--ink);background:radial-gradient(1000px 550px at 92% 8%,#192e5a,transparent 70%),radial-gradient(850px 660px at 0% 38%,#142747,transparent 74%),var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.5;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit}
+button,a,input{touch-action:manipulation}
+a:focus-visible,button:focus-visible,input:focus-visible,video:focus-visible{outline:3px solid #b9d7ff;outline-offset:3px}
+img{max-width:100%;height:auto;display:block}
+.wrap{width:min(1180px,100% - 52px);margin:0 auto}
+.section{padding:76px 0}
+.header{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:24px 0 18px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:780;letter-spacing:.28em;font-size:17px}
+.brand svg{width:31px;height:34px;flex-shrink:0}
+.nav{display:flex;gap:30px;align-items:center;color:var(--muted);font-size:14px;font-weight:600}
+.nav a:hover,.footer a:hover{color:var(--sky)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;border-radius:11px;border:1px solid rgba(158,194,255,.35);padding:11px 17px;color:var(--ink);font-size:14px;font-weight:720;white-space:nowrap;background:#173362}
+.btn:hover{background:#254b88}
+.hero{display:grid;grid-template-columns:1.12fr .88fr;gap:70px;align-items:center;padding:66px 0 74px;min-height:610px}
+.status{display:inline-flex;align-items:center;gap:9px;color:var(--sky);font-weight:720;font-size:13px;letter-spacing:.055em;text-transform:uppercase}
+.status::before{content:"";width:8px;height:8px;background:#77b5ff;border-radius:50%;box-shadow:0 0 16px rgba(96,165,250,.72);flex:0 0 8px}
+h1{margin:18px 0 20px;font-size:clamp(46px,5.4vw,79px);line-height:1.025;letter-spacing:-.06em;font-weight:780;max-width:720px}
+h1 span{display:block;color:var(--sky)}
+.lead{color:var(--muted);font-size:clamp(17px,1.7vw,22px);line-height:1.65;margin:0 0 26px;max-width:620px}
+.join{display:flex;gap:8px;padding:6px;max-width:615px;border-radius:14px;border:1px solid #344970;background:#121f37;box-shadow:0 10px 38px rgba(8,12,25,.4)}
+.join input[type=email]{min-width:0;flex:1;border:0;padding:13px 13px;color:var(--ink);background:#0c1629;border-radius:9px;font-size:16px}
+.join input[type=email]::placeholder{color:#8b9dbb}
+.join button{cursor:pointer;background:#3377f5;border:1px solid #6499ff;border-radius:9px;color:#fff;font-weight:750;padding:13px 18px;white-space:nowrap;font-size:15px}
+.join button:hover{background:#4a88ff}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.fine{font-size:13px;color:#9eb1cf;margin:12px 0 0;line-height:1.65}
+.err{color:#ffb4b4;margin:8px 0 0;font-weight:600}
+.done{display:flex;flex-direction:column;max-width:600px;gap:4px;padding:17px 20px;border-radius:14px;border:1px solid #6ba2ec;background:#142e57}
+.done strong{font-size:20px}
+.done span{color:var(--muted)}
+.hero-links{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:24px}
+.watch{display:inline-flex;align-items:center;gap:9px;color:#c8d9f2;font-size:15px;font-weight:650}
+.play{display:inline-flex;align-items:center;justify-content:center;width:35px;height:35px;border:1px solid #46618d;background:#1b2e50;border-radius:50%;color:#c6deff;flex-shrink:0;font-size:15px}
+.hero-visual{position:relative;justify-self:center;width:min(100%,450px);isolation:isolate}
+.hero-visual::before{content:"";position:absolute;inset:12% -10% 0;background:radial-gradient(ellipse,rgba(51,120,245,.30),transparent 70%);z-index:-1;filter:blur(12px)}
+.chat-preview{position:relative;background:#162139;border:1px solid #3a5079;border-radius:28px;padding:14px;box-shadow:0 34px 86px rgba(2,8,21,.55)}
+.chat-preview img{width:100%;height:auto;border-radius:18px;aspect-ratio:540/646;object-fit:contain;background:#101828}
+.mock-top{display:flex;justify-content:space-between;align-items:center;padding:1px 5px 12px;font-size:13px;color:var(--muted);font-weight:650;gap:14px}
+.mock-top strong{color:var(--ink);font-weight:750}
+.mock-top .live{font-size:11px;color:var(--sky);letter-spacing:.04em}
+.app-callout{display:flex;align-items:center;gap:12px;margin:-6px 7px 0 7px;padding:13px 15px;border:1px solid #4572b7;border-radius:12px;background:#172e53;position:relative}
+.app-callout .check{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#2d6bda;color:white;flex:0 0 28px;font-weight:800}
+.app-callout strong{font-size:14px;display:block}
+.app-callout small{display:block;color:#b4cbec;font-size:12px}
+.divider{height:1px;background:linear-gradient(90deg,transparent,#3c5279,transparent)}
+.eyebrow{color:var(--sky);font-size:12px;letter-spacing:.13em;font-weight:750;text-transform:uppercase;margin:0 0 12px}
+h2{font-size:clamp(33px,4vw,52px);line-height:1.1;letter-spacing:-.042em;margin:0 0 16px;font-weight:730}
+h3{font-size:24px;line-height:1.2;letter-spacing:-.025em;margin:0 0 9px}
+.sub{color:var(--muted);font-size:18px;line-height:1.65;max-width:660px;margin:0}
+.video-panel{display:grid;grid-template-columns:.82fr 1.18fr;gap:65px;align-items:center;border-radius:30px;background:linear-gradient(135deg,#162646,#111c32);border:1px solid var(--line);padding:42px 58px;position:relative}
+.video-frame{width:min(100%,285px);justify-self:center;position:relative;border:1px solid #455b83;box-shadow:0 22px 60px #040b17;background:#071124;border-radius:22px;padding:7px}
+.video-frame video{display:block;width:100%;height:auto;aspect-ratio:9/16;border-radius:15px;background:#08142a;object-fit:contain}
+.demo-copy{max-width:620px}
+.steps{margin:24px 0 0;display:grid;gap:17px}
+.step{display:flex;align-items:flex-start;gap:13px}
+.step i{display:inline-flex;justify-content:center;align-items:center;width:32px;height:32px;border:1px solid #476ba7;background:#1d3963;flex:0 0 32px;border-radius:9px;font-size:14px;color:var(--sky);font-style:normal;font-weight:800}
+.step strong{display:block;font-size:16px;margin-bottom:2px}
+.step p{margin:0;font-size:14px;color:var(--muted)}
+.section-head{margin-bottom:28px;display:flex;justify-content:space-between;gap:22px;align-items:flex-end}
+.section-head .sub{max-width:430px}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.feature{display:flex;flex-direction:column;gap:16px;min-width:0;padding:24px 23px 0;border:1px solid var(--line);border-radius:24px;background:linear-gradient(165deg,#152745,#101b30 70%);overflow:hidden}
+.feature h3{margin:0 0 8px;font-size:24px}
+.feature p{margin:0;color:var(--muted);font-size:15px;line-height:1.6}
+.feature-media{margin-top:auto;display:flex;align-items:center;justify-content:center;padding:14px 0 22px;background:radial-gradient(ellipse,rgba(51,120,245,.19),transparent 70%)}
+.feature-media img{width:min(100%,208px);height:auto;aspect-ratio:540/1118;border-radius:19px;border:2px solid #344e7b;box-shadow:0 20px 42px rgba(0,0,0,.44);object-fit:contain}
+.feature .soon{display:inline-block;color:#b0d1ff;background:#1c365c;border:1px solid #426ba6;font-size:11px;line-height:1.3;border-radius:7px;padding:5px 8px;margin:0 0 12px;font-weight:720;letter-spacing:.025em}
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:26px}
+.detail{display:flex;gap:15px;align-items:flex-start;border:1px solid var(--line);border-radius:17px;padding:21px;background:#101d33}
+.detail-icon{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;background:#1a365f;border-radius:11px;color:#cce2ff;font-size:20px}
+.detail h3{font-size:18px;margin:1px 0 5px}
+.detail p{margin:0;color:var(--muted);font-size:15px;line-height:1.5}
+.cta{padding:58px 30px 52px;text-align:center;border:1px solid #365383;border-radius:30px;background:radial-gradient(650px 245px at 50% 0%,#203d6d,transparent 85%),#111e35}
+.cta .sub{margin:0 auto 25px}
+.cta .join,.cta .done{margin:0 auto}
+.cta .fine,.cta .err{margin-left:auto;margin-right:auto}
+.footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px;align-items:center;padding:32px 0 38px;color:#9fb1cb;font-size:13px;border-top:1px solid var(--line);margin-top:55px}
+.footer-group{display:flex;flex-wrap:wrap;gap:15px;align-items:center}
+.footer a{text-decoration:underline;text-underline-offset:3px}
+.social a{text-decoration:none}
+@media(max-width:900px){
+  .wrap{width:min(100% - 36px,720px)}
+  .nav{display:none}.header{padding:18px 0 14px}
+  .hero{grid-template-columns:1fr;gap:34px;padding:38px 0 50px;min-height:auto}
+  .hero h1{font-size:clamp(43px,8vw,68px)}
+  .hero-visual{max-width:420px}
+  .section{padding:48px 0}
+  .section-head{display:block}.section-head .sub{max-width:700px}
+  .video-panel{grid-template-columns:1fr;gap:28px;padding:29px 26px}
+  .demo-copy{grid-row:1}.video-frame{width:min(100%,280px)}
+  .features{grid-template-columns:1fr}
+  .feature{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr);align-items:center;gap:15px;padding:22px}
+  .feature-media{padding:0;margin:0}
+  .feature-media img{width:min(100%,180px);border-radius:15px}
+}
+@media(max-width:520px){
+  .wrap{width:calc(100% - 32px)}
+  .brand{font-size:13px;gap:8px;letter-spacing:.24em}.brand svg{width:26px;height:29px}
+  .btn{padding:9px 12px;font-size:12px;min-height:40px}
+  .hero{padding-top:28px;gap:30px}
+  h1{font-size:clamp(40px,11vw,52px)!important;margin:14px 0 16px}
+  .lead{font-size:17px;line-height:1.55;margin-bottom:20px}
+  .join{flex-direction:column}.join button{padding:13px 10px;width:100%;white-space:normal}
+  .join input[type=email]{min-height:48px}
+  .hero-links{margin-top:18px}
+  .chat-preview{border-radius:21px;padding:10px}.chat-preview img{border-radius:13px}
+  .mock-top{font-size:12px}.app-callout{margin:-3px 4px 0}
+  .section{padding:40px 0}
+  .video-panel{padding:24px 18px;border-radius:22px;gap:24px}
+  h2{font-size:34px}.sub{font-size:16px}
+  .feature{grid-template-columns:minmax(0,1fr) minmax(0,.67fr);gap:10px;padding:17px 14px;min-height:0}
+  .feature h3{font-size:20px}.feature p{font-size:14px}
+  .feature-media img{border-radius:12px}
+  .more{grid-template-columns:1fr}.detail{padding:17px;gap:12px}
+  .feature .soon{font-size:10px;padding:4px 6px}
+  .cta{padding:34px 17px;border-radius:24px}.footer{margin-top:34px;padding:23px 0 30px;display:block}.footer-group{margin-top:8px;gap:11px}
+}
+@media(max-width:350px){.feature{grid-template-columns:1fr}.feature-media img{width:150px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
 </head>
 <body>
 <div class="wrap">
-  <header>${MARK}<b>VORIAN</b></header>
-
-  <section class="hero">
-    <div>
-      <span class="tag">✨ Tu asistente personal</span>
-      <h1><span>Llegó Vorian.</span></h1>
-      <p class="punch">Nunca más se te olvida lo importante.</p>
-      <p class="lead">Chateas como siempre y Vorian escucha, recuerda y se encarga: reuniones, recordatorios, mensajes y tu día, en un solo lugar.</p>
-      ${signup(origin, state, 'avisame')}
+<header class="header">
+  <a href="/" class="brand" aria-label="Vorian, inicio">${MARK}<span>VORIAN</span></a>
+  <nav class="nav" aria-label="Principal"><a href="#demo">Cómo funciona</a><a href="#funciones">Funciones</a><a href="#privacidad">Privacidad</a></nav>
+  <a class="btn" href="#avisame">Únete a la lista</a>
+</header>
+<main>
+<section class="hero" aria-labelledby="hero-title">
+  <div>
+    <span class="status">Próximamente en Android</span>
+    <h1 id="hero-title">Tu vida conectada.<span>Tu mente más libre.</span></h1>
+    <p class="lead">Conoce Vorian, tu asistente personal con IA. Entiende tus conversaciones, convierte tus acuerdos en compromisos y te ayuda a recordar lo importante.</p>
+    ${signup(origin, state, 'avisame')}
+    <div class="hero-links"><a href="#demo" class="watch"><span class="play" aria-hidden="true">▶</span> Mira a Vorian en acción <span style="color:#9eb1cf;font-weight:500">· 25 s</span></a></div>
+  </div>
+  <div class="hero-visual">
+    <div class="chat-preview">
+      <div class="mock-top"><strong>Conversación en Vorian</strong><span class="live">CAPTURA REAL</span></div>
+      <img src="/landing/chat-hero.webp" width="540" height="646" alt="Chat real de Vorian con una reunión para mañana a las cinco, creada a partir de un mensaje." fetchpriority="high">
+      <div class="app-callout"><span class="check" aria-hidden="true">✓</span><div><strong>Compromiso creado</strong><small>Reunión para mañana · 17:00. Esperando aceptación.</small></div></div>
     </div>
-    <div class="phone">
-      <img class="shot" src="/landing/chat-hero.webp" width="540" height="645" alt="Chat real de Vorian: escribes «nos juntamos mañana a las 5» y queda creada la reunión">
-      <span class="chip">✨ Crear compromiso</span>
+  </div>
+</section>
+<div class="divider" aria-hidden="true"></div>
+<section class="section" id="demo" aria-labelledby="demo-title">
+  <div class="video-panel">
+    <div class="video-frame">
+      <video controls playsinline preload="none" poster="/landing/vorian-intro-poster.webp" width="540" height="960" aria-label="Video de presentación de Vorian">
+        <source src="/landing/vorian-intro.mp4" type="video/mp4">
+        Tu navegador no puede reproducir el video. <a href="/landing/vorian-intro.mp4">Ver presentación.</a>
+      </video>
     </div>
-  </section>
-
-  <section class="band">
-    <p>Reuniones, el colegio, la pega, los regalos… todo al mismo tiempo.</p>
-    <small>Vorian se acuerda por ti.</small>
-  </section>
-
-  <section class="row">
-    <div class="media"><img class="shot" src="/landing/chat.webp" width="540" height="1118" alt="Vorian sugiere crear la reunión desde el chat" loading="lazy"></div>
-    <div>
-      <span class="kicker">Chateas como siempre</span>
-      <h2>Escribes «mañana a las 5». Vorian lo agenda.</h2>
-      <p>Cuando en el chat aparece una fecha o una hora, Vorian te sugiere crear el compromiso. Un toque y queda listo; la otra persona solo tiene que aceptar.</p>
+    <div class="demo-copy">
+      <p class="eyebrow">Así funciona</p>
+      <h2 id="demo-title">De una conversación a un compromiso.</h2>
+      <p class="sub">Sigue chateando como siempre. Vorian te ayuda a no perder de vista lo que acuerdas.</p>
+      <div class="steps">
+        <div class="step"><i aria-hidden="true">1</i><div><strong>Escribe de forma natural.</strong><p>«Nos juntamos mañana a las cinco».</p></div></div>
+        <div class="step"><i aria-hidden="true">2</i><div><strong>Vorian detecta el compromiso.</strong><p>Te sugiere agregarlo a tu agenda.</p></div></div>
+        <div class="step"><i aria-hidden="true">3</i><div><strong>Tú confirmas.</strong><p>Queda guardado y listo para seguirlo. Si corresponde, la otra persona puede aceptar.</p></div></div>
+      </div>
     </div>
-  </section>
-
-  <section class="row flip">
-    <div class="media"><img class="shot" src="/landing/hoy.webp" width="540" height="1118" alt="Pantalla Hoy de Vorian con los compromisos del día" loading="lazy"></div>
-    <div>
-      <span class="kicker">Tu día, en una pantalla</span>
-      <h2>Lo que debes. Lo que te deben. Lo de hoy.</h2>
-      <p>Vorian ordena tus compromisos, te avisa antes de cada uno y, al despertar, te cuenta tu día.</p>
-    </div>
-  </section>
-
-  <section class="row">
-    <div class="media"><img class="shot" src="/landing/conducir.webp" width="540" height="1118" alt="Modo conducir de Vorian esperando mensajes" loading="lazy"></div>
-    <div>
-      <span class="kicker">Manos libres al volante <span class="soon">Próximamente</span></span>
-      <h2>Manos en el volante. Vorian en tu oído.</h2>
-      <p>Te avisa quién te escribió, te lee el mensaje y respondes con la voz. Nada se envía sin tu «sí».</p>
-    </div>
-  </section>
-
-  <section class="grid">
-    <div class="card"><div class="ic">🎙️</div><h3>«Hola Vorian»</h3><p>Pídele que agende, que te recuerde o que le avise a alguien. Te responde con su voz.</p></div>
-    <div class="card"><div class="ic">📞</div><h3>Resume tus llamadas</h3><p>Al cortar una llamada por Vorian, te cuenta qué quedó a tu cargo y te ofrece anotarlo.</p></div>
-    <div class="card"><div class="ic">✅</div><h3>Nada sin tu «sí»</h3><p>Vorian propone; tú decides. No agenda ni envía nada sin que lo apruebes.</p></div>
-    <div class="card"><div class="ic">🔒</div><h3>Privacidad primero</h3><p>Sin publicidad ni venta de datos. Descarga o borra tu información cuando quieras.</p></div>
-  </section>
-
-  <section class="final">
-    <h2>Que no se te pase nada más.</h2>
-    <p>Anótate y sé de los primeros en usar Vorian.</p>
-    ${signup(origin, state, 'avisame-final')}
-  </section>
-
-  <footer>
-    <div>Vorian es un producto de ${LEGAL_OWNER} · <a href="mailto:${LEGAL_CONTACT}" style="margin:0">${LEGAL_CONTACT}</a></div>
-    <div><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/cuenta/eliminar">Eliminar cuenta</a></div>
-  </footer>
+  </div>
+</section>
+<section class="section" id="funciones" aria-labelledby="features-title">
+  <div class="section-head">
+    <div><p class="eyebrow">Hecho para tu día a día</p><h2 id="features-title">Todo lo importante, en un lugar.</h2></div>
+    <p class="sub">Menos compromisos dispersos. Más claridad sobre lo que tienes que hacer.</p>
+  </div>
+  <div class="features">
+    <article class="feature">
+      <div><h3>Conversa y agenda.</h3><p>Vorian reconoce fechas y acuerdos en tus conversaciones y te propone guardarlos.</p></div>
+      <div class="feature-media"><img src="/landing/chat.webp" width="540" height="1118" alt="Una conversación real de Vorian con un compromiso generado." loading="lazy"></div>
+    </article>
+    <article class="feature">
+      <div><h3>Tu día, organizado.</h3><p>Revisa lo pendiente, lo que debes y lo que te deben. Recibe avisos antes de tus compromisos.</p></div>
+      <div class="feature-media"><img src="/landing/hoy.webp" width="540" height="1118" alt="Vista Hoy con tareas, reuniones y compromisos pendientes." loading="lazy"></div>
+    </article>
+    <article class="feature">
+      <div><span class="soon">PRÓXIMAMENTE</span><h3>Manos al volante.</h3><p>Escucha los mensajes que llegan a Vorian y responde con la voz, sin tener que tocar el teléfono.</p></div>
+      <div class="feature-media"><img src="/landing/conducir.webp" width="540" height="1118" alt="Modo conducir de Vorian, en espera de mensajes." loading="lazy"></div>
+    </article>
+  </div>
+  <div class="more" id="privacidad">
+    <article class="detail"><span class="detail-icon" aria-hidden="true">🎙</span><div><h3>«Hola Vorian»</h3><p>Habla con tu asistente, pídele recordatorios o ayuda para organizar tu día.</p></div></article>
+    <article class="detail"><span class="detail-icon" aria-hidden="true">↗</span><div><h3>Resumen de llamadas</h3><p>Al terminar una llamada por Vorian, te ayuda a identificar los acuerdos y lo que quedó pendiente.</p></div></article>
+    <article class="detail"><span class="detail-icon" aria-hidden="true">✓</span><div><h3>Tú tienes el control.</h3><p>Vorian propone; tú decides. Nada se agenda ni se envía sin tu aprobación.</p></div></article>
+    <article class="detail"><span class="detail-icon" aria-hidden="true">🔒</span><div><h3>Privacidad primero.</h3><p>Sin publicidad ni venta de datos. Descarga o elimina tu información cuando quieras.</p></div></article>
+  </div>
+</section>
+<section class="cta" aria-labelledby="cta-title">
+  <p class="eyebrow">Sé de los primeros</p>
+  <h2 id="cta-title">Que no se te pase lo importante.</h2>
+  <p class="sub">Únete a la lista de espera y recibe el aviso cuando Vorian esté disponible.</p>
+  ${signup(origin, state, 'avisame-final')}
+</section>
+</main>
+<footer class="footer">
+  <div>Un producto de ${LEGAL_OWNER} · <a href="mailto:${LEGAL_CONTACT}">${LEGAL_CONTACT}</a></div>
+  <div class="footer-group social"><a href="https://www.instagram.com/vorian.app_/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.tiktok.com/@vorian.app" target="_blank" rel="noopener noreferrer">TikTok</a></div>
+  <div class="footer-group"><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/cuenta/eliminar">Eliminar cuenta</a></div>
+</footer>
 </div>
 </body>
 </html>`;
