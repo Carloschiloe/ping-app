@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { dehydrate, hydrate, useQueryClient, type DehydratedState, type Query } from '@tanstack/react-query';
+import { dehydrate, hydrate, QueryClient, useQueryClient, type DehydratedState, type Query } from '@tanstack/react-query';
 
 // The chat list and the newest messages of recent chats are kept on the
 // phone, per account, so Vorian opens showing them at once and refreshes
@@ -49,12 +49,20 @@ export function trimCacheState(state: DehydratedState, maxChats = MAX_CACHED_CHA
     return { mutations: [], queries: [...lists, ...chats, ...others] };
 }
 
+// A late result may still target the old client after logout. Never recycle
+// that client for another account, even if a query key is identical.
+export function useAccountQueryClient(userId?: string) {
+    const scope = useMemo(() => ({ userId, client: new QueryClient() }), [userId]);
+    useEffect(() => () => scope.client.clear(), [scope]);
+    return scope.client;
+}
+
 export function usePersistedChats(userId?: string | null) {
     const queryClient = useQueryClient();
     const lastUserRef = useRef<string | null>(null);
     useEffect(() => {
         // Signing out removes that account's copy from the phone.
-        if (!userId && lastUserRef.current) void clearPersistedChats(lastUserRef.current);
+        if (lastUserRef.current && lastUserRef.current !== userId) void clearPersistedChats(lastUserRef.current);
         lastUserRef.current = userId ?? null;
     }, [userId]);
     useEffect(() => {

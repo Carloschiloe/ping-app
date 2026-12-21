@@ -19,7 +19,7 @@ describe('What Google Play and Ley 21.719 ask of the app', () => {
         expect(sheet).toContain("const CONFIRM_WORD = 'ELIMINAR'");
         expect(sheet).toContain('actionDisabled={!confirmed}');
         expect(sheet).toContain('supabase.auth.signOut()');
-        expect(read('api/query-modules/safety.ts')).toContain("apiClient.post('/user/account/delete', { confirm: 'ELIMINAR' })");
+        expect(read('api/query-modules/safety.ts')).toContain("apiClient.post('/user/account/delete', { confirm: 'ELIMINAR' }, {}, { expectedUserId: owner })");
     });
 
     it('a chat can block and report, and messages and Ping replies can be reported', () => {

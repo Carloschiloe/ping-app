@@ -35,7 +35,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ...config,
         ...base,
         name: testVariant ? 'Vorian Prueba' : 'Vorian',
-        version: '1.0.7',
+        // Production is 1.0.7 / Android versionCode 23; the next store build
+        // must advance both identifiers so Android accepts it as an update.
+        version: '1.0.8',
         runtimeVersion: { policy: 'appVersion' },
         updates: {
             url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
@@ -72,7 +74,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             // Native permission changes require a real Android update. Keep
             // the production version code monotonic so the final APK can be
             // installed over the current production baseline.
-            versionCode: 23,
+            versionCode: 24,
             // Contacts and camera are read/capture capabilities used by the
             // product. Media selection itself uses Android's system picker and
             // must not request READ_MEDIA_* permissions.

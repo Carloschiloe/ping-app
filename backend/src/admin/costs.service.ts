@@ -2,7 +2,8 @@ import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { AppError } from '../utils/AppError';
 import { TtlCache } from '../utils/ttlCache';
 import { safeErrorLog } from '../utils/safeError';
-import { sendPushNotification } from '../services/push.service';
+import { sendPushWithAcceptance } from '../services/push.service';
+import { priceFor } from '../services/aiUsage.service';
 
 // The Gastos page: what Vorian costs this month. OpenAI is metered call by
 // call in ai_usage; the official OpenAI bill, Agora minutes and Supabase space
@@ -224,6 +225,13 @@ async function summary(since: Date): Promise<Summary> {
     return { total: num(s.total), calls: num(s.calls), byFeature: rows(s.byFeature), byModel: rows(s.byModel), byDay: rows(s.byDay), topUsers: rows(s.topUsers) };
 }
 
+// Current catalog coverage only. Aggregates cannot recover historical prices.
+export function modelPriceCoverage(rows: Summary['byModel']) {
+    const byModel = rows.map(row => ({ ...row, missingPrice: priceFor(row.model ?? '') === null }));
+    const unpricedCalls = byModel.reduce((count, row) => count + (row.missingPrice ? row.calls : 0), 0);
+    return { byModel, unpricedCalls };
+}
+
 export async function costs(now = new Date()) {
     const settings = await getCostSettings();
     const [month, today, week, last30, official, agora, supabase] = await Promise.all([
@@ -252,7 +260,7 @@ export async function costs(now = new Date()) {
             budget: settings.monthlyBudgetUsd,
             budgetUsed: settings.monthlyBudgetUsd ? monthTotal / settings.monthlyBudgetUsd : null,
         },
-        ai: { calls: month.calls, byFeature: month.byFeature, byModel: month.byModel, topUsers: month.topUsers, byDay: last30.byDay },
+        ai: { calls: month.calls, byFeature: month.byFeature, ...modelPriceCoverage(month.byModel), topUsers: month.topUsers, byDay: last30.byDay },
         official,
         agora,
         supabase,
@@ -281,7 +289,14 @@ export async function runBudgetAlert(now = new Date()): Promise<{ sent: number }
     const key = `${month}:${level}`;
     const [sentMonth, sentLevel] = (settings.alertLevel ?? '').split(':');
     if (sentMonth === month && Number(sentLevel) >= level) return { sent: 0 };
-    await supabaseAdmin.from('app_settings').update({ budget_alert_level: key }).eq('id', true);
+    // Claim in the existing UPDATE. Only one worker can replace the value it read.
+    const claim = supabaseAdmin.from('app_settings').update({ budget_alert_level: key })
+        .eq('id', true).eq('monthly_budget_usd', settings.monthlyBudgetUsd);
+    const { data: claimed, error: claimError } = await (settings.alertLevel === null
+        ? claim.is('budget_alert_level', null)
+        : claim.eq('budget_alert_level', settings.alertLevel)).select('id');
+    if (claimError) throw new AppError('Unable to claim budget alert', 500);
+    if (!claimed?.length) return { sent: 0 };
 
     const { data: admins } = await supabaseAdmin.from('admin_users').select('user_id');
     const ids = ((admins ?? []) as Array<{ user_id: string }>).map((a) => a.user_id);
@@ -293,8 +308,7 @@ export async function runBudgetAlert(now = new Date()): Promise<{ sent: number }
     let sent = 0;
     for (const person of (people ?? []) as Array<{ expo_push_token: string | null }>) {
         if (!person.expo_push_token) continue;
-        await sendPushNotification(person.expo_push_token, title, body, { type: 'budget_alert' });
-        sent += 1;
+        if (await sendPushWithAcceptance(person.expo_push_token, title, body, { type: 'budget_alert' })) sent++;
     }
     return { sent };
 }

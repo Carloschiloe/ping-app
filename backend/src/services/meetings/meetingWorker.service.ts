@@ -105,8 +105,14 @@ async function people(conversationId: string): Promise<Person[]> {
     });
 }
 
-async function removeAudio(paths: string[]): Promise<void> {
-    if (paths.length) await supabaseAdmin.storage.from(RECORDINGS_BUCKET).remove(paths);
+async function removeAudio(paths: string[]): Promise<boolean> {
+    if (!paths.length) return false;
+    const { error } = await supabaseAdmin.storage.from(RECORDINGS_BUCKET).remove(paths);
+    if (error) {
+        console.error('[MeetingWorker] Audio removal failed');
+        return false;
+    }
+    return true;
 }
 
 function meter(feature: 'reunion_transcripcion' | 'reunion_resumen', model: string, usage: AiUsage, userId: string): number {
@@ -219,8 +225,9 @@ async function processJob(job: JobRow): Promise<void> {
             updated_at: new Date().toISOString(),
         }).eq('id', job.id);
         // The text is kept; the audio is not needed any more.
-        await removeAudio(paths);
-        await supabaseAdmin.from('calls').update({ audio_deleted_at: new Date().toISOString() }).eq('id', job.call_id);
+        if (await removeAudio(paths)) {
+            await supabaseAdmin.from('calls').update({ audio_deleted_at: new Date().toISOString() }).eq('id', job.call_id);
+        }
     }
 
     for (const person of everyone) {

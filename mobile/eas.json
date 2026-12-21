@@ -10,6 +10,7 @@
       "channel": "production",
       "autoIncrement": false,
       "env": {
+        "APP_VARIANT": "",
         "EXPO_PUBLIC_SUPABASE_URL": "https://wbigqhtuzfmpnxservlf.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_aOjJ_9AKfuwSRlR4kDklkw_ZovW2dML",
         "EXPO_PUBLIC_API_URL": "https://api.vorian.app/api",
@@ -26,6 +27,7 @@
       "channel": "production",
       "autoIncrement": false,
       "env": {
+        "APP_VARIANT": "",
         "EXPO_PUBLIC_SUPABASE_URL": "https://wbigqhtuzfmpnxservlf.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_aOjJ_9AKfuwSRlR4kDklkw_ZovW2dML",
         "EXPO_PUBLIC_API_URL": "https://api.vorian.app/api",

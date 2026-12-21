@@ -33,9 +33,9 @@ import {
 } from '../src/services/audioTranscriptionWorker.service';
 import { TranscriptionProviderError } from '../src/services/transcription.service';
 
-const job = { id: '11111111-1111-4111-8111-111111111111', attachment_id: 'a1', status: 'processing' };
+const job = { id: '11111111-1111-4111-8111-111111111111', attachment_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', status: 'processing' };
 const activeContext = {
-    attachment_id: 'a1',
+    attachment_id: job.attachment_id,
     message_id: 'm1',
     conversation_id: 'c1',
     bucket: 'chat-media',
@@ -83,6 +83,25 @@ describe('Audio Transcription worker', () => {
                 p_language_detected: 'es',
             }),
         });
+    });
+
+    it('con la cola vacia (fila con campos nulos) no llama cancelar ni fallar', async () => {
+        // PostgreSQL devuelve una fila compuesta con todo en null cuando no
+        // hay audios. Antes eso disparaba cancel/fail sobre un id nulo y
+        // llenaba los registros de "Transcription job not found".
+        const emptyRow = { id: null, attachment_id: null, status: null, transcript_text: null };
+        const db = createSupabaseAdminMock({
+            'rpc:claim_audio_transcription_job': [{ data: emptyRow, error: null }],
+            'rpc:claim_audio_transcription_analysis': [{ data: emptyRow, error: null }],
+        });
+        setSupabaseAdminMock(db);
+
+        await expect(processNextAudioTranscriptionJob()).resolves.toBe(false);
+        await expect(processNextAudioAnalysisJob()).resolves.toBe(false);
+        expect(db.getRpcCalls().map((call: { name: string }) => call.name)).toEqual([
+            'claim_audio_transcription_job',
+            'claim_audio_transcription_analysis',
+        ]);
     });
 
     it('deja el job pendiente cuando el proveedor no esta configurado', async () => {

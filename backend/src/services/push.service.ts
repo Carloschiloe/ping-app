@@ -145,22 +145,32 @@ export const checkDueCommitments = async () => {
 };
 
 /**
- * Phase 24: Standalone helper to send a single push notification to a token.
+ * True only when Expo accepted the request. Device delivery is not implied.
  */
-export const sendPushNotification = async (pushToken: string, title: string, body: string, data?: Record<string, unknown>) => {
+export const sendPushWithAcceptance = async (pushToken: string, title: string, body: string, data?: Record<string, unknown>): Promise<boolean> => {
     if (!Expo.isExpoPushToken(pushToken)) {
         console.warn('[Push] Invalid push token rejected');
-        return;
+        return false;
     }
     try {
-        await expo.sendPushNotificationsAsync([{
+        const [ticket] = await expo.sendPushNotificationsAsync([{
             to: pushToken,
             sound: 'default',
             title,
             body,
             ...(data ? { data } : {}),
         }]);
-    } catch (err) {
-        console.error('[Push] sendPushNotification error:', err);
+        if (ticket?.status === 'ok' && ticket.id) return true;
+        console.warn('[Push] Expo did not accept notification:', ticket?.status === 'error'
+            ? ticket.details?.error ?? 'rejected' : 'missing ticket');
+    } catch {
+        // Avoid logging provider payloads that may include a recipient or content.
+        console.error('[Push] Expo request failed, acceptance unknown');
     }
+    return false;
 };
+
+// Assistant turns are persisted independently. Their optional push is best effort.
+export async function sendPushNotification(...args: Parameters<typeof sendPushWithAcceptance>): Promise<void> {
+    await sendPushWithAcceptance(...args);
+}

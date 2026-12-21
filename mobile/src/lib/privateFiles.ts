@@ -38,6 +38,8 @@ type PrivateFileReadCacheEntry = {
 };
 
 const privateFileReadCache = new Map<string, PrivateFileReadCacheEntry>();
+let readGeneration = 0;
+class InvalidatedFileRead extends Error {}
 const PRIVATE_FILE_REFRESH_BUFFER_SECONDS = 10;
 
 export function getPrivateFileRefreshDelay(expiresIn: number): number {
@@ -50,6 +52,7 @@ export function getPrivateFileRefreshDelay(expiresIn: number): number {
  * and must not create an unbounded refresh loop in the message list.
  */
 export function isRetryablePrivateFileReadError(error: unknown): boolean {
+    if (error instanceof InvalidatedFileRead) return false;
     const status = error && typeof error === 'object' && 'status' in error
         ? (error as { status?: unknown }).status
         : undefined;
@@ -60,7 +63,13 @@ export function isRetryablePrivateFileReadError(error: unknown): boolean {
 }
 
 export function clearPrivateFileReadCache() {
+    readGeneration++;
     privateFileReadCache.clear();
+}
+
+function assertCurrentRead(generation: number) {
+    // Never hand a previous session's signed URL to a caller or the cache.
+    if (generation !== readGeneration) throw new InvalidatedFileRead('La sesión ha cambiado.');
 }
 
 export async function resolvePrivateFileUrl(
@@ -78,10 +87,12 @@ export async function resolvePrivateFileUrl(
         return cached.access;
     }
 
+    const generation = readGeneration;
     const access: PrivateFileReadAccess = await apiClient.post(
         '/files/read-url',
         { resourceType, resourceId }
     );
+    assertCurrentRead(generation);
     privateFileReadCache.set(cacheKey, {
         access,
         expiresAt: Date.now() + access.expiresIn * 1_000,
@@ -103,10 +114,12 @@ export async function resolveAttachmentUrl(
         return cached.access;
     }
 
+    const generation = readGeneration;
     const access: PrivateFileReadAccess = await apiClient.post(
         `/attachments/${attachmentId}/read-url`,
         {}
     );
+    assertCurrentRead(generation);
     privateFileReadCache.set(cacheKey, {
         access,
         expiresAt: Date.now() + access.expiresIn * 1_000,
@@ -233,7 +246,9 @@ export async function uploadPrivateMessageAttachment(
     fileName: string,
     durationMs?: number,
     clientUploadId?: string,
+    expectedUserId?: string,
 ): Promise<PrivateMessageAttachment> {
+    const accountOptions = expectedUserId === undefined ? [] as const : [{}, { expectedUserId }] as const;
     const intent: MessageAttachmentUploadIntent = await apiClient.post(
         '/attachments/upload-intents',
         {
@@ -242,10 +257,11 @@ export async function uploadPrivateMessageAttachment(
             originalFilename: fileName,
             clientUploadId: clientUploadId || createClientMessageId(),
             durationMs,
-        }
+        },
+        ...accountOptions
     );
     await uploadToSignedPrivatePath(uri, mimeType, intent.upload);
-    await apiClient.post(`/attachments/${intent.attachmentId}/complete`, {});
+    await apiClient.post(`/attachments/${intent.attachmentId}/complete`, {}, ...accountOptions);
     return {
         attachmentId: intent.attachmentId,
         mimeType,

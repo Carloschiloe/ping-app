@@ -60,10 +60,11 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
         Vibration.vibrate(CALL_PATTERN, true);
 
         // Entrance animation
-        Animated.parallel([
+        const entrance = Animated.parallel([
             Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
             Animated.spring(slideAnim, { toValue: 0, useNativeDriver: true, tension: 60, friction: 10 }),
-        ]).start();
+        ]);
+        entrance.start();
 
         // Pulse rings
         const pulse = (anim: Animated.Value, delay: number) =>
@@ -78,11 +79,10 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
                         toValue: 1, duration: 0, useNativeDriver: true,
                     }),
                 ])
-            ).start();
+            );
 
-        pulse(pulseAnim, 0);
-        pulse(pulseAnim2, 600);
-        pulse(pulseAnim3, 1200);
+        const pulseLoops = [pulse(pulseAnim, 0), pulse(pulseAnim2, 600), pulse(pulseAnim3, 1200)];
+        pulseLoops.forEach((animation) => animation.start());
 
         // Listen for hangup from caller
         const channel = supabase.channel(`call:${conversationId}`, {
@@ -99,8 +99,11 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
 
         return () => {
             Vibration.cancel();
+            entrance.stop();
+            pulseLoops.forEach((animation) => animation.stop());
             if (channelRef.current) {
                 supabase.removeChannel(channelRef.current);
+                channelRef.current = null;
             }
         };
     }, [conversationId, fadeAnim, slideAnim, pulseAnim, pulseAnim2, pulseAnim3, handleDecline]);

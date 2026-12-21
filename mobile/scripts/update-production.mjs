@@ -18,6 +18,8 @@ const result = spawnSync(command, [
     shell: process.platform === 'win32',
     env: {
         ...process.env,
+        // Never let a shell's internal-test variant publish to production.
+        APP_VARIANT: '',
         EXPO_PUBLIC_ENABLE_AGENT_CONVERSATION_EVENTS: 'true',
         EXPO_PUBLIC_M8_LIVE_VOICE_ENABLED: 'true',
     },

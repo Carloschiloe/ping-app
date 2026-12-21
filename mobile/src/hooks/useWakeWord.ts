@@ -20,6 +20,9 @@ export function useWakeWord(navigationRef: any) {
         let listening = false;
         let disposed = false;
         let restartTimer: ReturnType<typeof setTimeout> | null = null;
+        let openTimer: ReturnType<typeof setTimeout> | null = null;
+        let settingChanged = false;
+        let permissionCheck: object | null = null;
         let appActive = AppState.currentState === 'active';
         let failures = 0;
         // Listening on the phone itself needs the Spanish pack downloaded. When it
@@ -30,17 +33,23 @@ export function useWakeWord(navigationRef: any) {
         const eligible = () => !disposed && enabled && appActive && !isMicBusy();
 
         const stop = () => {
-            if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+            permissionCheck = null;
+            if (openTimer !== null) { clearTimeout(openTimer); openTimer = null; }
+            if (restartTimer !== null) { clearTimeout(restartTimer); restartTimer = null; }
             if (!listening) return;
             listening = false;
             try { ExpoSpeechRecognitionModule.abort(); } catch { /* already stopped */ }
         };
 
         const start = async () => {
-            if (!eligible() || listening) return;
+            if (!eligible() || listening || openTimer !== null || restartTimer !== null || permissionCheck) return;
+            // Backgrounding invalidates a pending check. Its late rejection must
+            // not reset a recognizer that already restarted on resume.
+            const request = {};
+            permissionCheck = request;
             try {
                 const permission = await ExpoSpeechRecognitionModule.getMicrophonePermissionsAsync();
-                if (!permission.granted || !eligible() || listening) return;
+                if (permissionCheck !== request || !permission.granted || !eligible() || listening || openTimer !== null) return;
                 const onDevice = useOnDevice && (() => { try { return ExpoSpeechRecognitionModule.supportsOnDeviceRecognition(); } catch { return false; } })();
                 lastTriedOnDevice = onDevice;
                 listening = true;
@@ -54,20 +63,25 @@ export function useWakeWord(navigationRef: any) {
                     contextualStrings: WAKE_HINTS,
                 });
             } catch {
+                if (permissionCheck !== request) return;
                 listening = false;
                 scheduleRestart(BACKOFF_MS);
+            } finally {
+                if (permissionCheck === request) permissionCheck = null;
             }
         };
 
         const scheduleRestart = (delay: number) => {
-            if (restartTimer || !eligible()) return;
+            if (restartTimer !== null || !eligible()) return;
             restartTimer = setTimeout(() => { restartTimer = null; void start(); }, delay);
         };
 
         const openVoice = () => {
             stop();
             // A moment for the recogniser to let go of the microphone before the voice takes it.
-            setTimeout(() => {
+            openTimer = setTimeout(() => {
+                openTimer = null;
+                if (!eligible()) return;
                 const nav = navigationRef?.current ?? navigationRef;
                 try {
                     nav?.navigate('Main', { screen: 'Chats', params: { screen: 'PingAI', params: { surface: publicPingSurface(), startWith: 'voice', voiceAt: Date.now() } } });
@@ -106,8 +120,12 @@ export function useWakeWord(navigationRef: any) {
 
         const appStateSub = AppState.addEventListener('change', (state) => { appActive = state === 'active'; refresh(); });
         const offBusy = onMicBusyChange(() => refresh());
-        const offSetting = onWakeWordChange((on) => { enabled = on; refresh(); });
-        void loadWakeWord().then((on) => { enabled = on; refresh(); });
+        const offSetting = onWakeWordChange((on) => { settingChanged = true; enabled = on; refresh(); });
+        void loadWakeWord().then((on) => {
+            if (disposed || settingChanged) return;
+            enabled = on;
+            refresh();
+        });
 
         return () => {
             disposed = true;

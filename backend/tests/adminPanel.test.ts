@@ -140,6 +140,10 @@ describe('admin API access', () => {
         expect(res.status).toBe(200);
         expect(res.headers.get('cache-control')).toBe('no-store');
         expect(await res.text()).toContain('Administración de Vorian');
+        const script = await fetch(`${base}/admin/app.js`);
+        expect(script.status).toBe(200);
+        expect(script.headers.get('cache-control')).toBe('no-cache');
+        expect(await script.text()).toContain('function esc(');
     });
 
     it('records the phone the app runs on', async () => {
