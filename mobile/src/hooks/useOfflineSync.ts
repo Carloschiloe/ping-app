@@ -1,12 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import NetInfo from '@react-native-community/netinfo';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../context/AuthContext';
+import { offlineSnapshot, openOfflineQueue, subscribeOfflineQueue } from '../utils/offlineQueueStorage';
 import {
-    OFFLINE_QUEUE_KEY,
     OfflineAttachment,
     PendingSyncState,
-    sanitizePendingQueue,
-    serializePendingQueue,
     SyncResult,
 } from '../utils/synchronization';
 
@@ -35,56 +33,21 @@ const MAX_AUTO_ATTEMPTS = 5;
 
 export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<SyncResult>) => {
     const [isConnected, setIsConnected] = useState<boolean | null>(true);
-    const [queue, setQueue] = useState<PendingMessage[]>([]);
-    const [isQueueHydrated, setIsQueueHydrated] = useState(false);
-    const isSyncing = useRef(false);
-    const queueHydratedRef = useRef(false);
-    const pendingAddsBeforeHydration = useRef<PendingMessage[]>([]);
-
-    // 1. Load queue from storage on mount
+    const owner = useAuth().user?.id ?? null;
+    const queue = useSyncExternalStore(subscribeOfflineQueue, () => offlineSnapshot(owner));
+    const storeRef = useRef<ReturnType<typeof openOfflineQueue> | null>(null);
     useEffect(() => {
-        const loadQueue = async () => {
-            try {
-                const stored = await AsyncStorage.getItem(OFFLINE_QUEUE_KEY);
-                const storedQueue = stored
-                    ? sanitizePendingQueue(JSON.parse(stored)) as PendingMessage[]
-                    : [];
-                const pendingAdds = pendingAddsBeforeHydration.current;
-                pendingAddsBeforeHydration.current = [];
-                queueHydratedRef.current = true;
-                setQueue(sanitizePendingQueue([...storedQueue, ...pendingAdds]) as PendingMessage[]);
-            } catch (e) {
-                console.error('[OfflineSync] Failed to load queue', e);
-                const pendingAdds = pendingAddsBeforeHydration.current;
-                pendingAddsBeforeHydration.current = [];
-                queueHydratedRef.current = true;
-                setQueue((current) => sanitizePendingQueue([...current, ...pendingAdds]) as PendingMessage[]);
-            } finally {
-                setIsQueueHydrated(true);
-            }
-        };
-        loadQueue();
-    }, []);
+        if (!owner) return;
+        storeRef.current = openOfflineQueue(owner);
+        return () => { storeRef.current = null; };
+    }, [owner]);
 
-    // 2. Persist queue changes
-    useEffect(() => {
-        if (!isQueueHydrated) return;
-        const saveQueue = async () => {
-            try {
-                const serialized = serializePendingQueue(queue);
-                if (serialized === '[]') {
-                    await AsyncStorage.removeItem(OFFLINE_QUEUE_KEY);
-                } else {
-                    await AsyncStorage.setItem(OFFLINE_QUEUE_KEY, serialized);
-                }
-            } catch (e) {
-                console.error('[OfflineSync] Failed to save queue', e);
-            }
-        };
-        saveQueue();
-    }, [queue, isQueueHydrated]);
+    const setQueue = useCallback((update: (items: PendingMessage[]) => PendingMessage[]) => {
+        const store = storeRef.current;
+        if (store && store.owner === owner) store.change(update);
+    }, [owner]);
 
-    // 3. Listen to Network changes
+    // Listen to network changes.
     useEffect(() => {
         const unsubscribe = NetInfo.addEventListener(state => {
             setIsConnected(state.isConnected);
@@ -92,15 +55,18 @@ export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<Sync
         return () => unsubscribe();
     }, []);
 
-    // 4. Sync Logic
+    // Only one chat may drain this account's queue at a time.
     const syncQueue = useCallback(async () => {
-        if (isSyncing.current || !isConnected || queue.length === 0 || !onSyncNow) return;
-        
-        isSyncing.current = true;
+        const store = storeRef.current;
+        if (!store || !store.current() || store.owner !== owner || store.items !== queue
+            || store.syncing || !isConnected || queue.length === 0 || !onSyncNow) return;
+        store.syncing = true;
         
         const toDelete: string[] = [];
 
         for (const msg of queue) {
+            if (!store.current() || storeRef.current !== store || msg.userId !== owner) break;
+            if (!store.items.some(item => item.id === msg.id)) continue;
             if (msg.state === 'rejected') continue;
             if (msg.nextAttemptAt && new Date(msg.nextAttemptAt).getTime() > Date.now()) continue;
             try {
@@ -108,10 +74,11 @@ export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<Sync
                     item.id === msg.id ? { ...item, state: 'syncing' } : item
                 ));
                 const result = await onSyncNow(msg);
+                if (!store.current()) break;
                 if (result.state === 'confirmed') {
                     toDelete.push(msg.id);
                 } else {
-                    setQueue((current) => current.map((item) => {
+                    store.change((current) => current.map((item) => {
                         if (item.id !== msg.id) return item;
                         const retryCount = item.retryCount + 1;
                         const gaveUp = result.state === 'result_unknown' && retryCount >= MAX_AUTO_ATTEMPTS;
@@ -129,7 +96,7 @@ export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<Sync
             } catch {
                 const retryAt = (retryCount: number) =>
                     new Date(Date.now() + Math.min(30000, 1000 * (2 ** retryCount))).toISOString();
-                setQueue((current) => current.map((item) =>
+                store.change((current) => current.map((item) =>
                     item.id === msg.id
                         ? {
                             ...item,
@@ -144,10 +111,10 @@ export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<Sync
         }
 
         if (toDelete.length > 0) {
-            setQueue(prev => prev.filter(m => !toDelete.includes(m.id)));
+            store.change(prev => prev.filter(m => !toDelete.includes(m.id)));
         }
-        isSyncing.current = false;
-    }, [queue, isConnected, onSyncNow]);
+        store.syncing = false;
+    }, [queue, isConnected, onSyncNow, owner, setQueue]);
 
     // Auto-sync when connected
     useEffect(() => {
@@ -169,22 +136,18 @@ export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<Sync
             createdAt: new Date().toISOString(),
             state: 'pending',
         };
-        if (!queueHydratedRef.current) {
-            pendingAddsBeforeHydration.current.push(newMsg);
-        }
-        setQueue(prev =>
-            sanitizePendingQueue([...prev, newMsg]) as PendingMessage[]);
-    }, []);
+        if (owner && msg.userId === owner) setQueue(prev => [...prev, newMsg]);
+    }, [owner, setQueue]);
 
     const retryNow = useCallback((id: string) => {
         setQueue(prev => prev.map(item => item.id === id
             ? { ...item, state: 'pending', retryCount: 0, nextAttemptAt: null, lastError: null }
             : item));
-    }, []);
+    }, [setQueue]);
 
     const discard = useCallback((id: string) => {
         setQueue(prev => prev.filter(item => item.id !== id));
-    }, []);
+    }, [setQueue]);
 
     return {
         isConnected,

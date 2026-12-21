@@ -6,9 +6,13 @@ const mocks = vi.hoisted(() => ({
     people: [] as Array<{ id: string; expo_push_token: string }>,
     alreadySent: new Set<string>(),
     push: vi.fn(async () => undefined),
+    pushWithAcceptance: vi.fn(async () => true),
 }));
 
-vi.mock('../src/services/push.service', () => ({ sendPushNotification: mocks.push }));
+vi.mock('../src/services/push.service', () => ({
+    sendPushNotification: mocks.push,
+    sendPushWithAcceptance: mocks.pushWithAcceptance,
+}));
 
 vi.mock('../src/lib/supabaseAdmin', () => {
     const chain = (table: string): any => {

@@ -11,6 +11,7 @@ const integrationTests = [
   join(repositoryRoot, 'backend', 'tests', 'postgres', 'audioTranscription.integration.sql'),
   join(repositoryRoot, 'backend', 'tests', 'postgres', 'memoryAtomic.integration.sql'),
   join(repositoryRoot, 'backend', 'tests', 'postgres', 'clientWritePrivileges.integration.sql'),
+  join(repositoryRoot, 'backend', 'tests', 'postgres', 'accountErasure.integration.sql'),
 ];
 const postgresBin = process.env.POSTGRES_BIN ?? 'C:\\Program Files\\PostgreSQL\\16\\bin';
 const psql = join(postgresBin, 'psql.exe');
@@ -48,9 +49,16 @@ function run(executable, args, options = {}) {
 const connectionArgs = ['--host', host, '--port', port, '--username', user];
 const bootstrap = String.raw`
 create schema auth;
+create schema storage;
 create table auth.users (
   id uuid primary key,
   email text
+);
+create table storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text,
+  name text,
+  metadata jsonb not null default '{}'::jsonb
 );
 create or replace function auth.uid()
 returns uuid

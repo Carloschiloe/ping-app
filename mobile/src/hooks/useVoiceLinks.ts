@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import * as Linking from 'expo-linking';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
 import { useAuth } from '../context/AuthContext';
@@ -21,13 +22,24 @@ export function voiceLinkKind(url: string | null | undefined): 'briefing' | 'voi
     return null;
 }
 
-export function openVoiceFromLink(navigationRef: any, kind: 'briefing' | 'voice' | 'driving'): void {
+const LINK_WAIT_MS = 5000;
+
+export function openVoiceFromLink(
+    navigationRef: any,
+    kind: 'briefing' | 'voice' | 'driving',
+    settled?: () => void,
+    expiresAt = Date.now() + LINK_WAIT_MS,
+): () => void {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const go = (attempt: number) => {
+        if (Date.now() > expiresAt) { settled?.(); return; }
         const nav = navigationRef?.current ?? navigationRef;
         if (!nav?.isReady?.()) {
-            if (attempt < 25) setTimeout(() => go(attempt + 1), 200);
+            if (attempt < 25) timer = setTimeout(() => go(attempt + 1), 200);
+            else settled?.();
             return;
         }
+        settled?.();
         try {
             if (kind === 'driving') {
                 nav.navigate('Driving');
@@ -45,23 +57,54 @@ export function openVoiceFromLink(navigationRef: any, kind: 'briefing' | 'voice'
         } catch { /* navigation not mounted any more */ }
     };
     go(0);
+    return () => clearTimeout(timer);
 }
 
 export function useVoiceLinks(navigationRef: any) {
     const { user } = useAuth();
 
     useEffect(() => {
-        const handle = (url: string | null) => {
-            const kind = voiceLinkKind(url);
-            if (kind) openVoiceFromLink(navigationRef, kind);
+        let disposed = false;
+        let cancel: (() => void) | undefined;
+        let active = AppState.currentState === 'active';
+        let pending: ReturnType<typeof voiceLinkKind> = null;
+        let expiresAt = 0;
+        let receivedLink = false;
+        const flush = () => {
+            if (disposed || !active || !pending) return;
+            cancel?.();
+            cancel = openVoiceFromLink(navigationRef, pending, () => { pending = null; }, expiresAt);
         };
-        void Linking.getInitialURL().then(handle, () => undefined);
+        const handle = (url: string | null) => {
+            if (disposed) return;
+            const kind = voiceLinkKind(url);
+            if (kind) {
+                receivedLink = true;
+                pending = kind;
+                expiresAt = Date.now() + LINK_WAIT_MS;
+                flush();
+            }
+        };
+        void Linking.getInitialURL().then(url => { if (!receivedLink) handle(url); }, () => undefined);
         const subscription = Linking.addEventListener('url', ({ url }) => handle(url));
-        return () => subscription.remove();
+        const appState = AppState.addEventListener('change', state => {
+            const next = state === 'active';
+            if (active === next) return;
+            active = next;
+            if (active) flush();
+            else cancel?.();
+        });
+        return () => {
+            disposed = true;
+            cancel?.();
+            subscription.remove();
+            appState.remove();
+        };
     }, [navigationRef]);
 
     useEffect(() => {
         if (!user?.id) return;
+        let disposed = false;
         setVoiceShortcut();
         supabase
             .from('profiles')
@@ -69,7 +112,7 @@ export function useVoiceLinks(navigationRef: any) {
             .eq('id', user.id)
             .single()
             .then(({ data }) => {
-                if (!data) return;
+                if (disposed || !data) return;
                 syncBriefingAlarm({
                     enabled: data.assistant_daily_summary !== false,
                     hour: data.assistant_summary_hour ?? 8,
@@ -78,5 +121,6 @@ export function useVoiceLinks(navigationRef: any) {
                     firstName: data.full_name?.trim().split(/\s+/)[0] ?? null,
                 });
             }, () => undefined);
+        return () => { disposed = true; };
     }, [user?.id]);
 }

@@ -73,5 +73,5 @@ export const useSendFeedback = () => useMutation({
 });
 
 export const useDeleteAccount = () => useMutation({
-    mutationFn: () => apiClient.post('/user/account/delete', { confirm: 'ELIMINAR' }),
+    mutationFn: (owner: string) => apiClient.post('/user/account/delete', { confirm: 'ELIMINAR' }, {}, { expectedUserId: owner }),
 });

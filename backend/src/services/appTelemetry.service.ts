@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
-import { redactSensitiveText } from '../utils/safeError';
+import { diagnosticText } from '../utils/privacy';
 
 // What the admin panel learns from the app and the server: which phones the
 // app is installed on, and what failed. Never the text of messages,
@@ -48,13 +48,13 @@ export async function recordError(input: {
     platform?: string | null;
     userId?: string | null;
 }): Promise<void> {
-    const title = redactSensitiveText(input.title, 200) || 'Error sin descripción';
-    const location = input.location ? redactSensitiveText(input.location, 200) : null;
+    const title = diagnosticText(input.title, 200) || 'Error sin descripción';
+    const location = input.location ? diagnosticText(input.location, 200) : null;
     const { error } = await supabaseAdmin.from('app_errors').insert({
         source: input.source,
         fingerprint: errorFingerprint(input.source, title, location),
         title,
-        detail: input.detail ? redactSensitiveText(input.detail, 2000) : null,
+        detail: input.detail ? diagnosticText(input.detail, 2000) : null,
         location,
         app_version: input.appVersion ? String(input.appVersion).slice(0, 40) : null,
         platform: input.platform ? String(input.platform).slice(0, 20) : null,

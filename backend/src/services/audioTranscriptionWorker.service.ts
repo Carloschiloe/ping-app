@@ -21,6 +21,18 @@ type JobRow = {
     transcript_text: string | null;
 };
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isClaimedJob(value: unknown, expectedStatus: JobRow['status']): value is JobRow {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    const row = value as Partial<JobRow>;
+    return typeof row.id === 'string'
+        && UUID_PATTERN.test(row.id)
+        && typeof row.attachment_id === 'string'
+        && UUID_PATTERN.test(row.attachment_id)
+        && row.status === expectedStatus;
+}
+
 type JobContext = {
     attachment_id: string;
     message_id: string;
@@ -89,15 +101,29 @@ async function cancel(jobId: string, code: string) {
     });
 }
 
+function isStaleAudioJobError(error: unknown) {
+    return error instanceof Error
+        && /^(?:cancel_audio_transcription_job|complete_audio_transcription_job|fail_audio_transcription_job|complete_audio_transcription_analysis|fail_audio_transcription_analysis):(?:P0002|55000)$/.test(error.message);
+}
+
 export async function processNextAudioTranscriptionJob(): Promise<boolean> {
     if (!isTranscriptionConfigured()) return false;
 
-    const job = await rpc<JobRow>('claim_audio_transcription_job', { p_worker_id: WORKER_ID });
-    if (!job) return false;
+    const claimed = await rpc<unknown>('claim_audio_transcription_job', { p_worker_id: WORKER_ID });
+    // PostgreSQL can return a NULL composite for an empty queue. Depending on
+    // PostgREST's composite serialization, that may arrive as an object whose
+    // fields are all null, which is truthy in JavaScript. Validate its shape
+    // before using the claimed identifier in more RPCs.
+    if (!isClaimedJob(claimed, 'processing')) return false;
+    const job = claimed;
 
     let temporaryFile: string | undefined;
     try {
         const context = await contextFor(job.id, 'transcription');
+        // The lease may have expired or the row may have been removed after
+        // claim. A missing context means this worker no longer has a safe row
+        // to mutate, so avoid cascading cancel/fail RPCs for a stale claim.
+        if (!context) return true;
         const cancellationCode = context && !String(context.mime_type).startsWith('audio/')
             ? 'unsupported_mime'
             : 'source_unavailable';
@@ -156,6 +182,10 @@ export async function processNextAudioTranscriptionJob(): Promise<boolean> {
         });
         return true;
     } catch (error) {
+        // A missing row or lost lease is already terminal for this attempt.
+        // Retrying a state transition with the same stale lease only creates
+        // another database error and cannot recover the job.
+        if (isStaleAudioJobError(error)) return true;
         if (error instanceof TranscriptionProviderError) {
             await rpc('fail_audio_transcription_job', {
                 p_job_id: job.id,
@@ -178,11 +208,13 @@ export async function processNextAudioTranscriptionJob(): Promise<boolean> {
 }
 
 export async function processNextAudioAnalysisJob(): Promise<boolean> {
-    const job = await rpc<JobRow>('claim_audio_transcription_analysis', { p_worker_id: WORKER_ID });
-    if (!job) return false;
+    const claimed = await rpc<unknown>('claim_audio_transcription_analysis', { p_worker_id: WORKER_ID });
+    if (!isClaimedJob(claimed, 'completed')) return false;
+    const job = claimed;
 
     try {
         const context = await contextFor(job.id, 'analysis');
+        if (!context) return true;
         if (!isActiveAudio(context) || !context.transcript_text) {
             await cancel(job.id, 'source_unavailable');
             return true;
@@ -216,7 +248,8 @@ export async function processNextAudioAnalysisJob(): Promise<boolean> {
             p_suggested_task: suggestion,
         });
         return true;
-    } catch {
+    } catch (error) {
+        if (isStaleAudioJobError(error)) return true;
         await rpc('fail_audio_transcription_analysis', {
             p_job_id: job.id,
             p_worker_id: WORKER_ID,
@@ -234,13 +267,18 @@ export async function runAudioTranscriptionSweep() {
         for (let index = 0; index < MAX_JOBS_PER_SWEEP; index += 1) {
             if (!(await processNextAudioAnalysisJob())) break;
         }
+        let transcriptionAttempted = false;
         for (let index = 0; index < MAX_JOBS_PER_SWEEP; index += 1) {
             if (!(await processNextAudioTranscriptionJob())) break;
+            transcriptionAttempted = true;
         }
-        // A transcription completed in this same sweep can be analyzed now;
-        // PostgreSQL still arbitrates the independent analysis lease.
-        for (let index = 0; index < MAX_JOBS_PER_SWEEP; index += 1) {
-            if (!(await processNextAudioAnalysisJob())) break;
+        // A job completed by this worker can be analyzed in the same sweep.
+        // If no transcription was claimed, the earlier analysis pass already
+        // observed an empty queue, so avoid a redundant third claim.
+        if (transcriptionAttempted) {
+            for (let index = 0; index < MAX_JOBS_PER_SWEEP; index += 1) {
+                if (!(await processNextAudioAnalysisJob())) break;
+            }
         }
     } finally {
         sweepRunning = false;

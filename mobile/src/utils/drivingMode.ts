@@ -7,6 +7,7 @@ import { supabase, setSessionKeptAlive } from '../lib/supabase';
 import { resolveAttachmentUrl, resolvePrivateFileUrl } from '../lib/privateFiles';
 import { resolveMessageAttachmentPresentation, resolveMessageContent, resolvableAttachmentId } from './messageCompat';
 import { setMicBusy } from './micBusy';
+import { isDrivingAccount, onDrivingAccountExit } from './drivingAccount';
 import { createDrivingClock, type ClockHandle } from './drivingClock';
 import { getDeviceTimeZone } from './timeZone';
 import {
@@ -126,6 +127,7 @@ function prepare(text: string): void {
 }
 
 async function fetchVorianVoice(spoken: string): Promise<string | null> {
+    const drive = generation;
     try {
         const folder = voiceFolder();
         const clip = new File(folder, `${phraseKey(spoken)}.wav`);
@@ -133,9 +135,11 @@ async function fetchVorianVoice(spoken: string): Promise<string | null> {
         const controller = new AbortController();
         const timer = clock.later(() => controller.abort(), VOICE_WAIT_MS);
         try {
+            const headers = await getAuthHeaders();
+            if (!running || generation !== drive) return null;
             const res = await fetch(`${API_URL.replace(/\/$/, '')}/agent/voice/say`, {
                 method: 'POST',
-                headers: await getAuthHeaders(),
+                headers,
                 body: JSON.stringify({ text: spoken }),
                 signal: controller.signal,
             });
@@ -167,8 +171,9 @@ async function fetchVorianVoice(spoken: string): Promise<string | null> {
 
 /** The fixed phrases are fetched once, quietly, when driving starts. */
 async function keepFixedPhrases(): Promise<void> {
+    const drive = generation;
     for (const phrase of FIXED_PHRASES) {
-        if (!running) return;
+        if (!running || drive !== generation) return;
         await vorianVoice(forSpeech(phrase));
     }
 }
@@ -179,12 +184,13 @@ async function keepFixedPhrases(): Promise<void> {
  * phrase. It is also kept on the phone. Says whether it was heard.
  */
 async function streamVoice(spoken: string): Promise<'played' | 'heard' | 'failed'> {
+    const drive = generation;
     if (!drivingNative.canPlayStream()) return 'failed';
     try {
         const folder = voiceFolder();
         const keepAt = new File(folder, `${phraseKey(spoken)}.wav`).uri;
         const headers = await getAuthHeaders() as Record<string, string>;
-        if (!running) return 'failed';
+        if (!running || drive !== generation) return 'failed';
         const id = nextId('stream');
         const done = new Promise<any>((resolve) => {
             let finished = false;
@@ -222,21 +228,24 @@ async function streamVoice(spoken: string): Promise<'played' | 'heard' | 'failed
 async function say(text: string): Promise<void> {
     if (!running || !text.trim()) return;
     update({ phase: 'speaking', line: text });
+    const drive = generation;
     const spoken = forSpeech(text);
     // Not kept and not already coming: played while it arrives.
     const kept = new File(voiceFolder(), `${phraseKey(spoken)}.wav`);
     if (!(kept.exists && (kept.size ?? 0) > 100) && !voicesComing.has(phraseKey(spoken)) && drivingNative.canPlayStream()) {
         const result = await streamVoice(spoken);
+        if (drive !== generation) return;
         if (result !== 'failed' || !running) return;
     }
     const clip = await vorianVoice(spoken);
+    if (drive !== generation) return;
     if (clip && running) {
         const playId = nextId('say');
         const played = waitFor('onDrivingPlaybackDone', playId, 60_000);
         drivingNative.play(clip, playId);
         if (await played) return;
     }
-    if (!running) return;
+    if (!running || drive !== generation) return;
     const id = nextId('say');
     const done = waitFor('onDrivingSpeechDone', id, 15000 + text.length * 120);
     drivingNative.speak(forSpeech(text), id);
@@ -388,6 +397,8 @@ type BrainAnswer = { text: string; pending: string[] };
 let lastBrainText = '';
 
 async function brain(input: string, decision?: { action: string; decision: 'confirm' | 'discard' }): Promise<BrainAnswer> {
+    if (!running) return { text: '', pending: [] };
+    const drive = generation;
     update({ phase: 'thinking' });
     try {
         // A plain "sí" or "no" to a proposal is a decision, like tapping its
@@ -396,11 +407,13 @@ async function brain(input: string, decision?: { action: string; decision: 'conf
             ? { input, actionDecision: decision, timezone: getDeviceTimeZone(), locale: 'es-CL' }
             : { input: input.slice(0, 2000), channel: 'mobile_voice', voiceInputSource: 'transcript', timezone: getDeviceTimeZone(), locale: 'es-CL' };
         const result: any = await apiClient.post('/agent/turn', body, { 'Idempotency-Key': nextId('driving') }, { timeoutMs: 25000 });
+        if (!running || drive !== generation) return { text: '', pending: [] };
         const text = String(result?.response?.answer ?? result?.response?.message ?? '').trim();
         const pending = Array.isArray(result?.pendingActions) ? result.pendingActions.map((action: any) => String(action.ref)) : [];
         lastBrainText = text;
         return { text, pending };
     } catch {
+        if (!running || drive !== generation) return { text: '', pending: [] };
         return { text: 'No pude conectarme con Vorian. Lo dejamos para después.', pending: [] };
     }
 }
@@ -408,6 +421,7 @@ async function brain(input: string, decision?: { action: string; decision: 'conf
 /** A proposal the person does not want now: it is dropped, nothing changes. */
 async function dropPending(pending: string[]): Promise<void> {
     for (const action of pending) {
+        if (!running) return;
         try {
             await apiClient.post('/agent/turn', {
                 input: 'Después',
@@ -469,10 +483,11 @@ async function converseSteps(first: BrainAnswer, about?: string): Promise<'done'
 // --- One person's messages, start to end ---
 
 async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
+    const drive = generation;
     const who = firstName(items[0].senderName);
     const leaveForLater = async () => {
         await say(LEAVE_FOR_LATER);
-        if (!state.later.includes(who)) update({ later: [...state.later, who] });
+        if (running && !state.later.includes(who)) update({ later: [...state.later, who] });
         return 'done' as const;
     };
 
@@ -499,6 +514,7 @@ async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
         // in the texts, and in the audios once their words are ready.
         const check = (async () => {
             await audioWords;
+            if (!running || drive !== generation) return null;
             if (!items.some((item) => heardText(item))) return null;
             const found = await brain(commitmentCheckNote(items));
             // Its proposal is made in Vorian's voice while the message still plays.
@@ -584,8 +600,9 @@ async function dictateReply(items: DrivingMessage[], reply: DrivingAnswer): Prom
  * played from the internet it took about ten seconds to start.
  */
 async function audioOnPhone(item: DrivingMessage): Promise<string | null> {
+    const drive = generation;
     const url = await audioUrl(item);
-    if (!url) return null;
+    if (!url || !running || drive !== generation) return null;
     try {
         const folder = new Directory(Paths.cache, 'vorian-audios');
         if (!folder.exists) folder.create({ intermediates: true });
@@ -599,6 +616,7 @@ async function audioOnPhone(item: DrivingMessage): Promise<string | null> {
 }
 
 async function audioUrl(item: DrivingMessage): Promise<string | null> {
+    if (!running) return null;
     try {
         if (item.attachmentId) return (await resolveAttachmentUrl(item.attachmentId, { forceRefresh: true })).signedUrl;
         if (item.hasLegacyMedia) return (await resolvePrivateFileUrl('message', item.id, { forceRefresh: true })).signedUrl;
@@ -614,7 +632,8 @@ async function transcriptOf(item: DrivingMessage): Promise<string | null> {
     if (item.transcript) return item.transcript;
     if (!item.attachmentId) return null;
     const until = Date.now() + 20_000;
-    while (running && Date.now() < until) {
+    const drive = generation;
+    while (running && drive === generation && Date.now() < until) {
         try {
             const data: any = await apiClient.get(`/attachments/${item.attachmentId}/transcript`, { timeoutMs: 8000 });
             const text = String(data?.text ?? '').trim();
@@ -627,6 +646,7 @@ async function transcriptOf(item: DrivingMessage): Promise<string | null> {
 }
 
 function markRead(items: DrivingMessage[]): void {
+    if (!running) return;
     void apiClient.patch(`/conversations/${items[0].conversationId}/read`, {}).catch(() => undefined);
 }
 
@@ -636,8 +656,10 @@ type ConversationInfo = { isSelf: boolean; isGroup: boolean; groupName: string |
 let conversations = new Map<string, ConversationInfo>();
 
 async function loadConversations(): Promise<any[]> {
+    const drive = generation;
     try {
         const data: any = await apiClient.get('/conversations');
+        if (!running || drive !== generation) return [];
         const next = new Map<string, ConversationInfo>();
         for (const c of data?.conversations ?? []) {
             next.set(c.id, {
@@ -709,7 +731,7 @@ async function drain(): Promise<void> {
             const rows = waiting.filter((row) => row.conversation_id === firstConversation);
             for (const row of rows) waiting.splice(waiting.indexOf(row), 1);
             const items = (await Promise.all(rows.map(describe))).filter((item): item is DrivingMessage => item != null);
-            if (items.length === 0) continue;
+            if (!running || items.length === 0) continue;
             const outcome = await dialog(() => handle(items));
             if (outcome === 'stop') { await stopDriving('voice'); return; }
         }
@@ -721,15 +743,19 @@ async function drain(): Promise<void> {
 
 /** One exchange: the car's music pauses and its microphone is used, then everything is given back. */
 async function dialog<T>(run: () => Promise<T>): Promise<T | undefined> {
+    const drive = generation;
     const route = await drivingNative.beginDialog(true);
+    if (!running || drive !== generation) return undefined;
     update({ route });
     try {
         return await run();
     } catch {
         return undefined;
     } finally {
-        drivingNative.endDialog();
-        if (running) update({ phase: 'idle' });
+        if (drive === generation) {
+            drivingNative.endDialog();
+            if (running) update({ phase: 'idle' });
+        }
     }
 }
 
@@ -745,6 +771,7 @@ let checking = false;
 
 async function checkForNew(): Promise<void> {
     if (!running || checking) return;
+    const drive = generation;
     checking = true;
     try {
         for (const c of await loadConversations()) {
@@ -758,6 +785,7 @@ async function checkForNew(): Promise<void> {
                 const recent = (page?.messages ?? []).filter((m: any) => m?.id && m.created_at && Date.parse(m.created_at) >= startedAt - 5000);
                 if (recent.length > 0) rows = recent.sort((a: any, b: any) => Date.parse(a.created_at) - Date.parse(b.created_at));
             } catch { /* the last one is enough */ }
+            if (drive !== generation) return;
             for (const row of rows) arrived({ ...row, conversation_id: row.conversation_id ?? c.id });
         }
     } finally {
@@ -769,7 +797,9 @@ function openLiveLine(userId: string): void {
     if (channel) { void supabase.removeChannel(channel); channel = null; }
     const opened = supabase
         .channel(`driving-${userId}-${Date.now()}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => arrived(payload.new))
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
+            if (channel === opened) arrived(payload.new);
+        })
         .subscribe((status) => {
             if (!running || channel !== opened) return;
             if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
@@ -786,13 +816,21 @@ function openLiveLine(userId: string): void {
 // --- On and off ---
 
 let running = false;
+let generation = 0;
+let offAccount: (() => void) | null = null;
 let currentUserId: string | null = null;
 let startedAt = 0;
 let channel: ReturnType<typeof supabase.channel> | null = null;
 let offStopped: (() => void) | null = null;
 
 export async function startDriving(userId: string): Promise<boolean> {
-    if (running) return true;
+    if (!isDrivingAccount(userId)) return false;
+    if (running) return currentUserId === userId;
+    // A cancelled conversation must unwind before another account can use the mic.
+    if (busy) {
+        update({ error: 'Terminando la sesión anterior. Vuelve a intentarlo en unos segundos.' });
+        return false;
+    }
     if (!hasDrivingMode()) {
         update({ error: 'Esta versión de la app aún no tiene el modo conducir.' });
         return false;
@@ -802,12 +840,16 @@ export async function startDriving(userId: string): Promise<boolean> {
         return false;
     }
     running = true;
+    const drive = ++generation;
+    offAccount = onDrivingAccountExit(() => { void stopDriving(); });
     currentUserId = userId;
     startedAt = Date.now();
     setMicBusy('driving', true);
     setSessionKeptAlive(true);
     update({ ...initial, phase: 'idle', route: drivingNative.route() });
-    offStopped = drivingNative.on('onDrivingStopped', () => { void stopDriving('notification'); });
+    offStopped = drivingNative.on('onDrivingStopped', () => {
+        if (drive === generation) void stopDriving('notification');
+    });
     seen.clear();
     void loadConversations();
     openLiveLine(userId);
@@ -815,15 +857,24 @@ export async function startDriving(userId: string): Promise<boolean> {
     void dialog(async () => {
         const route = drivingNative.route();
         await say(route === 'bluetooth_music' ? START_LINE_BLUETOOTH_MUSIC : START_LINE);
-    }).then(() => keepFixedPhrases());
+    }).then(() => { if (drive === generation) return keepFixedPhrases(); });
     return true;
 }
 
 export async function stopDriving(by: 'screen' | 'notification' | 'voice' = 'screen'): Promise<void> {
     if (!running) return;
+    const drive = generation;
     if (by === 'voice') await say(END_LINE);
+    if (!running || drive !== generation) return;
     running = false;
+    generation++;
+    offAccount?.();
+    offAccount = null;
+    currentUserId = null;
+    conversations.clear();
+    seen.clear();
     cancelCurrent?.();
+    cancelCurrent = null;
     if (listening) { try { ExpoSpeechRecognitionModule.abort(); } catch { /* stopped */ } }
     waiting.length = 0;
     if (gatherTimer) { clock.cancel(gatherTimer); gatherTimer = null; }
@@ -835,13 +886,19 @@ export async function stopDriving(by: 'screen' | 'notification' | 'voice' = 'scr
     drivingNative.stop();
     setMicBusy('driving', false);
     setSessionKeptAlive(false);
-    update({ phase: 'off', line: '' });
+    update(initial);
 }
 
 export const isDriving = () => running;
 
 /** For testing on the phone: Vorian acts as if this message had just arrived. */
 export async function simulateIncoming(item: DrivingMessage): Promise<void> {
-    if (!running) return;
-    await dialog(() => handle([item]));
+    if (!running || busy) return;
+    busy = true;
+    try {
+        await dialog(() => handle([item]));
+    } finally {
+        busy = false;
+        if (running && waiting.length) void drain();
+    }
 }

@@ -10,6 +10,7 @@ export const AGENT_TURN_REQUEST_TIMEOUT_MS = 45_000;
 
 export interface ApiRequestOptions {
     timeoutMs?: number;
+    expectedUserId?: string;
 }
 
 async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}, timeoutMs = API_REQUEST_TIMEOUT_MS) {
@@ -71,8 +72,11 @@ function parseRetryAfterSeconds(response: Response): number | undefined {
         : undefined;
 }
 
-export const getAuthHeaders = async () => {
+export const getAuthHeaders = async (expectedUserId?: string) => {
     const { data: { session } } = await supabase.auth.getSession();
+    if (expectedUserId !== undefined && (!expectedUserId || session?.user?.id !== expectedUserId)) {
+        throw new ApiError('La cuenta activa cambió. Se canceló la solicitud.', 409, false, 'ACCOUNT_CHANGED');
+    }
     return {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session?.access_token}`,
@@ -81,7 +85,7 @@ export const getAuthHeaders = async () => {
 
 export const apiClient = {
     get: async (endpoint: string, options: ApiRequestOptions = {}) => {
-        const headers = await getAuthHeaders();
+        const headers = await getAuthHeaders(options.expectedUserId);
         const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
         const url = `${API_URL.replace(/\/$/, '')}${cleanEndpoint}`;
         const key = `${url}|${headers.Authorization || ''}`;
@@ -126,7 +130,7 @@ export const apiClient = {
         extraHeaders: Record<string, string> = {},
         options: ApiRequestOptions = {},
     ) => {
-        const headers = await getAuthHeaders();
+        const headers = await getAuthHeaders(options.expectedUserId);
         const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
         const url = `${API_URL.replace(/\/$/, '')}${cleanEndpoint}`;
         const response = await fetchWithTimeout(url, {

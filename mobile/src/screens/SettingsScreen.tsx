@@ -42,7 +42,7 @@ export default function SettingsScreen() {
     const insets = useSafeAreaInsets();
     const topGlass = useTopGlass();
     const navigation = useNavigation();
-    const { user, profile } = useAuth();
+    const { user, profile, isCurrentAccount } = useAuth();
     const isFocused = useIsFocused();
 
     const [calendars, setCalendars] = useState<Calendar.Calendar[]>([]);
@@ -84,7 +84,14 @@ export default function SettingsScreen() {
     };
     // Android 14+ asks once per app before an alarm may light the screen.
     const [fullScreenAllowed, setFullScreenAllowed] = useState(true);
-    useEffect(() => { if (hasVorianAlarm()) setFullScreenAllowed(canUseFullScreenAlarm()); }, [isFocused]);
+    useEffect(() => {
+        if (!isFocused || !hasVorianAlarm()) return;
+        let active = true;
+        const timer = setTimeout(() => {
+            if (active) setFullScreenAllowed(canUseFullScreenAlarm());
+        }, 0);
+        return () => { active = false; clearTimeout(timer); };
+    }, [isFocused]);
     const handleToggleOpenInVoice = (value: boolean) => {
         setOpenInVoice(value);
         void saveOpenInVoice(value);
@@ -102,12 +109,14 @@ export default function SettingsScreen() {
     const [exportingData, setExportingData] = useState(false);
 
     const handleExportData = async () => {
-        if (exportingData) return;
+        const owner = user?.id;
+        if (exportingData || !owner || !isCurrentAccount(owner)) return;
+        const canShare = () => isCurrentAccount(owner) && navigation.isFocused();
         setExportingData(true);
         try {
-            await exportMyData();
+            await exportMyData(owner, canShare);
         } catch {
-            Alert.alert('No se pudo preparar', 'Inténtalo de nuevo en un momento.');
+            if (canShare()) Alert.alert('No se pudo preparar', 'Inténtalo de nuevo en un momento.');
         } finally {
             setExportingData(false);
         }

@@ -8,10 +8,12 @@ import { parseAuthRedirectUrl } from '../utils/authRedirect';
 import { clearPrivateFileReadCache } from '../lib/privateFiles';
 import { getDeviceTimeZone } from '../utils/timeZone';
 import { sayHello } from '../utils/appTelemetry';
+import { setDrivingAccount } from '../utils/drivingAccount';
 
 type AuthConfig = {
     session: Session | null;
     user: User | null;
+    isCurrentAccount: (id: string) => boolean;
     initialized: boolean;
     profile: AuthProfile | null;
     profileComplete: boolean | null;
@@ -32,6 +34,7 @@ export type AuthProfile = {
 const AuthContext = createContext<AuthConfig>({
     session: null,
     user: null,
+    isCurrentAccount: () => false,
     initialized: false,
     profile: null,
     profileComplete: null,
@@ -55,7 +58,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         profileRetryRef.current = { timer: null, attempt: 0 };
     }, []);
 
-    const loadProfile = useCallback(async (userId: string): Promise<AuthProfile | null> => {
+    const activeProfileId = useRef<string | null>(null);
+    const isCurrentAccount = useCallback((id: string) => !!id && activeProfileId.current === id, []);
+    const loadProfile = useCallback(async function loadProfile(userId: string): Promise<AuthProfile | null> {
+        if (activeProfileId.current !== userId) return null;
         if (profileRetryRef.current.timer) clearTimeout(profileRetryRef.current.timer);
         profileRetryRef.current.timer = null;
         const { data, error } = await supabase
@@ -64,6 +70,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             .eq('id', userId)
             .maybeSingle();
 
+        // A response for a previous account must not replace the current
+        // profile or schedule retries after the session ended.
+        if (activeProfileId.current !== userId) return null;
         if (error) {
             console.warn('[Auth] profile load failed', {
                 code: error.code || null,
@@ -88,10 +97,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         return nextProfile;
     }, []);
 
+    const profileId = user?.id;
     const refreshProfile = useCallback(async () => {
-        if (!user?.id) return null;
-        return loadProfile(user.id);
-    }, [loadProfile, user?.id]);
+        if (!profileId) return null;
+        return loadProfile(profileId);
+    }, [loadProfile, profileId]);
 
     useEffect(() => {
         let lastHandledUrl: string | null = null;
@@ -176,17 +186,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         };
 
         let interval: ReturnType<typeof setInterval> | undefined;
-        let activeUserId: string | null = null;
+        let receivedAuthEvent = false;
+        let disposed = false;
 
         supabase.auth.getSession().then(async ({ data: { session } }) => {
-            activeUserId = session?.user?.id || null;
+            if (disposed) return;
+            if (receivedAuthEvent) {
+                setInitialized(true);
+                return;
+            }
+            activeProfileId.current = session?.user?.id ?? null;
+            setDrivingAccount(activeProfileId.current);
             setSession(session);
             setUser(session?.user ?? null);
             if (session?.user) {
                 await loadProfile(session.user.id);
-                syncLocale(session.user.id);
-                void sayHello(session.user.id);
-                interval = heartbeat(session.user.id);
+                if (disposed) return;
+                if (!receivedAuthEvent) {
+                    syncLocale(session.user.id);
+                    void sayHello(session.user.id);
+                    interval = heartbeat(session.user.id);
+                }
             } else {
                 cancelProfileRetry();
                 setProfile(null);
@@ -197,10 +217,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
             const nextUserId = session?.user?.id || null;
-            if (event === 'SIGNED_OUT' || activeUserId !== nextUserId) {
+            receivedAuthEvent = true;
+            setDrivingAccount(event === 'SIGNED_OUT' ? null : nextUserId);
+            if (event === 'SIGNED_OUT' || activeProfileId.current !== nextUserId) {
                 clearPrivateFileReadCache();
+                cancelProfileRetry();
+                setProfile(null);
+                setProfileComplete(null);
             }
-            activeUserId = nextUserId;
+            activeProfileId.current = nextUserId;
             if (event === 'PASSWORD_RECOVERY') setPasswordRecoveryPending(true);
             setSession(session);
             setUser(session?.user ?? null);
@@ -224,6 +249,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
 
         return () => {
+            disposed = true;
+            activeProfileId.current = null;
+            setDrivingAccount(null);
             subscription.unsubscribe();
             if (interval) clearInterval(interval);
             cancelProfileRetry();
@@ -234,6 +262,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         <AuthContext.Provider value={{
             session,
             user,
+            isCurrentAccount,
             initialized,
             profile,
             profileComplete,

@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { TtlCache } from '../utils/ttlCache';
-import { sendPushNotification } from './push.service';
+import { sendPushWithAcceptance } from './push.service';
 
 // What a person may use once the free trial ends. Reading and answering
 // messages, and seeing commitments, always work: the other person in a chat
@@ -121,8 +121,7 @@ async function claimAndSend(people: NoticeTarget[], kind: string, text: { title:
     let sent = 0;
     for (const person of withPhone) {
         if (!claimed.has(person.id)) continue;
-        await sendPushNotification(person.expo_push_token!, text.title, text.body, { type: 'trial_notice', kind });
-        sent++;
+        if (await sendPushWithAcceptance(person.expo_push_token!, text.title, text.body, { type: 'trial_notice', kind })) sent++;
     }
     return sent;
 }

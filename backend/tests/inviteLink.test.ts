@@ -65,8 +65,11 @@ describe('GET /invite pages', () => {
         await new Promise<void>((resolve) => { server = app.listen(0, () => resolve()); });
         const address = server.address();
         baseUrl = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
-    }, 30000);
-    afterAll(async () => { await new Promise<void>((resolve) => server.close(() => resolve())); });
+    }, 60000);
+    afterAll(async () => {
+        if (!server?.listening) return;
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    });
 
     it('the plain link still works and says Vorian', async () => {
         const res = await fetch(`${baseUrl}/invite`);

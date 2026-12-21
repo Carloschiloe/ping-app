@@ -154,7 +154,8 @@ export const AppNavigator = () => {
     const { session, user, profile, initialized, profileComplete, passwordRecoveryPending } = useAuth();
     const userId = user?.id ?? null;
     // null while it is being read for this person.
-    const [welcomeSeen, setWelcomeSeen] = useState<boolean | null>(null);
+    const [welcome, setWelcome] = useState<{ owner: string; seen: boolean } | null>(null);
+    const welcomeSeen = welcome && welcome.owner === userId ? welcome.seen : null;
 
     useEffect(() => {
         void loadAppSoundsPreference();
@@ -162,14 +163,14 @@ export const AppNavigator = () => {
 
     useEffect(() => {
         let alive = true;
-        setWelcomeSeen(null);
-        if (userId) hasSeenWelcome(userId).then((seen) => { if (alive) setWelcomeSeen(seen); });
+        if (userId) hasSeenWelcome(userId).then((seen) => { if (alive) setWelcome({ owner: userId, seen }); });
         return () => { alive = false; };
     }, [userId]);
 
     const finishWelcome = () => {
-        setWelcomeSeen(true);
-        if (userId) void markWelcomeSeen(userId);
+        if (!userId) return;
+        setWelcome({ owner: userId, seen: true });
+        void markWelcomeSeen(userId);
     };
 
     const signedIn = !!session && !!profileComplete && !passwordRecoveryPending;
@@ -186,6 +187,7 @@ export const AppNavigator = () => {
 
     return (
         <NavigationContainer
+            key={userId ?? 'signed-out'}
             ref={navigationRef}
             theme={navigationTheme}
         >

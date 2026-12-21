@@ -747,7 +747,8 @@
         return '<div class="frow"><div class="fl"><span>' + esc(FEATURES[f.feature] || f.feature) + '</span><b>' + esc(usd(f.cost)) + '</b></div><div class="bar"><i style="width:' + Math.max(2, Math.round(f.cost / total * 100)) + '%"></i></div><div class="sub" style="margin-top:4px">' + num(f.calls) + ' usos · ' + tokens(f.input_tokens) + ' tokens de entrada · ' + tokens(f.output_tokens) + ' de salida</div></div>';
       }).join('') : '<div class="empty">Sin uso este mes.</div>';
       var models = ai.byModel.length ? '<table><thead><tr><th>Modelo</th><th>Usos</th><th>Entrada</th><th>Salida</th><th>Costo</th></tr></thead><tbody>' + ai.byModel.map(function (m) {
-        return '<tr><td>' + esc(m.model) + '</td><td>' + num(m.calls) + '</td><td>' + tokens(m.input_tokens) + '</td><td>' + tokens(m.output_tokens) + '</td><td><b>' + esc(usd(m.cost)) + '</b></td></tr>';
+        var cost = m.missingPrice && !m.cost ? 'Sin tarifa' : esc(usd(m.cost)) + (m.missingPrice ? ' · Sin tarifa actual' : '');
+        return '<tr><td>' + esc(m.model) + '</td><td>' + num(m.calls) + '</td><td>' + tokens(m.input_tokens) + '</td><td>' + tokens(m.output_tokens) + '</td><td><b>' + cost + '</b></td></tr>';
       }).join('') + '</tbody></table>' : '<div class="empty">Sin uso este mes.</div>';
       var people = ai.topUsers.length ? ai.topUsers.map(function (u) {
         return '<div class="li click" data-user="' + esc(u.user_id) + '"><div class="av">' + initials(u.name) + '</div><div><div class="t">' + esc(u.name) + '</div><div class="s">' + num(u.calls) + ' usos</div></div><div class="r"><b>' + esc(usd(u.cost)) + '</b></div></div>';
@@ -755,7 +756,7 @@
       var o = c.official, official;
       if (!o.configured) official = '<div class="note">Para ver lo que OpenAI te cobra de verdad, crea una llave de administrador en platform.openai.com → Settings → Admin keys y pégala en Render como <b>OPENAI_ADMIN_KEY</b>.</div>';
       else if (!o.ok) official = '<div class="sub">OpenAI no respondió. Se vuelve a intentar en unos minutos.</div>';
-      else official = '<div class="sys"><span>Cobrado este mes</span><span class="end"><b>' + esc(usd(o.monthUsd)) + '</b></span></div><div class="sys"><span>Cobrado hoy</span><span class="end">' + esc(usd(o.todayUsd)) + '</span></div><div class="sys"><span>Calculado por Vorian este mes</span><span class="end">' + esc(usd(t.monthAi)) + '</span></div><div class="sub" style="margin-top:8px">OpenAI actualiza su cuenta con algunas horas de retraso.</div>';
+      else official = '<div class="sys"><span>Cobrado este mes</span><span class="end"><b>' + esc(usd(o.monthUsd)) + '</b></span></div><div class="sys"><span>Cobrado hoy</span><span class="end">' + esc(usd(o.todayUsd)) + '</span></div><div class="sub" style="margin-top:8px">Esta cuenta solo incluye OpenAI. Los importes pueden tardar unas horas en actualizarse.</div>';
       var a = c.agora, agora;
       if (!a.configured) agora = '<div class="sub">Faltan las claves de Agora en el servidor.</div>';
       else if (!a.ok) agora = '<div class="sub">Agora no respondió. Se vuelve a intentar en unos minutos.</div>';
@@ -769,15 +770,16 @@
         (c.render.plan === 'free' ? '<div class="sub" style="margin-top:8px">El plan gratis se duerme tras 15 minutos sin uso y aguanta unas 400 personas usando la app a la vez.</div>' : '');
       var st = c.settings;
       var opts = function (map, value) { return Object.keys(map).map(function (k) { return '<option value="' + k + '"' + (k === value ? ' selected' : '') + '>' + esc(map[k]) + '</option>'; }).join(''); };
-      main.innerHTML = header('Gastos', 'Lo que cuesta Vorian este mes, en dólares', '<span class="sub">Se actualiza solo cada 30 segundos</span>') +
+      main.innerHTML = header('Gastos', 'Gasto mensual estimado en dólares', '<span class="sub">Se actualiza solo cada 30 segundos</span>') +
+        (ai.unpricedCalls > 0 ? '<div class="note" role="status"><b>El gasto estimado puede estar incompleto.</b> Usos de IA este mes en modelos sin tarifa actual: ' + num(ai.unpricedCalls) + '. Revisa la tabla de modelos antes de confiar en la proyección y los avisos de presupuesto.</div>' : '') +
         '<div class="kpis">' +
         kpi('Hoy en inteligencia artificial', esc(usd(t.today)), 'últimos 7 días: ' + esc(usd(t.week))) +
-        kpi('Este mes, todo', esc(usd(t.month)), 'inteligencia artificial: ' + esc(usd(t.monthAi))) +
+        kpi('Total estimado del mes', esc(usd(t.month)), 'IA de todos los proveedores · ' + esc(usd(t.monthAi))) +
         kpi('Proyección a fin de mes', esc(usd(t.projected)), 'si se sigue usando igual') +
         '<div class="card kpi"><div class="label">Presupuesto del mes</div><div class="num">' + (t.budget ? esc(usd(t.budget)) : '—') + '</div>' + budget + '</div>' +
-        '</div><div class="grid2">' +
+        '</div><div class="note">La estimación y los avisos de presupuesto dependen del uso registrado. Pueden faltar sesiones de voz si se pierde la conexión y solicitudes paralelas canceladas antes de recibir el consumo. Contrasta los importes con las facturas de cada proveedor.</div><div class="grid2">' +
         '<div class="card"><h3>Gasto diario en inteligencia artificial<span class="legend"><span><i style="background:#5B9BFF"></i>Últimos 30 días</span></span></h3>' + costChart(ai.byDay) + '</div>' +
-        '<div class="card"><h3>En qué se gasta</h3><div class="sub">Este mes · ' + num(ai.calls) + ' usos de OpenAI</div><div class="funnel">' + features + '</div></div></div>' +
+        '<div class="card"><h3>En qué se gasta</h3><div class="sub">Este mes · ' + num(ai.calls) + ' usos de IA</div><div class="funnel">' + features + '</div></div></div>' +
         '<div class="grid2">' +
         '<div class="card"><h3>Tokens por modelo</h3><div class="sub">Este mes</div>' + models + '</div>' +
         '<div class="card"><h3>Quiénes gastan más</h3><div class="sub">Este mes</div><div class="list">' + people + '</div></div></div>' +

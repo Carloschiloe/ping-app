@@ -31,7 +31,7 @@ function reconcileAgentHistory(): void {
 
 export function startScheduledJobs() {
     if (!env.runCronJobs) {
-        console.info('[CronCoordinator] RUN_CRON_JOBS=false, skipping cron jobs.');
+        console.info('[CronCoordinator] Skipping scheduled jobs. Both RUN_CRON_JOBS and ENABLE_AUTOMATIONS must be true.');
         return;
     }
 

@@ -2,9 +2,10 @@ import { createClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { AppError } from '../utils/AppError';
 import { TtlCache } from '../utils/ttlCache';
-import { sendPushNotification } from '../services/push.service';
+import { sendPushWithAcceptance } from '../services/push.service';
 import { forgetAccessCache } from '../services/access.service';
 import { forgetVerifiedTokens } from '../middleware/auth';
+import { diagnosticText, reportCutoff } from '../utils/privacy';
 
 // Read models and actions for the owner's admin panel. It shows who uses
 // Vorian and how much, never what people wrote: no message, commitment or
@@ -52,6 +53,10 @@ export function isOnline(lastSeen: string | null, now = Date.now()): boolean {
 // --- Who may enter -----------------------------------------------------------
 
 const adminCache = new TtlCache<boolean>(60_000, 32);
+
+export function forgetAdminCache(userId: string): void {
+    adminCache.delete(userId);
+}
 
 export async function isAdmin(userId: string): Promise<boolean> {
     const cached = adminCache.get(userId);
@@ -165,7 +170,8 @@ export async function overview() {
         count(activeProfiles().is('suspended_at', null).eq('access_plan', 'paid')),
         count(activeProfiles().is('suspended_at', null).eq('access_plan', 'free_access')),
         count(supabaseAdmin.from('app_errors').select('id', { count: 'exact', head: true }).gte('created_at', iso(now - DAY_MS))),
-        count(supabaseAdmin.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open')),
+        count(supabaseAdmin.from('content_reports').select('id', { count: 'exact', head: true })
+            .eq('status', 'open').gt('created_at', reportCutoff(now))),
         count(supabaseAdmin.from('app_feedback').select('id', { count: 'exact', head: true }).gte('created_at', iso(now - 7 * DAY_MS))),
         supabaseAdmin.rpc('admin_daily_series', { p_days: 30 }),
         supabaseAdmin.from('profiles').select(PROFILE_COLUMNS).is('deleted_at', null)
@@ -311,7 +317,9 @@ export async function sendNotice(adminId: string, userId: string, title: string,
     if (error) throw new AppError('Unable to send notice', 500);
     const token = (data as { expo_push_token?: string | null } | null)?.expo_push_token;
     if (!token) throw new AppError('Esta persona no tiene los avisos activados en su teléfono', 409);
-    await sendPushNotification(token, title, body);
+    if (!await sendPushWithAcceptance(token, title, body)) {
+        throw new AppError('No se pudo confirmar el envío del aviso', 502);
+    }
     await audit(adminId, userId, 'notice_sent', { title });
     return { sent: true };
 }
@@ -353,8 +361,8 @@ export async function errorGroupsSince(since: string): Promise<ErrorGroup[]> {
     return ((data ?? []) as any[]).map((row) => ({
         fingerprint: row.fingerprint,
         source: row.source,
-        title: row.title,
-        location: row.location,
+        title: diagnosticText(row.title, 200),
+        location: row.location ? diagnosticText(row.location, 200) : null,
         appVersion: row.app_version,
         platform: row.platform,
         occurrences: Number(row.occurrences),
@@ -371,7 +379,12 @@ export async function errorDetail(fingerprint: string) {
         .select('source, title, detail, location, app_version, platform, created_at')
         .eq('fingerprint', fingerprint).order('created_at', { ascending: false }).limit(10);
     if (error) throw new AppError('Unable to load error', 500);
-    return { occurrences: data ?? [] };
+    return { occurrences: (data ?? []).map(row => ({
+        ...row,
+        title: diagnosticText(row.title, 200),
+        detail: row.detail ? diagnosticText(row.detail, 2000) : null,
+        location: row.location ? diagnosticText(row.location, 200) : null,
+    })) };
 }
 
 export async function resolveError(fingerprint: string, resolved: boolean) {
@@ -388,7 +401,8 @@ async function names(ids: Array<string | null>): Promise<Map<string, string>> {
     const unique = [...new Set(ids.filter((id): id is string => !!id))];
     const map = new Map<string, string>();
     if (unique.length === 0) return map;
-    const { data } = await supabaseAdmin.from('profiles').select('id, full_name, email').in('id', unique);
+    const { data } = await supabaseAdmin.from('profiles').select('id, full_name, email')
+        .in('id', unique).is('deleted_at', null);
     for (const row of (data ?? []) as Array<{ id: string; full_name: string | null; email: string | null }>) {
         map.set(row.id, row.full_name || row.email || 'Sin nombre');
     }
@@ -398,7 +412,8 @@ async function names(ids: Array<string | null>): Promise<Map<string, string>> {
 export async function feedbackAndReports() {
     const [feedback, reports] = await Promise.all([
         supabaseAdmin.from('app_feedback').select('id, user_id, kind, message, app_version, platform, created_at').order('created_at', { ascending: false }).limit(100),
-        supabaseAdmin.from('content_reports').select('id, reporter_id, reported_user_id, kind, reason, details, excerpt, status, created_at').order('created_at', { ascending: false }).limit(100),
+        supabaseAdmin.from('content_reports').select('id, reporter_id, reported_user_id, kind, reason, details, excerpt, status, created_at')
+            .gt('created_at', reportCutoff(Date.now())).order('created_at', { ascending: false }).limit(100),
     ]);
     const feedbackRows = (feedback.data ?? []) as any[];
     const reportRows = (reports.data ?? []) as any[];
@@ -407,7 +422,7 @@ export async function feedbackAndReports() {
         ...reportRows.flatMap((r) => [r.reporter_id, r.reported_user_id]),
     ]);
     return {
-        feedback: feedbackRows.map((f) => ({
+        feedback: feedbackRows.filter((f) => who.has(f.user_id)).map((f) => ({
             id: f.id, kind: f.kind, message: f.message, appVersion: f.app_version, platform: f.platform,
             createdAt: f.created_at, userId: f.user_id, person: f.user_id ? who.get(f.user_id) ?? 'Cuenta eliminada' : 'Cuenta eliminada',
         })),
@@ -415,7 +430,7 @@ export async function feedbackAndReports() {
         reports: reportRows.map((r) => ({
             id: r.id, kind: r.kind, reason: r.reason, details: r.details, excerpt: r.excerpt, status: r.status, createdAt: r.created_at,
             reporter: r.reporter_id ? who.get(r.reporter_id) ?? 'Cuenta eliminada' : 'Cuenta eliminada',
-            reportedUserId: r.reported_user_id,
+            reportedUserId: who.has(r.reported_user_id) ? r.reported_user_id : null,
             reported: r.reported_user_id ? who.get(r.reported_user_id) ?? 'Cuenta eliminada' : null,
         })),
     };
@@ -443,7 +458,7 @@ export async function assistantUsage() {
     const who = await names(topRows.map((r) => r.user_id));
     return {
         day: today, week, month, voiceMonth,
-        top: topRows.map((r) => ({ userId: r.user_id, name: who.get(r.user_id) ?? 'Cuenta eliminada', turns: Number(r.turns), voiceTurns: Number(r.voice_turns) })),
+        top: topRows.filter((r) => who.has(r.user_id)).map((r) => ({ userId: r.user_id, name: who.get(r.user_id), turns: Number(r.turns), voiceTurns: Number(r.voice_turns) })),
     };
 }
 

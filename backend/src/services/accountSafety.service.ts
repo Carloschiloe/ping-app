@@ -2,22 +2,56 @@ import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { AppError } from '../utils/AppError';
 import { assertCanReferenceProfiles, assertConversationParticipant } from '../utils/authz';
 import { forgetVerifiedTokens } from '../middleware/auth';
-import { safeErrorLog } from '../utils/safeError';
+import { reportCutoff } from '../utils/privacy';
+import { forgetAdminCache } from '../admin/admin.service';
 
 // Account deletion, blocking, reports and feedback: what Google Play asks of
 // a chat app with AI replies, and the right to erase of Chile's Ley 21.719.
 
 const PROFILE_FILES_BUCKET = 'chat-media';
+const PROFILE_PAGE_SIZE = 100;
+const DELETION_PENDING = 'La eliminación de la cuenta quedó pendiente. Vuelve a intentarlo.';
 
 async function removeProfileFiles(userId: string): Promise<void> {
+    const failedFolders: string[] = [];
     for (const folder of ['avatar', 'cover']) {
         const prefix = `profiles/${userId}/${folder}`;
-        const { data, error } = await supabaseAdmin.storage.from(PROFILE_FILES_BUCKET).list(prefix, { limit: 100 });
-        if (error) throw error;
-        const paths = (data || []).map((file) => `${prefix}/${file.name}`);
-        if (paths.length === 0) continue;
-        const { error: removeError } = await supabaseAdmin.storage.from(PROFILE_FILES_BUCKET).remove(paths);
-        if (removeError) throw removeError;
+        try {
+            const storage = supabaseAdmin.storage.from(PROFILE_FILES_BUCKET);
+            const seen = new Set<string>();
+            // Deletions shift remaining objects to page zero. Bound work even
+            // if the provider returns stale results or uploads never stop.
+            for (let page = 0; ; page++) {
+                if (page >= 100) throw new Error('Profile cleanup page limit reached');
+                const { data, error } = await storage.list(prefix, { limit: PROFILE_PAGE_SIZE });
+                if (error) throw error;
+                if (!Array.isArray(data)) throw new Error('Invalid profile listing');
+                if (!data.length) break;
+                // Only direct children of this folder are profile files.
+                // Never pass ambiguous names to a destructive operation.
+                const paths = new Set<string>();
+                for (const { name } of data) {
+                    if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name)) continue;
+                    const path = `${prefix}/${name}`;
+                    if (!seen.has(path)) paths.add(path);
+                }
+                if (!paths.size) throw new Error('Profile cleanup made no progress');
+                const { error: removeError } = await storage.remove([...paths]);
+                if (removeError) throw removeError;
+                paths.forEach(path => seen.add(path));
+                if (paths.size !== data.length) throw new Error('Profile cleanup returned stale or invalid objects');
+                if (data.length < PROFILE_PAGE_SIZE) break;
+            }
+        } catch {
+            // Keep processing the other folder. Provider errors can contain
+            // personal data and object paths, so record only known labels.
+            failedFolders.push(folder);
+        }
+    }
+    if (failedFolders.length) {
+        console.error('[Account] profile files cleanup incomplete', { failedFolders });
+        // The database transaction already committed. Keep Auth for a retry.
+        throw new AppError(DELETION_PENDING, 503);
     }
 }
 
@@ -27,18 +61,19 @@ export async function deleteAccount(userId: string): Promise<void> {
     const { error } = await supabaseAdmin.rpc('delete_user_account', { p_user: userId });
     if (error) throw new AppError('Unable to delete account data', 500);
 
-    try {
-        await removeProfileFiles(userId);
-    } catch (storageError) {
-        // The profile no longer points at these files; a leftover is
-        // unreachable, so the sign-in removal still goes ahead.
-        console.error('[Account] profile files cleanup failed:', safeErrorLog(storageError));
-    }
+    forgetAdminCache(userId);
+    await removeProfileFiles(userId);
 
     // Soft delete keeps the auth row for the shared history's foreign keys
     // while removing the person's identities, so the number can sign up again.
-    const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(userId, true);
-    if (authError) throw new AppError('Unable to delete sign-in', 500);
+    try {
+        const { error: authError } = await supabaseAdmin.auth.admin.deleteUser(userId, true);
+        if (authError) throw authError;
+    } catch {
+        // The RPC has already committed. A rejected request or a provider
+        // error leaves completion unconfirmed, just as with Storage above.
+        throw new AppError(DELETION_PENDING, 503);
+    }
     forgetVerifiedTokens();
 }
 
@@ -225,10 +260,12 @@ async function rows(query: PromiseLike<{ data: any; error: any }>, what: string)
 // A copy of what the person put into Ping, in a common format. Other
 // people's messages are not included: they belong to them.
 export async function exportAccountData(userId: string) {
-    const [profile, messages, commitments, memory, contacts, calendars, blocks, feedback, reports] = await Promise.all([
-        rows(supabaseAdmin.from('profiles')
+    // An Auth session can outlive the account erasure transaction.
+    const profile = await rows(supabaseAdmin.from('profiles')
             .select('email, full_name, phone, privacy_read_receipts, privacy_last_seen, created_at')
-            .eq('id', userId).limit(1), 'profile'),
+            .eq('id', userId).is('deleted_at', null).limit(1), 'profile');
+    if (!profile.length) throw new AppError('Account unavailable', 403);
+    const [messages, commitments, memory, contacts, calendars, blocks, feedback, reports] = await Promise.all([
         rows(supabaseAdmin.from('messages')
             .select('id, conversation_id, content, created_at')
             .eq('sender_id', userId).is('deleted_at', null)
@@ -255,7 +292,7 @@ export async function exportAccountData(userId: string) {
             .eq('user_id', userId), 'feedback'),
         rows(supabaseAdmin.from('content_reports')
             .select('kind, reason, details, created_at')
-            .eq('reporter_id', userId), 'reports'),
+            .eq('reporter_id', userId).gt('created_at', reportCutoff(Date.now())), 'reports'),
     ]);
 
     return {

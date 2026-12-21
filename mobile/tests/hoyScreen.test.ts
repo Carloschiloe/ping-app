@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { dayBadge } from '../src/components/compromisos/dayBadge';
 
 const read = (file: string) => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
 
@@ -95,8 +96,7 @@ describe('Hoy — one tab for the day and every commitment', () => {
 });
 
 describe('dayBadge', () => {
-    it('names the day in plain words', async () => {
-        const { dayBadge } = await import('../src/components/compromisos/dayBadge');
+    it('names the day in plain words', () => {
         const now = new Date();
         const at = (days: number, h = 10) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d.toISOString(); };
         expect(dayBadge(null)).toEqual({ day: 'sin', detail: 'fecha' });

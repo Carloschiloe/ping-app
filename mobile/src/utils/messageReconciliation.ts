@@ -20,12 +20,8 @@ export function matchesConfirmedMessage(
 ): boolean {
     if (candidate.id && confirmed.id && candidate.id === confirmed.id) return true;
 
-    if (
-        candidate.client_message_id
-        && confirmed.client_message_id
-        && candidate.client_message_id === confirmed.client_message_id
-    ) {
-        return true;
+    if (candidate.client_message_id && confirmed.client_message_id) {
+        return candidate.client_message_id === confirmed.client_message_id;
     }
 
     // Compatibilidad temporal con mensajes optimistas creados antes de que el

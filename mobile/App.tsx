@@ -2,8 +2,8 @@ import { registerRootComponent } from 'expo';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { AppNavigator } from './src/navigation';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
-import { usePersistedChats } from './src/utils/queryCache';
-import { QueryClient, QueryClientProvider, focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
+import { useAccountQueryClient, usePersistedChats } from './src/utils/queryCache';
+import { QueryClientProvider, focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Text, StyleSheet, AppState, AppStateStatus, TouchableOpacity } from 'react-native';
@@ -18,7 +18,6 @@ import { installCrashReporter } from './src/utils/appTelemetry';
 
 installCrashReporter();
 
-const queryClient = new QueryClient();
 const BACKEND_HEALTH_URL = getBackendHealthUrl(API_URL);
 const BACKEND_HEALTH_TIMEOUT_MS = 20_000;
 
@@ -126,13 +125,23 @@ export default function App() {
     if (!fontsLoaded) return null;
     return (
         <SafeAreaProvider>
-            <QueryClientProvider client={queryClient}>
-                <AuthProvider>
-                    <AppContent />
-                    <ConfirmHost />
-                </AuthProvider>
-            </QueryClientProvider>
+            <AuthProvider>
+                <AccountQueries />
+            </AuthProvider>
         </SafeAreaProvider>
+    );
+}
+
+function AccountQueries() {
+    const { user } = useAuth();
+    const client = useAccountQueryClient(user?.id);
+    return (
+        <QueryClientProvider client={client}>
+            <AppContent />
+            <React.Fragment key={user?.id ?? 'signed-out'}>
+                <ConfirmHost />
+            </React.Fragment>
+        </QueryClientProvider>
     );
 }
 

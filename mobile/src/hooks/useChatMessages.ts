@@ -19,10 +19,14 @@ import { resolveMessageMetadata } from '../utils/messageCompat';
 
 export function useChatMessages(conversationId: string, user: any, isFocused: boolean, scrollToMessageId?: string) {
     const queryClient = useQueryClient();
+    const senderId = user?.id;
 
     // Sync Sender: tries to send a queued message via API
     const syncSender = useCallback(async (msg: PendingMessage) => {
         try {
+            if (!msg.userId || msg.userId !== senderId) {
+                return { state: 'rejected', error: 'El mensaje no pertenece a la cuenta activa.' } as SyncResult;
+            }
             if (msg.attachment?.uploadState === 'unavailable') {
                 return {
                     state: 'rejected',
@@ -39,6 +43,7 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
                     attachment.fileName,
                     attachment.durationMs,
                     msg.clientMessageId,
+                    msg.userId,
                 );
             }
 
@@ -50,7 +55,7 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
                 client_message_id: msg.clientMessageId,
                 attachmentId: attachment?.attachmentId,
                 attachment: attachment?.attachmentId ? undefined : attachment,
-            });
+            }, {}, { expectedUserId: msg.userId });
             return { state: 'confirmed' } as SyncResult;
         } catch (error) {
             return classifySendFailure(
@@ -58,7 +63,7 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
                 error instanceof Error ? error.message : 'No se pudo confirmar el resultado del envío'
             );
         }
-    }, []);
+    }, [senderId]);
 
     const { isConnected, queue, addToQueue, retryNow, discard } = useOfflineSync(syncSender);
 
@@ -156,13 +161,12 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
             },
         };
 
-        // A locally selected attachment has no server identity yet. Never
-        // send its URI as message content or let the generic mutation turn it
-        // into a text-only message: persist it in the offline queue and let
-        // syncSender upload it before creating the server message.
-        if (dataWithTemporalContext.attachment?.localUri) {
+        // Store known-offline messages immediately. There may be several
+        // submissions in one millisecond, so use the same stable identity
+        // for the local row and the eventual idempotent server request.
+        const enqueue = () => {
             addToQueue({
-                id: `offline-${Date.now()}`,
+                id: `offline-${clientMessageId}`,
                 conversationId,
                 userId: user?.id,
                 text: data.text,
@@ -172,6 +176,10 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
                 attachment: dataWithTemporalContext.attachment,
                 clientMessageId,
             });
+        };
+        // Local attachments need an upload before the message can be sent.
+        if (isConnected === false || dataWithTemporalContext.attachment?.localUri) {
+            enqueue();
             return;
         }
 
@@ -182,19 +190,7 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
                     isNetworkFailure(errorMessage) ||
                     !isConnected;
 
-                if (isNetworkError) {
-                    addToQueue({
-                        id: `offline-${Date.now()}`,
-                        conversationId,
-                        userId: user?.id,
-                        text: data.text,
-                        meta: dataWithTemporalContext.meta,
-                        replyToId: data.reply_to_id,
-                        mentionedUserId: data.mentioned_user_id,
-                        attachment: data.attachment,
-                        clientMessageId,
-                    });
-                }
+                if (isNetworkError) enqueue();
             }
         });
     }, [mutateSend, isConnected, addToQueue, conversationId, user]);
