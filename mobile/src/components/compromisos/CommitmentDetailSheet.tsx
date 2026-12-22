@@ -144,6 +144,12 @@ export function CommitmentDetailSheet({
                             <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Fecha</Text>
                             <Text style={[styles.metaValue, { color: colors.text }]}>{formatDetailDate(item.due_at)}</Text>
                         </View>
+                        {status === 'counter_proposal' && !!item.proposed_due_at && (
+                            <View style={styles.metaRow}>
+                                <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Nueva fecha propuesta</Text>
+                                <Text style={[styles.metaValue, { color: colors.warning }]}>{formatDetailDate(item.proposed_due_at)}</Text>
+                            </View>
+                        )}
                         {item.owner?.full_name && (
                             <View style={styles.metaRow}>
                                 <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Creador</Text>

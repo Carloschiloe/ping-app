@@ -156,6 +156,15 @@ export async function updateCommitment(
         throw new AppError('Commitment edit cannot be empty', 400);
     }
 
+    // Only the creator changes the date directly. For the person it was given
+    // to, «Cambiar fecha» always failed: theirs is proposed to the creator.
+    if (!hasReassign && edit.due_at && Object.keys(edit).length === 1) {
+        const current = await commitmentLifecycle.getCommitmentWriteView(userId, commitmentId);
+        if (current.owner_user_id !== userId && current.assigned_to_user_id === userId) {
+            return commitmentLifecycle.counterProposeCommitment(userId, commitmentId, edit.due_at);
+        }
+    }
+
     // Existing mobile may submit descriptive edits and responsibility in the
     // same PATCH. Preserve that contract while routing responsibility through
     // the explicit reassign transition. Each resulting domain operation is

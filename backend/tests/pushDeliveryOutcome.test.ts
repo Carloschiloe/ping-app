@@ -48,6 +48,7 @@ function configureDatabase(dueAt: string) {
         const query = {
             select: vi.fn(() => query),
             in: vi.fn(() => query),
+            is: vi.fn(() => query),
             gte: vi.fn(() => query),
             lte: vi.fn(async () => ({
                 data: commitmentQueryCount === 2

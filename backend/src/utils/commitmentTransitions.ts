@@ -176,7 +176,11 @@ function computeAccept(input: CommitmentTransitionInput): CommitmentTransitionRe
 
     const patch: Record<string, any> = {
         status: 'accepted',
-        assigned_to_user_id: actorUserId,
+        // Accepting a new date does not change who has to do it: the owner
+        // saying yes to the other person's date was taking the task over.
+        assigned_to_user_id: commitment.status === 'counter_proposal'
+            ? commitment.assignedToUserId ?? actorUserId
+            : actorUserId,
         waiting_on_user_id: null,
         waiting_on_contact_id: null,
         rejection_reason: null,

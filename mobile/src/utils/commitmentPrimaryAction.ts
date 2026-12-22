@@ -13,6 +13,7 @@ export type CommitmentPrimaryAction = 'accept' | 'counter' | 'reject' | 'waiting
 
 export interface CommitmentPrimaryActionInput extends ProposalParticipationInput {
     status?: string | null;
+    waiting_on_user_id?: string | null;
     _isAgreementProposal?: boolean;
 }
 
@@ -39,6 +40,12 @@ export function getCommitmentPrimaryAction(
         const isOwnerOrAssignee = item.owner_user_id === actorUserId || item.assigned_to_user_id === actorUserId;
         if (status === 'proposed') return isOwnerOrAssignee ? 'accept' : 'waiting';
         if (status === 'accepted') return isOwnerOrAssignee ? 'complete' : 'waiting';
+        // A new date was proposed: the one it waits on answers. With no
+        // button here it stayed frozen, neither moved nor doable.
+        if (status === 'counter_proposal') {
+            if (!isOwnerOrAssignee) return 'waiting';
+            return (item.waiting_on_user_id ?? item.owner_user_id) === actorUserId ? 'accept' : 'waiting';
+        }
         return 'none';
     }
 

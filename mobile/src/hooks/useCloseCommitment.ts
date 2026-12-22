@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
@@ -24,12 +25,13 @@ export function useCloseCommitment() {
         if (outcome === 'partial' && dueAt) {
             const previous = item.due_at ?? null;
             const iso = dueAt.toISOString();
-            await update({ id: item.id, data: { due_at: iso } });
+            const saved = await update({ id: item.id, data: { due_at: iso } });
             const missing = note.trim();
             if (missing) await followUp({ id: item.id, followUpAt: iso, nextAction: missing });
             return {
-                text: `Quedó para el ${format(dueAt, "EEEE d 'de' MMMM", { locale: es })}.`,
-                undo: () => update({ id: item.id, data: { due_at: previous } }),
+                text: `${saved?.status === 'counter_proposal' ? 'Propusiste dejarlo' : 'Quedó'} para el ${format(dueAt, "EEEE d 'de' MMMM", { locale: es })}.`,
+                undo: () => update({ id: item.id, data: { due_at: previous } })
+                    .catch(() => Alert.alert('No se pudo deshacer', 'Intenta nuevamente.')),
             };
         }
         if (outcome === 'not_done') {
