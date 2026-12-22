@@ -174,7 +174,11 @@ const AppContent = () => {
             // Only trigger LockScreen when returning from true 'background' (user left the app).
             // Do NOT trigger on 'inactive', because OS-level modals like the FaceID/Fingerprint prompt 
             // put the app in 'inactive' state, which would cause an infinite loop!
-            if (appState.current === 'background' && nextAppState === 'active') {
+            // Noted right away: after the refresh below, a quick exit and return
+            // was taken as «never left» and came back unlocked.
+            const before = appState.current;
+            appState.current = nextAppState;
+            if (before === 'background' && nextAppState === 'active') {
                 const biometricEnabled = await AsyncStorage.getItem('ping_biometric_lock');
                 if (biometricEnabled === 'true') {
                     setIsLocked(true);
@@ -187,7 +191,6 @@ const AppContent = () => {
                     appQueryClient.invalidateQueries({ queryKey: ['conversation-messages'] }),
                 ]);
             }
-            appState.current = nextAppState;
         };
 
         // Check on initial load

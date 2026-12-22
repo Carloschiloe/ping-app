@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,39 +14,47 @@ interface LockScreenProps {
 }
 
 export default function LockScreen({ onUnlock }: LockScreenProps) {
-    const [authActive, setAuthActive] = useState(false);
+    const authActive = useRef(false);
+    const unlock = useRef(onUnlock);
+    unlock.current = onUnlock;
 
     const handleAuth = React.useCallback(async () => {
-        if (authActive) return;
-        setAuthActive(true);
+        if (authActive.current) return;
+        authActive.current = true;
+        try {
 
-        const hasHardware = await LocalAuthentication.hasHardwareAsync();
-        const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+            const hasHardware = await LocalAuthentication.hasHardwareAsync();
+            const isEnrolled = await LocalAuthentication.isEnrolledAsync();
 
-        if (!hasHardware || !isEnrolled) {
-            // Fallback: If no biometrics available, unlock automatically or require PIN (not implemented)
-            onUnlock();
-            return;
+            if (!hasHardware || !isEnrolled) {
+                // Fallback: If no biometrics available, unlock automatically or require PIN (not implemented)
+                unlock.current();
+                return;
+            }
+
+            const result = await LocalAuthentication.authenticateAsync({
+                promptMessage: 'Desbloquea Vorian',
+                cancelLabel: 'Cancelar',
+                disableDeviceFallback: false,
+            });
+
+            if (result.success) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                unlock.current();
+            } else {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            }
+        } catch {
+            // The «Desbloquear» button tries again.
+        } finally {
+            authActive.current = false;
         }
+    }, []);
 
-        const result = await LocalAuthentication.authenticateAsync({
-            promptMessage: 'Desbloquea Vorian',
-            cancelLabel: 'Cancelar',
-            disableDeviceFallback: false,
-        });
-
-        setAuthActive(false);
-
-        if (result.success) {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            onUnlock();
-        } else {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        }
-    }, [authActive, onUnlock]);
-
+    // Asked once on arrival. After «Cancelar» only the button asks again:
+    // before, the fingerprint request came back in a loop.
     useEffect(() => {
-        handleAuth();
+        void handleAuth();
     }, [handleAuth]);
 
     return (
