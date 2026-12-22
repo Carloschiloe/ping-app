@@ -4,6 +4,7 @@ import * as messageController from '../controllers/message.controller';
 import * as commitmentController from '../controllers/commitment.controller';
 import * as searchController from '../controllers/search.controller';
 import * as pushController from '../controllers/push.controller';
+import { MAX_FOCUS_MINUTES } from '../services/focusMode.service';
 import * as conversationController from '../controllers/conversation.controller';
 import * as userController from '../controllers/user.controller';
 import * as groupController from '../controllers/group.controller';
@@ -155,6 +156,9 @@ router.get('/config', (req, res) => {
 
 // Push
 router.post('/push/token', requireAuth, pushController.saveToken);
+router.get('/push/focus', requireAuth, pushController.getFocusMode);
+router.post('/push/focus', requireAuth,
+    validateRequest(z.object({ body: z.object({ minutes: z.number().int().min(0).max(MAX_FOCUS_MINUTES) }) })), pushController.setFocusMode);
 
 // Users
 router.get('/users', requireAuth, userController.search);

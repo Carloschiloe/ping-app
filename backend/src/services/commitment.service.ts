@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { createMeteredOpenAI } from './aiUsage.service';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
+import { withoutPeopleInFocus } from './focusMode.service';
 import { NotificationService } from './notification.service';
 import { assertCommitmentConversationParticipant, assertCommitmentOwner, assertCommitmentOwnerOrResponsible, assertConversationParticipant, assertOwnContact } from '../utils/authz';
 import { normalizeCommitmentStatus } from '../utils/commitmentStatus';
@@ -156,6 +157,7 @@ async function getPushProfile(userId?: string | null) {
 async function notifyUser(userId: string | null | undefined, title: string, body: string, data: any = {}) {
     const profile = await getPushProfile(userId);
     if (!profile?.expo_push_token) return;
+    if (!(await withoutPeopleInFocus([userId!])).has(userId!)) return;
 
     await NotificationService.sendPushNotifications({
         to: profile.expo_push_token,

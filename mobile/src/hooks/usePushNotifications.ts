@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { isQuietedByFocus, loadFocus } from '../utils/focusMode';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
 
 function isExpoGo() {
@@ -82,6 +83,7 @@ export const usePushNotifications = (navigationRef?: any) => {
     useEffect(() => {
         let active = true;
         if (!user) return;
+        void loadFocus(user.id);
 
         const handleIncomingCall = (data: any) => {
             const dedupeId = data?.callId || `${data?.conversationId}:${data?.callType}`;
@@ -109,13 +111,16 @@ export const usePushNotifications = (navigationRef?: any) => {
             if (!active) return;
 
             Notifications.setNotificationHandler({
-                handleNotification: async () => ({
-                    shouldShowAlert: true,
-                    shouldPlaySound: true,
-                    shouldSetBadge: false,
-                    shouldShowBanner: true,
-                    shouldShowList: true,
-                }),
+                handleNotification: async (notification) => {
+                    const show = !isQuietedByFocus(notification.request.content.data);
+                    return {
+                        shouldShowAlert: show,
+                        shouldPlaySound: show,
+                        shouldSetBadge: false,
+                        shouldShowBanner: show,
+                        shouldShowList: show,
+                    };
+                },
             });
 
             const token = await registerPushToken(Notifications);

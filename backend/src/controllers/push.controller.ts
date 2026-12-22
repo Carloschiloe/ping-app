@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { Expo } from 'expo-server-sdk';
+import { getFocus, setFocus } from '../services/focusMode.service';
 
 export const saveToken = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -30,5 +31,21 @@ export const saveToken = async (req: Request, res: Response): Promise<void> => {
         res.json({ success: true });
     } catch (err: any) {
         res.status(500).json({ error: 'Unable to save push token' });
+    }
+};
+
+export const getFocusMode = async (req: Request, res: Response): Promise<void> => {
+    try {
+        res.json({ until: await getFocus(req.user!.id) });
+    } catch {
+        res.status(500).json({ error: 'Unable to read focus mode' });
+    }
+};
+
+export const setFocusMode = async (req: Request, res: Response): Promise<void> => {
+    try {
+        res.json({ until: await setFocus(req.user!.id, req.body.minutes) });
+    } catch {
+        res.status(500).json({ error: 'Unable to save focus mode' });
     }
 };

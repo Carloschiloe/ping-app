@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { processUserMessage } from '../services/message.service';
+import { withoutPeopleInFocus } from '../services/focusMode.service';
 import { NotificationService } from '../services/notification.service';
 import { AppError } from '../utils/AppError';
 import { assertCanReferenceProfiles, assertConversationParticipant } from '../utils/authz';
@@ -458,8 +459,10 @@ export const sendMessage = async (req: Request, res: Response): Promise<void> =>
                 .eq('conversation_id', conversationId)
                 .neq('user_id', userId);
 
+            const reachable = await withoutPeopleInFocus((recipients || []).map((r: any) => r.user_id));
             const pushTokens = recipients
-                ?.map((r: any) => r.profiles?.expo_push_token)
+                ?.filter((r: any) => reachable.has(r.user_id))
+                .map((r: any) => r.profiles?.expo_push_token)
                 .filter((token: string | null | undefined) => !!token);
 
             if (pushTokens && pushTokens.length > 0) {
@@ -747,7 +750,9 @@ export const pingConversation = async (req: Request, res: Response): Promise<voi
         const senderName = sender?.full_name || 'Alguien';
 
         // 3. Send notifications
+        const reachable = await withoutPeopleInFocus(recipients.map((r: any) => r.user_id));
         const tokens = recipients
+            .filter((r: any) => reachable.has(r.user_id))
             .map((r: any) => r.profiles?.expo_push_token)
             .filter((t: string | null) => !!t);
 

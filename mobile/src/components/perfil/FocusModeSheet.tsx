@@ -54,7 +54,7 @@ export function FocusModeSheet({
                     </View>
 
                     <Text style={[styles.description, { color: colors.textSoft }]}>
-                        Reduce interrupciones dentro de Vorian durante un tiempo determinado.
+                        Los mensajes te llegan igual y te esperan en el chat, pero sin sonido ni avisos. Las llamadas, el resumen del día y tus propios recordatorios sí suenan. Las demás aplicaciones del teléfono siguen igual.
                     </Text>
 
                     {focusActive ? (
