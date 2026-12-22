@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { RealtimeClient } from '@supabase/realtime-js';
 
 // The real library over a pretend connection.
@@ -65,4 +67,10 @@ describe('each screen has its own live line', () => {
         expect((chat as any).state).toBe('joined');
         expect(heard).toHaveBeenCalledTimes(1);
     });
+});
+
+it('lists and chats never share a fixed name for database changes', () => {
+    const fixed = ['api/query-modules/conversations.ts', 'api/query-modules/commitments.ts', 'hooks/useChatMessages.ts']
+        .filter((file) => /\.channel\((?!ownTopic\()/.test(readFileSync(join(__dirname, '../src', file), 'utf8')));
+    expect(fixed).toEqual([]);
 });

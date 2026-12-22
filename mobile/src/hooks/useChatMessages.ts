@@ -1,6 +1,7 @@
 import { useMemo, useEffect, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { ownTopic } from '../lib/realtimeChannels';
 import {
     useConversationMessages,
     useSendConversationMessage,
@@ -200,7 +201,7 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
         if (!conversationId) return;
 
         const realtimeChannel = supabase
-            .channel(`realtime-${conversationId}`)
+            .channel(ownTopic(`realtime-${conversationId}`))
             .on('postgres_changes', {
                 event: 'UPDATE',
                 schema: 'public',
@@ -312,7 +313,7 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
             .subscribe();
 
         return () => {
-            realtimeChannel.unsubscribe();
+            void supabase.removeChannel(realtimeChannel);
         };
     }, [conversationId, queryClient]);
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
+import { ownTopic } from '../../lib/realtimeChannels';
 import { apiClient } from '../client';
 import { useAuth } from '../../context/AuthContext';
 import { reconcileConfirmedMessage } from '../../utils/messageReconciliation';
@@ -81,7 +82,7 @@ export const useConversations = () => {
             }, 120);
         };
         const channel = supabase
-            .channel('conversations-list')
+            .channel(ownTopic('conversations-list'))
             .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
                 scheduleInvalidation();
             })
@@ -137,7 +138,7 @@ export const useConversationMessages = (conversationId: string, scrollToMessageI
             }, 120);
         };
         const channel = supabase
-            .channel(`messages-${conversationId}`)
+            .channel(ownTopic(`messages-${conversationId}`))
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` }, (payload) => {
                 const newMsg = normalizeRealtimeMessage(payload.new);
                 queryClient.setQueriesData({ queryKey: ['conversation-messages', conversationId] }, (oldData: any) => {
