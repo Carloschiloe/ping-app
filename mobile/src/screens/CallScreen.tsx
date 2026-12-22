@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { setMicBusy } from '../utils/micBusy';
 import {
     StyleSheet, View, Text, TouchableOpacity,
-    ActivityIndicator, Alert, Platform,
+    ActivityIndicator, Alert, BackHandler, Platform,
 } from 'react-native';
+import { CommonActions } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,8 +15,9 @@ import * as Haptics from 'expo-haptics';
 // permiso de micrófono, migrado a expo-audio.
 import { requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import { Camera } from 'expo-camera';
-import { apiClient, API_URL } from '../api/client';
-import { supabase } from '../lib/supabase';
+import { apiClient, ApiError, API_URL } from '../api/client';
+import { releaseChannel, takeChannel } from '../lib/realtimeChannels';
+import { setActiveCall } from '../utils/activeCall';
 import {
     buildCallPageUrl,
     buildCallPageOriginWhitelist,
@@ -31,6 +33,9 @@ import { useMeetingRecording } from '../hooks/useMeetingRecording';
 // Switching between earpiece and speaker is done through the phone's audio
 // settings, which the app can only change on Android.
 const canSwitchSpeaker = Platform.OS === 'android';
+
+// How long the caller waits before being told that nobody answers.
+const NO_ANSWER_MS = 50_000;
 
 function applyAudioRoute(earpiece: boolean): Promise<void> {
     return setAudioModeAsync({
@@ -61,6 +66,9 @@ const CallScreen = ({ route, navigation }: any) => {
     const [isMuted, setIsMuted] = useState(false);
     const [isVideoOff, setIsVideoOff] = useState(!isVideo);
     const [connectionLabel, setConnectionLabel] = useState('Conectando...');
+    // Told to the caller while nobody is on the other side.
+    const [callProblem, setCallProblem] = useState<string | null>(null);
+    const everConnected = useRef(false);
     // Voice calls start on the earpiece, like a normal phone call; video
     // calls start on the speaker. The person can switch at any time.
     const [isSpeaker, setIsSpeaker] = useState(isVideo);
@@ -68,6 +76,7 @@ const CallScreen = ({ route, navigation }: any) => {
     const webviewRef = useRef<any>(null);
     const channelRef = useRef<any>(null);
     const isHangingUp = useRef(false);
+    const onScreen = useRef(true);
     const callErrorShown = useRef(false);
     const inject = React.useCallback((js: string) => { webviewRef.current?.injectJavaScript(js); }, []);
     const meeting = useMeetingRecording({
@@ -79,15 +88,27 @@ const CallScreen = ({ route, navigation }: any) => {
     const meetingRef = useRef(meeting);
     meetingRef.current = meeting;
 
+    // Closes this call, also when another one is ringing on top of it
+    // («goBack» would close the one on top and leave this one behind).
+    const routeKey = route.key;
+    const close = React.useCallback(() => {
+        if (navigation.isFocused()) { navigation.goBack(); return; }
+        navigation.dispatch((state: any) => {
+            const routes = state.routes.filter((r: any) => r.key !== routeKey);
+            return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
+        });
+    }, [navigation, routeKey]);
+
     const setupCallChannel = React.useCallback(() => {
         // Subscribe to Supabase Realtime for this call channel
-        const channel = supabase.channel(`call:${conversationId}`, {
+        const channel = takeChannel(`call:${conversationId}`, {
             config: { broadcast: { self: false } },
         });
 
         channel
             .on('broadcast', { event: 'accepted' }, () => {
                 if (othersInCallRef.current > 0) return;
+                setCallProblem(null);
                 setConnectionLabel('Llamada aceptada · conectando audio...');
             })
             .on('broadcast', { event: 'hangup' }, async () => {
@@ -97,14 +118,14 @@ const CallScreen = ({ route, navigation }: any) => {
                     // A recording in progress is uploaded before leaving.
                     await meetingRef.current.finishBeforeLeaving();
                     webviewRef.current?.injectJavaScript(`window.leaveCall && window.leaveCall(); true;`);
-                    navigation.goBack();
+                    close();
                 }
             });
         meetingRef.current.attach(channel);
         channel.subscribe();
 
         channelRef.current = channel;
-    }, [conversationId, navigation]);
+    }, [close, conversationId]);
 
     const ensurePermissions = React.useCallback(async () => {
         const microphone = await requestRecordingPermissionsAsync();
@@ -123,7 +144,10 @@ const CallScreen = ({ route, navigation }: any) => {
     const fetchToken = React.useCallback(async () => {
         try {
             await ensurePermissions();
+            if (!onScreen.current || isHangingUp.current) return;
             const { token, appId, uid, isGroup: group, groupName: name, people } = await apiClient.get(`/agora/token/${conversationId}`);
+            // I hung up while it was connecting: nobody must be called.
+            if (!onScreen.current || isHangingUp.current) return;
             if (group) {
                 isGroupRef.current = true;
                 setIsGroup(true);
@@ -147,28 +171,50 @@ const CallScreen = ({ route, navigation }: any) => {
                         callType: isVideo ? 'video' : 'voice'
                     });
                 } catch (notifyErr) {
-                    console.warn('[notifyCall] soft fail', notifyErr);
+                    const status = notifyErr instanceof ApiError ? notifyErr.status : null;
+                    console.warn('[notifyCall] failed', { status });
+                    if (!onScreen.current || isHangingUp.current) return;
+                    if (status === 402 || status === 403) {
+                        // 402 already shows the plan card.
+                        if (status === 403) Alert.alert('No se puede llamar', 'En este chat no se pueden hacer llamadas.');
+                        isHangingUp.current = true;
+                        close();
+                        return;
+                    }
+                    setCallProblem('No pudimos avisar de tu llamada. Cuelga e inténtalo de nuevo.');
                 }
             }
         } catch (error: any) {
-            Alert.alert('Error', 'No se pudo obtener el token de llamada: ' + error.message);
-            navigation.goBack();
+            if (!onScreen.current || isHangingUp.current) return;
+            const permission = /permitir/.test(error?.message || '');
+            Alert.alert('No se pudo iniciar la llamada', permission ? error.message : 'Revisa tu conexión e inténtalo de nuevo.');
+            close();
         } finally {
             setLoading(false);
         }
-    }, [conversationId, ensurePermissions, isIncoming, isVideo, navigation]);
+    }, [conversationId, ensurePermissions, isIncoming, isVideo, close]);
 
     useEffect(() => {
+        onScreen.current = true;
         fetchToken();
         setupCallChannel();
 
         return () => {
+            onScreen.current = false;
             // Cleanup Realtime channel on unmount
             if (channelRef.current) {
-                supabase.removeChannel(channelRef.current);
+                releaseChannel(channelRef.current);
             }
         };
     }, [fetchToken, setupCallChannel]);
+
+    useEffect(() => {
+        if (isIncoming || loading) return;
+        const timer = setTimeout(() => {
+            if (!everConnected.current) setCallProblem('No contesta. Puedes colgar y escribirle.');
+        }, NO_ANSWER_MS);
+        return () => clearTimeout(timer);
+    }, [isIncoming, loading]);
 
     // The call audio plays inside a web view, and Android sends it to the
     // speaker unless told otherwise. Apply the chosen route, again once the
@@ -231,11 +277,9 @@ const CallScreen = ({ route, navigation }: any) => {
         );
     };
 
-    const hangup = async () => {
+    const leave = async () => {
         if (isHangingUp.current) return;
         isHangingUp.current = true;
-
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
         // Signal to the other party via Supabase Realtime
         if (channelRef.current && hangupEndsMyCall(isGroupRef.current, othersInCallRef.current)) {
@@ -253,14 +297,39 @@ const CallScreen = ({ route, navigation }: any) => {
         // A recording in progress is uploaded before leaving.
         await meeting.finishBeforeLeaving();
         webviewRef.current?.injectJavaScript(`window.leaveCall && window.leaveCall(); true;`);
-        navigation.goBack();
     };
+
+    const hangup = async () => {
+        if (isHangingUp.current) return;
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        await leave();
+        close();
+    };
+
+    // The phone's back button hangs up, like the red button: before, it closed
+    // the screen without telling the other person or keeping the recording.
+    const latest = useRef({ leave, hangup });
+    latest.current = { leave, hangup };
+    useEffect(() => {
+        const back = BackHandler.addEventListener('hardwareBackPress', () => {
+            void latest.current.hangup();
+            return true;
+        });
+        const release = setActiveCall(() => latest.current.leave());
+        return () => { back.remove(); release(); };
+    }, []);
 
     if (loading || !callUrl) {
         return (
             <View style={styles.center}>
                 <ActivityIndicator size="large" color={colors.accentBright} />
                 <Text style={styles.loadingText}>Conectando...</Text>
+                <View style={[styles.controlCol, styles.loadingHangup]}>
+                    <TouchableOpacity style={[styles.controlBtn, styles.hangupBtn]} onPress={hangup} accessibilityLabel="Colgar">
+                        <Ionicons name="call" size={28} color={colors.text} style={{ transform: [{ rotate: '135deg' }] }} />
+                    </TouchableOpacity>
+                    <Text style={styles.controlLabel}>Colgar</Text>
+                </View>
             </View>
         );
     }
@@ -328,6 +397,7 @@ const CallScreen = ({ route, navigation }: any) => {
                     const others = parseCallPeople(event.nativeEvent.data);
                     if (others !== null) {
                         othersInCallRef.current = others;
+                        if (others > 0) { everConnected.current = true; setCallProblem(null); }
                         setOthersInCall(others);
                         return;
                     }
@@ -347,6 +417,8 @@ const CallScreen = ({ route, navigation }: any) => {
                         setConnectionLabel('Llamada aceptada · conectando audio...');
                     } else if (message.status === 'connected') {
                         setConnectionLabel('Conectada');
+                        everConnected.current = true;
+                        setCallProblem(null);
                         setAudioRouteTick((n) => n + 1);
                     } else if (message.status === 'error') {
                         setConnectionLabel('No se pudo conectar');
@@ -379,7 +451,7 @@ const CallScreen = ({ route, navigation }: any) => {
                 <View style={styles.footer}>
                     <Text style={styles.callerName} numberOfLines={1}>{displayName}</Text>
                     <Text style={styles.connectionLabel}>
-                        {othersInCall > 1 ? `${othersInCall + 1} personas en la llamada` : connectionLabel}
+                        {othersInCall > 1 ? `${othersInCall + 1} personas en la llamada` : callProblem ?? connectionLabel}
                     </Text>
 
                     <View style={styles.controlsRow}>
@@ -495,6 +567,7 @@ const styles = StyleSheet.create({
     },
     controlsRow: { flexDirection: 'row', alignItems: 'center', gap: space.xl },
     controlCol: { alignItems: 'center', gap: space.sm },
+    loadingHangup: { marginTop: space.xxl },
     controlBtn: {
         width: 58, height: 58, borderRadius: 29,
         backgroundColor: colors.glassRaised,
