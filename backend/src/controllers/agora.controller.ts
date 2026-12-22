@@ -8,8 +8,33 @@ import { NotificationService } from '../services/notification.service';
 import { processCallRecording } from '../services/ai.service';
 import { AppError } from '../utils/AppError';
 import { assertCallConversationParticipant, assertCallInConversation, assertConversationParticipant } from '../utils/authz';
+import { toLegacyIsGroup } from '../utils/conversationCompat';
 import { serializeForInlineScript } from '../utils/inlineScript';
 import { sendRealtimeBroadcast } from '../utils/realtimeBroadcast';
+
+/** The group this call belongs to; null for a call between two people. */
+async function callGroup(conversationId: string): Promise<{ name: string } | null> {
+    const { data, error } = await supabaseAdmin
+        .from('conversations').select('conversation_type, name').eq('id', conversationId).maybeSingle();
+    if (error) {
+        console.warn('[Agora Controller] Could not read the conversation type', { code: error.code });
+        return null;
+    }
+    return data && toLegacyIsGroup(data.conversation_type) ? { name: data.name || 'Grupo' } : null;
+}
+
+/** Names by call number. Without them the call still works, only unlabelled. */
+async function callPeople(conversationId: string): Promise<Record<string, string>> {
+    const { data, error } = await supabaseAdmin
+        .from('conversation_participants').select('user_id, profiles!inner(full_name)').eq('conversation_id', conversationId);
+    if (error) {
+        console.warn('[Agora Controller] Could not read the names for the call', { code: error.code });
+        return {};
+    }
+    return Object.fromEntries((data || [])
+        .filter((row: any) => row.profiles?.full_name)
+        .map((row: any) => [String(agoraService.callUid(row.user_id)), row.profiles.full_name]));
+}
 
 export const getToken = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -24,7 +49,21 @@ export const getToken = async (req: Request, res: Response): Promise<void> => {
         await assertConversationParticipant(userId, channelName);
 
         const token = agoraService.generateRtcToken(channelName, userId);
-        res.status(200).json({ token, appId: process.env.AGORA_APP_ID });
+        const group = await callGroup(channelName);
+        if (!group) {
+            res.status(200).json({ token, appId: process.env.AGORA_APP_ID });
+            return;
+        }
+        // In a group everyone joins with a number of their own, so each phone
+        // knows whose picture and voice it is getting.
+        res.status(200).json({
+            token,
+            appId: process.env.AGORA_APP_ID,
+            isGroup: true,
+            groupName: group.name,
+            uid: agoraService.callUid(userId),
+            people: await callPeople(channelName),
+        });
     } catch (error: any) {
         console.error('[Agora Controller] Failed to get token:', error);
         const statusCode = error instanceof AppError ? error.statusCode : 500;
@@ -193,6 +232,8 @@ export const notifyCall = async (req: Request, res: Response): Promise<void> => 
         }
 
         const otherUserIds = members.map((m: any) => m.user_id);
+        const group = await callGroup(conversationId);
+        const groupData = group ? { isGroup: true, groupName: group.name } : {};
 
         // 3. Get push tokens from profiles (correct column: expo_push_token)
         const { data: profileRows, error: profileErr } = await supabaseAdmin
@@ -224,7 +265,7 @@ export const notifyCall = async (req: Request, res: Response): Promise<void> => 
             const messages = tokens.map((token: string) => ({
                 to: token,
                 title: `${callIcon} Llamada entrante`,
-                body: `${callerName} te está llamando`,
+                body: group ? `${callerName} llama al grupo ${group.name}` : `${callerName} te está llamando`,
                 sound: 'default' as const,
                 priority: 'high',
                 channelId: 'calls',
@@ -236,6 +277,7 @@ export const notifyCall = async (req: Request, res: Response): Promise<void> => 
                     callerName,
                     callerAvatar,
                     callId: callRecord?.id,
+                    ...groupData,
                 },
             }));
 
@@ -251,6 +293,7 @@ export const notifyCall = async (req: Request, res: Response): Promise<void> => 
             callerName,
             callerAvatar,
             callId: callRecord?.id,
+            ...groupData,
         };
         for (const userId of otherUserIds) {
             try {
@@ -275,6 +318,8 @@ export const renderCallPage = (req: Request, res: Response): void => {
     }
 
     const withVideo = video === 'true';
+    const uid = Number((req.query as Record<string, string>).uid);
+    const joinUid = Number.isInteger(uid) && uid > 0 && uid <= 0x7fffffff ? uid : null;
     const scriptNonce = randomBytes(18).toString('base64url');
     const serializedAppId = serializeForInlineScript(appId || '');
     const serializedToken = serializeForInlineScript(token || '');
@@ -289,27 +334,102 @@ export const renderCallPage = (req: Request, res: Response): void => {
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body { background:#0f172a; width:100vw; height:100vh; overflow:hidden; font-family:-apple-system,sans-serif; }
-  #remote-video { position:fixed; top:0; left:0; width:100%; height:100%; background:#1e293b; display:flex; align-items:center; justify-content:center; }
-  #remote-video video { width:100%; height:100%; object-fit:cover; }
+  #stage { position:fixed; inset:0; background:#1e293b; }
+  .person { position:absolute; inset:0; overflow:hidden; }
+  .person .media { position:absolute; inset:0; }
+  .person video { width:100%; height:100%; object-fit:cover; }
+  .person .initial, .person .name { display:none; }
+  /* Several people: one frame each, clear of the app's bar and buttons. */
+  .many #stage { display:grid; gap:8px; padding:64px 10px 224px; grid-auto-rows:minmax(0,1fr); background:linear-gradient(160deg,#1b2b48,#0f1b33); }
+  .many .person { position:relative; inset:auto; min-width:0; border-radius:18px; border:1px solid rgba(214,226,245,0.28); background:linear-gradient(150deg,#33507f,#1c2f52); display:flex; align-items:center; justify-content:center; }
+  .many .person .initial { display:flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:50%; background:linear-gradient(145deg,#e4ebf6,#8fa6c9); color:#1c2f52; font-size:28px; font-weight:700; }
+  .many .person .name { display:block; position:absolute; left:8px; bottom:8px; max-width:calc(100% - 16px); padding:4px 10px; border-radius:12px; background:rgba(15,27,51,0.62); color:#f3f7ff; font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .many #local-video { position:relative; top:auto; right:auto; width:auto; height:auto; min-width:0; border-radius:18px; border:1px solid rgba(214,226,245,0.28); }
   #local-video  { position:fixed; top:60px; right:16px; width:110px; height:165px; border-radius:14px; overflow:hidden; border:2px solid rgba(255,255,255,0.2); background:#000; z-index:10; display:${withVideo ? 'block' : 'none'}; }
   #local-video video { width:100%; height:100%; object-fit:cover; }
-  #status { color:white; font-size:18px; font-weight:600; text-align:center; }
+  #status { position:fixed; top:50%; left:24px; right:24px; transform:translateY(-50%); z-index:5; color:white; font-size:18px; font-weight:600; text-align:center; }
 </style>
 </head>
 <body>
-<div id="remote-video"><div id="status">Conectando...</div></div>
-<div id="local-video"></div>
+<div id="stage"><div id="local-video"></div></div>
+<div id="status">Conectando...</div>
 <script nonce="${scriptNonce}" src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.2.js"></script>
 <script nonce="${scriptNonce}">
 const APP_ID  = ${serializedAppId};
 const TOKEN   = ${serializedToken};
 const CHANNEL = ${serializedChannel};
 const WITH_VIDEO = ${withVideo};
+const MY_UID = ${joinUid};
 
 const client = AgoraRTC.createClient({ mode:"rtc", codec:"vp8" });
 let localAudioTrack=null, localVideoTrack=null;
 let activeCameraIndex=0;
 const remoteMedia = new Map();
+// Who else is in the call: uid -> their frame.
+const people = new Map();
+let names = {};
+
+function arrange() {
+  const many = people.size > 1;
+  document.body.className = many ? "many" : "";
+  const stage = document.getElementById("stage");
+  const frames = Array.from(people.values());
+  frames.forEach((frame) => { frame.style.gridColumn = ""; });
+  if(!many) { stage.style.gridTemplateColumns = ""; return; }
+  const total = people.size + (WITH_VIDEO ? 1 : 0);
+  const columns = total <= 2 ? 1 : total <= 8 ? 2 : 3;
+  stage.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0,1fr))";
+  // With an odd number, the first one takes the whole row: no empty hole.
+  if(columns === 2 && total % 2 === 1) frames[0].style.gridColumn = "span 2";
+}
+
+function label(uid) {
+  const frame = people.get(uid);
+  if(!frame) return;
+  const name = names[String(uid)] || "Invitado";
+  frame.querySelector(".name").textContent = name;
+  frame.querySelector(".initial").textContent = name.charAt(0).toUpperCase();
+}
+
+function postPeople() {
+  if(window.ReactNativeWebView) {
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "call-people", count: people.size }));
+  }
+}
+
+function addPerson(uid) {
+  if(people.has(uid)) return people.get(uid);
+  const frame = document.createElement("div");
+  frame.className = "person";
+  for(const part of ["initial", "media", "name"]) {
+    const element = document.createElement("div");
+    element.className = part;
+    frame.appendChild(element);
+  }
+  people.set(uid, frame);
+  label(uid);
+  document.getElementById("stage").insertBefore(frame, document.getElementById("local-video"));
+  arrange();
+  postPeople();
+  return frame;
+}
+
+function removePerson(uid) {
+  const frame = people.get(uid);
+  if(!frame) return;
+  frame.remove();
+  people.delete(uid);
+  remoteMedia.delete(uid + ":audio");
+  remoteMedia.delete(uid + ":video");
+  arrange();
+  postPeople();
+}
+
+// The app sends the group's names once the page is up.
+window.setCallPeople = (value) => {
+  names = value || {};
+  for(const uid of people.keys()) label(uid);
+};
 
 function postStatus(status) {
   if(window.ReactNativeWebView) {
@@ -330,7 +450,7 @@ function setStatus(text, status) {
 async function joinCall() {
   try {
     setStatus("Conectando...", "joining");
-    await client.join(APP_ID, CHANNEL, TOKEN, null);
+    await client.join(APP_ID, CHANNEL, TOKEN, MY_UID);
     localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
     const tracks = [localAudioTrack];
     if(WITH_VIDEO){
@@ -339,40 +459,50 @@ async function joinCall() {
       localVideoTrack.play("local-video");
     }
     await client.publish(tracks);
-    setStatus("Esperando respuesta...", "waiting");
+    // In a group the others may already be talking when this phone gets in.
+    if(people.size === 0) setStatus("Esperando respuesta...", "waiting");
   } catch(e) {
     setStatus("No se pudo conectar", "error");
     console.error(e);
   }
 }
 
-client.on("user-joined", () => {
-  setStatus("Llamada aceptada · conectando...", "accepted");
+client.on("user-joined", (user) => {
+  addPerson(user.uid);
+  if(people.size === 1) setStatus("Llamada aceptada · conectando...", "accepted");
 });
 
 client.on("user-published", async (user, mediaType) => {
   try {
+    addPerson(user.uid);
     await client.subscribe(user, mediaType);
+    // They left while their sound or picture was on its way.
+    if(!people.has(user.uid)) return;
     remoteMedia.set(user.uid + ":" + mediaType, true);
     document.getElementById("status").style.display="none";
-    if(mediaType==="video") user.videoTrack.play("remote-video");
+    if(mediaType==="video") user.videoTrack.play(people.get(user.uid).querySelector(".media"));
     if(mediaType==="audio") user.audioTrack.play();
     postStatus("connected");
   } catch(e) {
-    setStatus("No se pudo reproducir la llamada", "error");
+    // One person failing does not spoil a call with several.
+    if(people.size === 1) setStatus("No se pudo reproducir la llamada", "error");
     console.error(e);
   }
 });
 
 client.on("user-unpublished", (user, mediaType) => {
   remoteMedia.delete(user.uid + ":" + mediaType);
-  if(remoteMedia.size === 0) {
+  const frame = people.get(user.uid);
+  if(mediaType === "video" && frame) frame.querySelector(".media").replaceChildren();
+  if(remoteMedia.size === 0 && people.size === 1) {
     setStatus("La otra persona pausó su cámara o micrófono", "accepted");
   }
 });
 
 client.on("user-left", (user) => {
-  console.log("Remote user left channel:", user.uid);
+  removePerson(user.uid);
+  // The call ends only when nobody else is left in it.
+  if(people.size > 0) return;
   const s = document.getElementById("status");
   s.style.display="block";
   s.textContent="Llamada finalizada";

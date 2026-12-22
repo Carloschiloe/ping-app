@@ -35,6 +35,8 @@ export function buildCallPageUrl(
         token: string;
         channel: string;
         video: boolean;
+        /** Only in groups: this person's number in the call. */
+        uid?: number;
         timestamp?: number;
     }
 ) {
@@ -46,6 +48,8 @@ export function buildCallPageUrl(
         video: String(params.video),
         t: String(params.timestamp ?? Date.now()),
     });
+
+    if (params.uid) query.set('uid', String(params.uid));
 
     return `${baseUrl}/call?${query.toString()}`;
 }
@@ -63,6 +67,24 @@ export function parseCallBridgeMessage(raw: string): CallBridgeMessage | null {
         return null;
     }
     return null;
+}
+
+/** How many other people are in the call right now; null if the message is about something else. */
+export function parseCallPeople(raw: string): number | null {
+    try {
+        const value = JSON.parse(raw);
+        if (value?.type === 'call-people' && Number.isInteger(value.count) && value.count >= 0) return value.count;
+    } catch {
+        return null;
+    }
+    return null;
+}
+
+// What a «hangup» from someone does to me, and what mine says to the others.
+// Between two people it always ends the call. In a group it only matters while
+// nobody has joined: then it stops the phones that are still ringing.
+export function hangupEndsMyCall(isGroup: boolean, othersInCall: number): boolean {
+    return !isGroup || othersInCall === 0;
 }
 
 // Meeting summaries: what the call page says about this phone's recording.

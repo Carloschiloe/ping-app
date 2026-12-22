@@ -37,8 +37,8 @@ describe('Calls and the chat bar', () => {
         expect(header).toContain('accessibilityLabel="Llamar"');
         expect(header).toContain('accessibilityLabel="Videollamada"');
         const chat = read('screens/ChatScreen.tsx');
-        expect(chat).toContain("onVoiceCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, type: 'voice' })}");
-        expect(chat).toContain("onVideoCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, type: 'video' })}");
+        expect(chat).toContain("onVoiceCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'voice' })}");
+        expect(chat).toContain("onVideoCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'video' })}");
     });
 
     it('the orb sums the chat up and offers to ask Ping from there', () => {

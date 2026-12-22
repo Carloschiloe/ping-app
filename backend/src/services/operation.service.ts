@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { insertSystemMessage } from './message.service';
+import { withoutPeopleInFocus } from './focusMode.service';
 import { NotificationService } from './notification.service';
 import { normalizeCommitmentStatus } from '../utils/commitmentStatus';
 import { assertConversationAdmin, assertConversationParticipant } from '../utils/authz';
@@ -56,6 +57,7 @@ async function notifyProfile(userId: string | null | undefined, title: string, b
         .maybeSingle();
 
     if (!profile?.expo_push_token) return;
+    if (!(await withoutPeopleInFocus([userId])).has(userId)) return;
 
     await NotificationService.sendPushNotifications({
         to: profile.expo_push_token,

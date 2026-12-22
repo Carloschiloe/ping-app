@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { RtcTokenBuilder, RtcRole } from 'agora-token';
 import axios from 'axios';
 
@@ -11,6 +12,10 @@ const getAuthHeader = () => {
         Authorization: `Basic ${Buffer.from(`${AGORA_REST_ID}:${AGORA_REST_SECRET}`).toString('base64')}`,
     };
 };
+
+/** Always the same number for a person: 1 to 2^31-1, never 0 (0 means «any»). */
+export const callUid = (userId: string): number =>
+    (createHash('sha256').update(userId).digest().readUInt32BE(0) % 0x7fffffff) + 1;
 
 export const generateRtcToken = (channelName: string, userId: string): string => {
     if (!APP_ID || !APP_CERTIFICATE) {

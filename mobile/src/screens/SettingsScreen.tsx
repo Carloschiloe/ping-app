@@ -26,6 +26,7 @@ import { loadOpenInVoice, saveOpenInVoice } from '../utils/openInVoice';
 import { loadWakeWord, saveWakeWord } from '../utils/wakeWord';
 import { syncBriefingAlarm } from '../utils/briefingAlarm';
 import { canUseFullScreenAlarm, hasVorianAlarm, openFullScreenAlarmSettings } from '../../modules/vorian-alarm';
+import { focusLabel, loadFocus, setFocusMinutes } from '../utils/focusMode';
 import { exportMyData } from '../utils/exportMyData';
 import { appSoundsEnabled, loadAppSoundsPreference, playAppSound, setAppSoundsEnabled } from '../utils/appSounds';
 import { TAB_BAR_CLEARANCE } from '../design/FloatingTabBar';
@@ -97,8 +98,19 @@ export default function SettingsScreen() {
         void saveOpenInVoice(value);
     };
 
-    const [focusActive, setFocusActive] = useState(false);
-    const [focusRemainingLabel, setFocusRemainingLabel] = useState('');
+    const [focusEnd, setFocusEnd] = useState<number | null>(null);
+    const focusActive = focusEnd !== null;
+    const focusRemainingLabel = focusEnd ? focusLabel(focusEnd) : '';
+    const [, setFocusTick] = useState(0);
+    // The remaining time moves on, and it turns off by itself when it is over.
+    useEffect(() => {
+        if (!focusEnd) return;
+        const timer = setInterval(() => {
+            if (focusEnd <= Date.now()) setFocusEnd(null);
+            else setFocusTick((n) => n + 1);
+        }, 15_000);
+        return () => clearInterval(timer);
+    }, [focusEnd]);
 
     const [calendarsVisible, setCalendarsVisible] = useState(false);
     const [focusModeVisible, setFocusModeVisible] = useState(false);
@@ -172,24 +184,7 @@ export default function SettingsScreen() {
             }
         });
 
-        AsyncStorage.getItem('ping_focus_until').then(val => {
-            if (val) {
-                const until = new Date(val);
-                const remaining = until.getTime() - Date.now();
-                if (remaining > 0) {
-                    setFocusActive(true);
-                    const mins = Math.ceil(remaining / 60000);
-                    setFocusRemainingLabel(mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}min` : `${mins}min`);
-                } else {
-                    AsyncStorage.removeItem('ping_focus_until');
-                    setFocusActive(false);
-                    setFocusRemainingLabel('');
-                }
-            } else {
-                setFocusActive(false);
-                setFocusRemainingLabel('');
-            }
-        });
+        void loadFocus(user.id).then(setFocusEnd);
 
         return () => clearTimeout(initialCalendarLoad);
     }, [user, isFocused, refetchAccounts, checkCalendars, loadHiddenCalendars]);
@@ -263,17 +258,19 @@ export default function SettingsScreen() {
     };
 
     const handleActivateFocus = async (minutes: number) => {
-        const until = new Date(Date.now() + minutes * 60000);
-        await AsyncStorage.setItem('ping_focus_until', until.toISOString());
-        setFocusActive(true);
-        const label = minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60 > 0 ? `${minutes % 60}min` : ''}` : `${minutes}min`;
-        setFocusRemainingLabel(label.trim());
+        try {
+            setFocusEnd(await setFocusMinutes(user!.id, minutes));
+        } catch {
+            Alert.alert('No se activó el modo foco', 'Revisa tu conexión e inténtalo de nuevo.');
+        }
     };
 
     const handleCancelFocus = async () => {
-        await AsyncStorage.removeItem('ping_focus_until');
-        setFocusActive(false);
-        setFocusRemainingLabel('');
+        try {
+            setFocusEnd(await setFocusMinutes(user!.id, 0));
+        } catch {
+            Alert.alert('No se pudo desactivar', 'El modo foco sigue activo. Revisa tu conexión e inténtalo de nuevo.');
+        }
     };
 
     const toggleCalendarVisibility = async (id: string) => {

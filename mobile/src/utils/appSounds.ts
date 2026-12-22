@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { focusUntil } from './focusMode';
 
 // Small, quiet sounds while the app is open: sending, a message arriving in
 // the open chat and a commitment done. One switch in Perfil turns them off.
@@ -49,6 +50,7 @@ export async function setAppSoundsEnabled(value: boolean): Promise<void> {
 
 export function playAppSound(sound: AppSound): void {
     if (!enabled || AppState.currentState !== 'active') return;
+    if (sound === 'received' && focusUntil()) return;
     try {
         const player = players[sound] ?? (players[sound] = createAudioPlayer(SOURCES[sound]));
         player.volume = VOLUME[sound];

@@ -835,8 +835,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                 onInfo={() => navigation.navigate('ChatInfo', { conversationId, otherUser, isGroup: !!isGroup, isSelf: !!isSelf, mode: conversationMode })}
                 onSummary={handleSummarize}
                 summarizing={isSummarizing}
-                onVoiceCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, type: 'voice' })}
-                onVideoCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, type: 'video' })}
+                onVoiceCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'voice' })}
+                onVideoCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'video' })}
                 onAvatarPress={(url) => setViewerMedia({ url, type: 'image' })}
             />
             <CommitmentsStrip
