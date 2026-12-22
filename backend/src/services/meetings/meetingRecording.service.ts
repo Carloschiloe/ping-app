@@ -78,7 +78,14 @@ async function currentCallId(conversationId: string, userId: string): Promise<st
         .limit(1)
         .maybeSingle();
     if (error) throw error;
-    if (data?.id) return data.id as string;
+    if (data?.id) {
+        // One summary per row: a second recording in the same call needs its
+        // own, or it would be uploaded and never summarised.
+        const { data: job, error: jobError } = await supabaseAdmin
+            .from('meeting_jobs').select('id').eq('call_id', data.id).limit(1).maybeSingle();
+        if (jobError) throw jobError;
+        if (!job) return data.id as string;
+    }
     const { data: created, error: insertError } = await supabaseAdmin
         .from('calls')
         .insert({ conversation_id: conversationId, status: 'started', meta: { channelName: conversationId, callerId: userId } })
@@ -143,6 +150,15 @@ export async function requestMeetingRecording(userId: string, conversationId: st
     await assertConversationParticipant(userId, conversationId);
     await assertOthersCanBeAsked(userId, conversationId);
     const callId = await currentCallId(conversationId, userId);
+    // Every request asks everybody again: a «sí» left from an earlier one would
+    // start recording without the others knowing.
+    const { error } = await supabaseAdmin
+        .from('call_recording_consents')
+        .update({ revoked_at: new Date().toISOString() })
+        .eq('call_id', callId)
+        .neq('user_id', userId)
+        .is('revoked_at', null);
+    if (error) throw error;
     await saveConsent(callId, userId);
     return consentState(callId, conversationId);
 }
