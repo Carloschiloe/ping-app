@@ -29,6 +29,17 @@ import { assertDirectChatNotBlocked } from '../services/accountSafety.service';
 const conversationListCache = new TtlCache<{ conversations: any[] }>(3_000, 512);
 const conversationListCacheEnabled = process.env.NODE_ENV !== 'test';
 
+/** «Última vez en línea» turned off in Ajustes: nobody else receives it. If it cannot be known, it is not sent. */
+async function hidePrivateLastSeen(participants: any[], userId: string): Promise<void> {
+    const ids = [...new Set(participants.map((p) => p.user_id as string).filter((id) => id !== userId))];
+    if (ids.length === 0) return;
+    const { data, error } = await supabaseAdmin.from('profiles').select('id, privacy_last_seen').in('id', ids);
+    const visible = new Set((error ? [] : data || []).filter((p: any) => p.privacy_last_seen !== false).map((p: any) => p.id));
+    for (const p of participants) {
+        if (p.user_id !== userId && p.profiles && !visible.has(p.user_id)) p.profiles = { ...p.profiles, last_seen: null };
+    }
+}
+
 // POST /conversations — create or find existing 1-on-1 conversation
 export const createOrFind = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -86,7 +97,7 @@ export const list = async (req: Request, res: Response): Promise<void> => {
         // deriva el alias booleano "archived" para el mobile actual.
         const { data: participations, error: pErr } = await supabaseAdmin
             .from('conversation_participants')
-            .select('conversation_id, archived_at, marked_unread_at')
+            .select('conversation_id, archived_at, marked_unread_at, last_read_at')
             .eq('user_id', userId);
 
         if (pErr) throw pErr;
@@ -94,9 +105,11 @@ export const list = async (req: Request, res: Response): Promise<void> => {
         const conversationIds = participations?.map(p => p.conversation_id) || [];
         const archivedMap: Record<string, boolean> = {};
         const manuallyUnreadMap: Record<string, boolean> = {};
+        const lastReadMap: Record<string, number> = {};
         participations?.forEach(p => {
             archivedMap[p.conversation_id] = toLegacyArchived(p.archived_at);
             manuallyUnreadMap[p.conversation_id] = !!p.marked_unread_at;
+            if (p.last_read_at) lastReadMap[p.conversation_id] = Date.parse(p.last_read_at);
         });
 
         if (conversationIds.length === 0) {
@@ -135,6 +148,7 @@ export const list = async (req: Request, res: Response): Promise<void> => {
             .in('conversation_id', activeConversationIds);
 
         if (apErr) throw apErr;
+        await hidePrivateLastSeen(allParticipants || [], userId);
 
         // The canonical conversation snapshot identifies the last message.
         // Fetching by those IDs avoids downloading the entire history of every
@@ -182,7 +196,7 @@ export const list = async (req: Request, res: Response): Promise<void> => {
         // Unread es una propiedad del receipt del actor, no del status global.
         const { data: unreadCountsData, error: unreadErr } = await supabaseAdmin
             .from('message_receipts')
-            .select('message_id, messages!inner(conversation_id, metadata, deleted_at)')
+            .select('message_id, messages!inner(conversation_id, metadata, deleted_at, created_at)')
             .eq('user_id', userId)
             .is('read_at', null)
             .in('messages.conversation_id', activeConversationIds);
@@ -191,7 +205,10 @@ export const list = async (req: Request, res: Response): Promise<void> => {
 
         const unreadCounts = (unreadCountsData || []).reduce((acc: Record<string, number>, receipt: any) => {
             const message = Array.isArray(receipt.messages) ? receipt.messages[0] : receipt.messages;
-            if (message && !message.metadata?.isSystem && !message.deleted_at) {
+            // Someone who turned off read receipts has no «read» on the receipt
+            // itself: what they already opened is known by last_read_at.
+            const opened = message && Date.parse(message.created_at) <= (lastReadMap[message.conversation_id] ?? 0);
+            if (message && !opened && !message.metadata?.isSystem && !message.deleted_at) {
                 acc[message.conversation_id] = (acc[message.conversation_id] || 0) + 1;
             }
             return acc;
@@ -684,7 +701,7 @@ export const markAsRead = async (req: Request, res: Response): Promise<void> => 
             // opening/reading the conversation still resolves it.
             await supabaseAdmin
                 .from('conversation_participants')
-                .update({ marked_unread_at: null })
+                .update({ marked_unread_at: null, last_read_at: new Date().toISOString() })
                 .eq('conversation_id', conversationId)
                 .eq('user_id', userId);
             conversationListCache.delete(userId);

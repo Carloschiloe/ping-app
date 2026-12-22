@@ -202,22 +202,8 @@ export default function SettingsScreen() {
         await AsyncStorage.setItem('ping_biometric_lock', value ? 'true' : 'false');
     };
 
-    const handleToggleReadReceipts = async (value: boolean) => {
-        setReadReceiptsEnabled(value);
-        await supabase.from('profiles').update({ privacy_read_receipts: value }).eq('id', user!.id);
-    };
-
-    const handleToggleLastSeen = async (value: boolean) => {
-        setLastSeenEnabled(value);
-        await supabase.from('profiles').update({ privacy_last_seen: value }).eq('id', user!.id);
-    };
-
-    const handleToggleDailySummary = async (value: boolean) => {
-        setDailySummaryEnabled(value);
-        await supabase.from('profiles').update({ assistant_daily_summary: value }).eq('id', user!.id);
-    };
-
-    const saveSummaryChoice = async (change: Record<string, unknown>, undo: () => void) => {
+    // A switch only stays where the person left it if it was really saved.
+    const saveChoice = async (change: Record<string, unknown>, undo: () => void) => {
         const { error } = await supabase.from('profiles').update(change).eq('id', user!.id);
         if (error) {
             undo();
@@ -225,12 +211,27 @@ export default function SettingsScreen() {
         }
     };
 
+    const handleToggleReadReceipts = async (value: boolean) => {
+        setReadReceiptsEnabled(value);
+        await saveChoice({ privacy_read_receipts: value }, () => setReadReceiptsEnabled(!value));
+    };
+
+    const handleToggleLastSeen = async (value: boolean) => {
+        setLastSeenEnabled(value);
+        await saveChoice({ privacy_last_seen: value }, () => setLastSeenEnabled(!value));
+    };
+
+    const handleToggleDailySummary = async (value: boolean) => {
+        setDailySummaryEnabled(value);
+        await saveChoice({ assistant_daily_summary: value }, () => setDailySummaryEnabled(!value));
+    };
+
     const handleSelectSummaryTime = (hour: number, minute: number) => {
         setSummaryPickerOpen(false);
         const before = { hour: summaryHour, minute: summaryMinute };
         setSummaryHour(hour);
         setSummaryMinute(minute);
-        void saveSummaryChoice({ assistant_summary_hour: hour, assistant_summary_minute: minute }, () => {
+        void saveChoice({ assistant_summary_hour: hour, assistant_summary_minute: minute }, () => {
             setSummaryHour(before.hour);
             setSummaryMinute(before.minute);
         });
@@ -242,7 +243,7 @@ export default function SettingsScreen() {
         if (next.length === 0) return;
         const before = summaryDays;
         setSummaryDays(next);
-        void saveSummaryChoice({ assistant_summary_days: next }, () => setSummaryDays(before));
+        void saveChoice({ assistant_summary_days: next }, () => setSummaryDays(before));
     };
 
     const handleToggleSounds = async (value: boolean) => {
@@ -254,7 +255,7 @@ export default function SettingsScreen() {
 
     const handleToggleOverdueNotices = async (value: boolean) => {
         setOverdueNoticesEnabled(value);
-        await supabase.from('profiles').update({ assistant_overdue_notices: value }).eq('id', user!.id);
+        await saveChoice({ assistant_overdue_notices: value }, () => setOverdueNoticesEnabled(!value));
     };
 
     const handleActivateFocus = async (minutes: number) => {

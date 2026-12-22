@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { releaseChannel } from '../lib/realtimeChannels';
 import { isQuietedByFocus, loadFocus } from '../utils/focusMode';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
+import { rememberPushToken } from '../utils/signOut';
 import { createOnce, noticeAction } from '../utils/callNotice';
 
 function isExpoGo() {
@@ -272,6 +273,7 @@ export const usePushNotifications = (navigationRef?: any) => {
 
             const token = await registerPushToken(Notifications);
             if (!active || !token) return;
+            void rememberPushToken(token);
             apiClient.post('/push/token', { token }, {}, { expectedUserId: userId }).catch((error) =>
                 console.warn('[Push] Token save failed', {
                     message: error instanceof Error ? error.message : 'unknown',

@@ -156,6 +156,8 @@ router.get('/config', (req, res) => {
 
 // Push
 router.post('/push/token', requireAuth, pushController.saveToken);
+router.post('/push/token/forget', requireAuth,
+    validateRequest(z.object({ body: z.object({ token: z.string().min(1).max(300) }) })), pushController.forgetToken);
 router.get('/push/focus', requireAuth, pushController.getFocusMode);
 router.post('/push/focus', requireAuth,
     validateRequest(z.object({ body: z.object({ minutes: z.number().int().min(0).max(MAX_FOCUS_MINUTES) }) })), pushController.setFocusMode);

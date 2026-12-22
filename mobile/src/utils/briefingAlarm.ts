@@ -28,3 +28,8 @@ export function syncBriefingAlarm(prefs: SummaryPrefs): number | null {
         ...briefingAlarmText(prefs),
     });
 }
+
+/** Signed out: the alarm of the person who left stops ringing on this phone. */
+export function stopBriefingAlarm(): void {
+    syncBriefingAlarm({ enabled: false, hour: 8, minute: 0, days: [] });
+}

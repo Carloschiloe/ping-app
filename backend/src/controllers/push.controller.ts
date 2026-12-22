@@ -21,6 +21,15 @@ export const saveToken = async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
+        // The same phone, now with another account: the previous person's
+        // notices must stop arriving here.
+        const { error: otherError } = await supabaseAdmin
+            .from('profiles')
+            .update({ expo_push_token: null })
+            .eq('expo_push_token', token)
+            .neq('id', req.user.id);
+        if (otherError) throw otherError;
+
         const { error } = await supabaseAdmin
             .from('profiles')
             .update({ expo_push_token: token })
@@ -31,6 +40,21 @@ export const saveToken = async (req: Request, res: Response): Promise<void> => {
         res.json({ success: true });
     } catch (err: any) {
         res.status(500).json({ error: 'Unable to save push token' });
+    }
+};
+
+/** Signing out on this phone: it stops receiving my notices. Another phone of mine keeps its own. */
+export const forgetToken = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { error } = await supabaseAdmin
+            .from('profiles')
+            .update({ expo_push_token: null })
+            .eq('id', req.user!.id)
+            .eq('expo_push_token', req.body.token);
+        if (error) throw error;
+        res.json({ success: true });
+    } catch {
+        res.status(500).json({ error: 'Unable to forget push token' });
     }
 };
 

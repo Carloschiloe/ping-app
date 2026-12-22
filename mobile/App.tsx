@@ -106,15 +106,15 @@ const BackendBanner = () => {
             onPress={checkHealth}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Reintentar conexión con Ping"
+            accessibilityLabel="Reintentar conexión con Vorian"
         >
             <Text style={styles.bannerTitle}>
-                {isOffline ? 'Sin conexión con Ping' : 'Conectando con Ping…'}
+                {isOffline ? 'Sin conexión con Vorian' : 'Conectando con Vorian…'}
             </Text>
             <Text style={styles.bannerText}>
                 {isOffline
                     ? 'Reintentamos automáticamente. Toca aquí para intentar ahora.'
-                    : 'Ping está reconectando; puede tardar unos segundos.'}
+                    : 'Vorian está reconectando; puede tardar unos segundos.'}
             </Text>
         </TouchableOpacity>
     );

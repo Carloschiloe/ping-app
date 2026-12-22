@@ -15,7 +15,7 @@ describe('M10 — Ping notices', () => {
     it('lets the user choose the notices in Ajustes, saved on their own profile', () => {
         const profile = read('screens/SettingsScreen.tsx');
         for (const column of ['assistant_daily_summary', 'assistant_overdue_notices']) {
-            expect(profile).toContain(`update({ ${column}: `);
+            expect(profile).toContain(`saveChoice({ ${column}: `);
         }
         expect(profile).toContain('label="AVISOS"');
         // Any time and minute, and the days of the week.
