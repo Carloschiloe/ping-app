@@ -96,6 +96,7 @@ export type RootStackParamList = {
         conversationId: string;
         otherUser?: any | null;
         isGroup?: boolean;
+        groupName?: string;
         type: 'voice' | 'video';
     };
 };

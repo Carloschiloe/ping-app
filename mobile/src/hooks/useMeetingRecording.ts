@@ -22,8 +22,9 @@ export function useMeetingRecording(options: {
     conversationId: string;
     remoteName: string;
     inject: (js: string) => void;
+    isGroup?: boolean;
 }) {
-    const { conversationId, inject } = options;
+    const { conversationId, inject, isGroup = false } = options;
     // Names are sometimes saved in lower case («alejandra»).
     const remoteName = options.remoteName.charAt(0).toUpperCase() + options.remoteName.slice(1);
     const [state, setState] = useState<MeetingState>('off');
@@ -96,6 +97,10 @@ export function useMeetingRecording(options: {
                             await beginRecording(callId);
                         } else {
                             set('waiting');
+                            // In a group someone may never answer: do not wait forever.
+                            setTimeout(() => {
+                                if (stateRef.current === 'waiting' && callIdRef.current === callId) set('idle');
+                            }, 60_000);
                         }
                     } catch (error: any) {
                         set('idle');
@@ -113,12 +118,12 @@ export function useMeetingRecording(options: {
             .on('broadcast', { event: 'meeting-declined' }, () => {
                 if (stateRef.current !== 'waiting') return;
                 set('idle');
-                void notify({ title: 'No se grabará', message: `${remoteName} prefirió no grabar esta llamada.`, icon: 'alert-circle-outline' });
+                void notify({ title: 'No se grabará', message: isGroup ? 'Alguien del grupo prefirió no grabar esta llamada.' : `${remoteName} prefirió no grabar esta llamada.`, icon: 'alert-circle-outline' });
             })
             .on('broadcast', { event: 'meeting-stop' }, () => {
                 if (stateRef.current === 'recording') inject('window.finishMeetingRecording && window.finishMeetingRecording(); true;');
             });
-    }, [beginRecording, broadcast, inject, remoteName, set]);
+    }, [beginRecording, broadcast, inject, isGroup, remoteName, set]);
 
     /** The button: ask to record, or stop recording. */
     const press = useCallback(() => {
@@ -141,7 +146,7 @@ export function useMeetingRecording(options: {
         if (current !== 'idle') return;
         void confirmAction({
             title: 'Grabar y resumir',
-            message: `Le pediremos permiso a ${remoteName}. Si acepta, cada teléfono graba solo su propio micrófono; al colgar, Vorian les manda un resumen y te ofrece anotar tus compromisos. El audio se borra después de resumir.`,
+            message: `${isGroup ? 'Les pediremos permiso a todas las personas del grupo. Si todas aceptan,' : `Le pediremos permiso a ${remoteName}. Si acepta,`} cada teléfono graba solo su propio micrófono; al colgar, Vorian les manda un resumen y te ofrece anotar tus compromisos. El audio se borra después de resumir.`,
             confirmLabel: 'Pedir permiso',
             destructive: false,
             icon: 'sparkles-outline',
@@ -164,14 +169,14 @@ export function useMeetingRecording(options: {
                         apiClient.post(`/meetings/${result.callId}/decline`, {}).catch(() => undefined);
                         void notify({
                             title: 'No le llegó el aviso',
-                            message: `El teléfono de ${remoteName} no recibió el pedido de grabar. Puede que tenga una versión antigua de Vorian: tiene que instalar la versión nueva.`,
+                            message: isGroup ? 'Ningún teléfono del grupo recibió el pedido de grabar. Puede que tengan una versión antigua de Vorian.' : `El teléfono de ${remoteName} no recibió el pedido de grabar. Puede que tenga una versión antigua de Vorian: tiene que instalar la versión nueva.`,
                             icon: 'alert-circle-outline',
                         });
                     }, ASK_SEEN_WAIT_MS);
                     setTimeout(() => {
                         if (stateRef.current !== 'waiting') return;
                         set('idle');
-                        void notify({ title: 'Sin respuesta', message: `${remoteName} no respondió. Puede que su app todavía no tenga esta función.`, icon: 'alert-circle-outline' });
+                        void notify({ title: 'Sin respuesta', message: isGroup ? 'Faltó que alguien del grupo aceptara. Para grabar tienen que aceptar todas las personas del grupo.' : `${remoteName} no respondió. Puede que su app todavía no tenga esta función.`, icon: 'alert-circle-outline' });
                     }, 60_000);
                 }
             } catch (error: any) {
@@ -179,7 +184,7 @@ export function useMeetingRecording(options: {
                 void notify({ title: 'No se pudo pedir la grabación', message: error?.message || 'Inténtalo de nuevo.', icon: 'alert-circle-outline' });
             }
         });
-    }, [beginRecording, broadcast, conversationId, inject, remoteName, set]);
+    }, [beginRecording, broadcast, conversationId, inject, isGroup, remoteName, set]);
 
     const reportUploaded = useCallback((startedAt?: string, seconds?: number, pieces?: MeetingPiece[] | null) => {
         const callId = callIdRef.current;

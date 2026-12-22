@@ -22,6 +22,8 @@ import {
     isCallPageUrl,
     getAllowedCallPermissionResources,
     parseCallBridgeMessage,
+    parseCallPeople,
+    hangupEndsMyCall,
     parseMeetingBridgeMessage,
 } from '../utils/callBridge';
 import { useMeetingRecording } from '../hooks/useMeetingRecording';
@@ -47,6 +49,13 @@ const CallScreen = ({ route, navigation }: any) => {
         ? requestedCallType === 'video'
         : (route.params.isVideo ?? true);
     const remoteUser = route.params.remoteUser || route.params.otherUser;
+    // The server confirms whether it is a group when the call starts.
+    const [isGroup, setIsGroup] = useState<boolean>(!!route.params.isGroup);
+    const isGroupRef = useRef(isGroup);
+    const [groupName, setGroupName] = useState<string | null>(route.params.groupName || null);
+    const [othersInCall, setOthersInCall] = useState(0);
+    const othersInCallRef = useRef(0);
+    const peopleRef = useRef<Record<string, string>>({});
     const [loading, setLoading] = useState(true);
     const [callUrl, setCallUrl] = useState<string | null>(null);
     const [isMuted, setIsMuted] = useState(false);
@@ -65,6 +74,7 @@ const CallScreen = ({ route, navigation }: any) => {
         conversationId,
         remoteName: remoteUser?.full_name || remoteUser?.email?.split('@')[0] || 'la otra persona',
         inject,
+        isGroup,
     });
     const meetingRef = useRef(meeting);
     meetingRef.current = meeting;
@@ -77,11 +87,12 @@ const CallScreen = ({ route, navigation }: any) => {
 
         channel
             .on('broadcast', { event: 'accepted' }, () => {
+                if (othersInCallRef.current > 0) return;
                 setConnectionLabel('Llamada aceptada · conectando audio...');
             })
             .on('broadcast', { event: 'hangup' }, async () => {
                 // Other party hung up
-                if (!isHangingUp.current) {
+                if (!isHangingUp.current && hangupEndsMyCall(isGroupRef.current, othersInCallRef.current)) {
                     isHangingUp.current = true;
                     // A recording in progress is uploaded before leaving.
                     await meetingRef.current.finishBeforeLeaving();
@@ -112,12 +123,19 @@ const CallScreen = ({ route, navigation }: any) => {
     const fetchToken = React.useCallback(async () => {
         try {
             await ensurePermissions();
-            const { token, appId } = await apiClient.get(`/agora/token/${conversationId}`);
+            const { token, appId, uid, isGroup: group, groupName: name, people } = await apiClient.get(`/agora/token/${conversationId}`);
+            if (group) {
+                isGroupRef.current = true;
+                setIsGroup(true);
+                if (name) setGroupName(name);
+                peopleRef.current = people || {};
+            }
             const url = buildCallPageUrl(API_URL, {
                 appId,
                 token,
                 channel: conversationId,
                 video: isVideo,
+                uid,
             });
             setCallUrl(url);
 
@@ -220,7 +238,7 @@ const CallScreen = ({ route, navigation }: any) => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
         // Signal to the other party via Supabase Realtime
-        if (channelRef.current) {
+        if (channelRef.current && hangupEndsMyCall(isGroupRef.current, othersInCallRef.current)) {
             try {
                 await channelRef.current.send({
                     type: 'broadcast',
@@ -247,7 +265,7 @@ const CallScreen = ({ route, navigation }: any) => {
         );
     }
 
-    const displayName = remoteUser?.full_name || remoteUser?.email?.split('@')[0] || 'Vorian';
+    const displayName = isGroup ? (groupName || 'Grupo') : remoteUser?.full_name || remoteUser?.email?.split('@')[0] || 'Vorian';
 
     return (
         <View style={styles.container}>
@@ -307,8 +325,18 @@ const CallScreen = ({ route, navigation }: any) => {
                         meeting.onBridgeMessage(meetingMessage);
                         return;
                     }
+                    const others = parseCallPeople(event.nativeEvent.data);
+                    if (others !== null) {
+                        othersInCallRef.current = others;
+                        setOthersInCall(others);
+                        return;
+                    }
                     const message = parseCallBridgeMessage(event.nativeEvent.data);
                     if (!message) return;
+                    // The page is up: it can be told who is who.
+                    if (message.status === 'joining' && isGroupRef.current) {
+                        inject(`window.setCallPeople && window.setCallPeople(${JSON.stringify(peopleRef.current)}); true;`);
+                    }
                     if (message.status === 'joining') {
                         setConnectionLabel('Conectando...');
                     } else if (message.status === 'waiting') {
@@ -350,7 +378,9 @@ const CallScreen = ({ route, navigation }: any) => {
                 {/* Bottom controls */}
                 <View style={styles.footer}>
                     <Text style={styles.callerName} numberOfLines={1}>{displayName}</Text>
-                    <Text style={styles.connectionLabel}>{connectionLabel}</Text>
+                    <Text style={styles.connectionLabel}>
+                        {othersInCall > 1 ? `${othersInCall + 1} personas en la llamada` : connectionLabel}
+                    </Text>
 
                     <View style={styles.controlsRow}>
                         <View style={styles.controlCol}>

@@ -24,8 +24,10 @@ const CALL_PATTERN = Platform.OS === 'android'
     ? [0, 800, 400, 800, 400, 800]
     : [0, 800, 400, 800];
 
+const GROUP_RING_MS = 45_000;
+
 const IncomingCallScreen = ({ route, navigation }: any) => {
-    const { conversationId, callType = 'voice', callerName = 'Alguien', callerAvatar = null, callId = null } = route.params;
+    const { conversationId, callType = 'voice', callerName = 'Alguien', callerAvatar = null, callId = null, isGroup = false, groupName = null } = route.params;
     const isVideo = callType === 'video';
 
     const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -39,8 +41,8 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
         Vibration.cancel();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
-        // Tell the caller we declined/hung up
-        if (channelRef.current) {
+        // Tell the caller we declined/hung up. In a group the others go on without me.
+        if (channelRef.current && !isGroup) {
             try {
                 await channelRef.current.send({
                     type: 'broadcast',
@@ -53,7 +55,14 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
         }
 
         navigation.goBack();
-    }, [navigation]);
+    }, [isGroup, navigation]);
+
+    // In a group nobody hangs up for me while the others talk: stop ringing alone.
+    useEffect(() => {
+        if (!isGroup) return;
+        const timer = setTimeout(() => { void handleDecline(); }, GROUP_RING_MS);
+        return () => clearTimeout(timer);
+    }, [handleDecline, isGroup]);
 
     useEffect(() => {
         // Vibrate in loop
@@ -130,8 +139,10 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
             remoteUser: { full_name: callerName },
             isIncoming: true,
             callId, // Pass it along
+            isGroup,
+            groupName,
         });
-    }, [callId, callerName, conversationId, isVideo, navigation]);
+    }, [callId, callerName, conversationId, groupName, isGroup, isVideo, navigation]);
 
     const pulseOpacity1 = pulseAnim.interpolate({ inputRange: [1, 2.5], outputRange: [0.4, 0] });
     const pulseOpacity2 = pulseAnim2.interpolate({ inputRange: [1, 2.5], outputRange: [0.3, 0] });
@@ -171,7 +182,7 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
 
                 {/* Caller info */}
                 <Text style={styles.callerName}>{callerName}</Text>
-                <Text style={styles.callerSub}>te está llamando...</Text>
+                <Text style={styles.callerSub}>{isGroup ? `llama al grupo ${groupName || ''}`.trim() : 'te está llamando...'}</Text>
 
                 {/* Action buttons */}
                 <View style={styles.actions}>

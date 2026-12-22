@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
     buildCallPageUrl,
     buildCallPageOriginWhitelist,
     isCallPageUrl,
     getAllowedCallPermissionResources,
     parseCallBridgeMessage,
+    parseCallPeople,
+    hangupEndsMyCall,
 } from '../src/utils/callBridge';
 
 describe('call bridge', () => {
@@ -81,5 +85,27 @@ describe('meeting recording bridge', () => {
         expect(parseMeetingBridgeMessage('hangup')).toBeNull();
         expect(parseMeetingBridgeMessage(JSON.stringify({ type: 'call-status', status: 'connected' }))).toBeNull();
         expect(parseMeetingBridgeMessage(JSON.stringify({ type: 'meeting-recording', state: 'delete-everything' }))).toBeNull();
+    });
+});
+
+describe('group calls', () => {
+    it('one person hanging up or declining does not end the call for the rest', () => {
+        expect(hangupEndsMyCall(true, 2)).toBe(false);
+        expect(hangupEndsMyCall(true, 1)).toBe(false);
+        // Nobody joined yet: it stops the phones still ringing.
+        expect(hangupEndsMyCall(true, 0)).toBe(true);
+        // Between two it ends the call, as always.
+        expect(hangupEndsMyCall(false, 1)).toBe(true);
+        const incoming = readFileSync(join(__dirname, '../src/screens/IncomingCallScreen.tsx'), 'utf-8');
+        expect(incoming).toContain('channelRef.current && !isGroup');
+    });
+
+    it('reads how many are in the call, and the page gets my number only in groups', () => {
+        expect(parseCallPeople('{"type":"call-people","count":3}')).toBe(3);
+        expect(parseCallPeople('{"type":"call-people","count":-1}')).toBeNull();
+        expect(parseCallPeople('hangup')).toBeNull();
+        const base = { appId: 'a', token: 't', channel: 'c', video: true };
+        expect(new URL(buildCallPageUrl('https://x.app/api', { ...base, uid: 5 })).searchParams.get('uid')).toBe('5');
+        expect(new URL(buildCallPageUrl('https://x.app/api', base)).searchParams.has('uid')).toBe(false);
     });
 });
