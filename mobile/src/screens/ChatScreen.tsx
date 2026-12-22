@@ -439,6 +439,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
         onMediaSent: (payload) => {
             playAppSound('sent');
             sendMessage({ ...payload, reply_to_id: replyingToMsg?.id });
+            setReplyingToMsg(null);
         },
         setSendingMedia,
         onVideoDraft: (draft) => setVideoDraft(draft),
@@ -474,6 +475,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
         onAudioSent: (payload) => {
             playAppSound('sent');
             sendMessage({ ...payload, reply_to_id: replyingToMsg?.id });
+            setReplyingToMsg(null);
         },
         onRecordingStateChange: (isRecording) => broadcastRecording(isRecording),
         setSendingMedia
@@ -509,6 +511,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
             if (target?.id) {
                 scrollToMessage(target.id);
             }
+            // Once: otherwise each new message would drag the chat back to it.
+            navigation.setParams({ commitmentTitle: undefined });
         }
     }, [route.params?.scrollToMessageId, route.params?.commitmentTitle, messages, navigation, scrollToMessage, targetFound]);
 

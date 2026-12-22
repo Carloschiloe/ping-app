@@ -6,6 +6,8 @@ import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 import { useCommitmentSync } from '../hooks/useCommitmentSync';
+import { useOfflineSync } from '../hooks/useOfflineSync';
+import { sendPendingMessage } from '../utils/pendingMessageSender';
 import { useOpenInVoice } from '../hooks/useOpenInVoice';
 import { useVoiceLinks } from '../hooks/useVoiceLinks';
 import { useWakeWord } from '../hooks/useWakeWord';
@@ -144,6 +146,7 @@ export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 const PushNotificationHandler = () => {
     usePushNotifications(navigationRef);
     useCommitmentSync();
+    useOfflineSync(sendPendingMessage);
     useOpenInVoice(navigationRef);
     useVoiceLinks(navigationRef);
     useWakeWord(navigationRef);
