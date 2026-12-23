@@ -107,7 +107,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
     }, []);
     const bottomPadding = keyboardOpen
         ? space.sm
-        : Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 16);
+        : Math.max(insets.bottom + (Platform.OS === 'ios' ? 0 : 8), Platform.OS === 'ios' ? 12 : 16);
 
     React.useImperativeHandle(ref, () => ({
         isComposerFocused: () => inputRef.current?.isFocused() ?? false,
