@@ -7,6 +7,13 @@ interface PushMessage {
     body: string;
     data?: any;
     sound?: 'default' | null;
+    /** Android channel (its sound and vibration), e.g. «calls». */
+    channelId?: string;
+    /** Buttons of the notice, e.g. «Contestar» and «Rechazar». */
+    categoryId?: string;
+    priority?: 'default' | 'normal' | 'high';
+    /** Seconds the notice is still worth delivering if the phone was off. */
+    ttl?: number;
 }
 
 const expo = new Expo();
@@ -36,6 +43,10 @@ function normalizeMessages(messages: PushMessage | PushMessage[]): ExpoPushMessa
                 body: message.body,
                 data: message.data,
                 sound: message.sound === undefined ? 'default' : message.sound,
+                ...(message.channelId ? { channelId: message.channelId } : {}),
+                ...(message.categoryId ? { categoryId: message.categoryId } : {}),
+                ...(message.priority ? { priority: message.priority } : {}),
+                ...(message.ttl !== undefined ? { ttl: message.ttl } : {}),
             });
         });
     });

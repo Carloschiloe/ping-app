@@ -105,6 +105,21 @@ export function offlineSnapshot(owner: string | null) {
     return active && active.owner === owner ? active.items : empty;
 }
 
+type NewPendingMessage = Omit<PendingMessage, 'retryCount' | 'createdAt' | 'state'> & Partial<Pick<PendingMessage, 'state'>>;
+
+/**
+ * Keeps a message to send later, for the account that wrote it, even if its
+ * chat was already closed. Says whether it was kept.
+ */
+export function enqueueOfflineMessage(message: NewPendingMessage): boolean {
+    const store = active;
+    if (!store || !message.userId || store.owner !== message.userId) return false;
+    store.change((items) => [...items, {
+        state: 'pending', ...message, retryCount: 0, createdAt: new Date().toISOString(),
+    }]);
+    return store.items.some((item) => item.clientMessageId === message.clientMessageId);
+}
+
 export function openOfflineQueue(owner: string) {
     if (active?.owner === owner) return active;
     const store = new OfflineQueue(owner);

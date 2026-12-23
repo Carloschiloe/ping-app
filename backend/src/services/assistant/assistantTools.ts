@@ -456,9 +456,13 @@ const handlers: Record<string, ToolHandler> = {
         if (commitment.ownerUserId !== ctx.actorUserId && commitment.assignedToUserId !== ctx.actorUserId) return { error: 'not_allowed', detail: 'Only its owner or assignee can move it.' };
         const dueAt = dueToIso(args.due, ctx);
         if (isError(dueAt)) return dueAt;
+        // With someone else in it the date is only proposed to them: Vorian
+        // must not say it moved.
+        const between = commitment.ownerUserId !== ctx.actorUserId
+            || (!!commitment.assignedToUserId && commitment.assignedToUserId !== ctx.actorUserId);
         return propose(ctx, 'propose_reschedule', 'reschedule_commitment', 'reschedule_existing_commitment',
             { commitmentId: commitment.id, newDueAt: dueAt },
-            `Mover «${commitment.title}» para ${describeLocal(dueAt as string, ctx.timezone)}`,
+            `${between ? 'Proponer otra fecha para' : 'Mover'} «${commitment.title}»${between ? ':' : ' para'} ${describeLocal(dueAt as string, ctx.timezone)}`,
             [{ sourceType: commitment.entityType, sourceId: commitment.id }]);
     },
 

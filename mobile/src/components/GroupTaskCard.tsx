@@ -25,6 +25,7 @@ import {
 } from '../utils/agreement';
 import { getProposalActorPresentation } from '../utils/actorPresentation';
 import { AgreementParticipantsList } from './AgreementParticipantsList';
+import { getCommitmentPrimaryAction } from '../utils/commitmentPrimaryAction';
 import { dayBadge } from './compromisos/dayBadge';
 import { RescheduleModal } from './compromisos/RescheduleModal';
 import { CloseCommitmentSheet, type CloseOutcome } from './compromisos/CloseCommitmentSheet';
@@ -110,6 +111,9 @@ export default function GroupTaskCard({
     const isAccepted = status === 'accepted';
     const isCancelled = status === 'cancelled';
     const isReopenable = isRejected || isDone || isCancelled;
+    // A new date is answered by the one it waits on, creator or not; never by
+    // the one who proposed it.
+    const answersNewDate = !isAgreementProposal && getCommitmentPrimaryAction(commitment, user?.id) === 'accept' && isCounter;
     // Parte 10: accion realizada vs asunto resuelto son conceptos
     // independientes — action_completed_at puede existir sin resolved_at.
     const isActionCompletedPendingResolution = computeActionCompletedPendingResolution(commitment);
@@ -204,7 +208,9 @@ export default function GroupTaskCard({
             }
             return;
         }
-        accept(commitment.id);
+        accept(commitment.id, {
+            onError: () => Alert.alert('No se pudo aceptar', 'La respuesta no fue guardada. Inténtalo nuevamente.'),
+        });
     };
 
     const handleReject = () => {
@@ -409,7 +415,7 @@ export default function GroupTaskCard({
     // When it is waiting on this person's answer, the answers sit on the
     // card itself instead of hiding behind the three dots.
     const canAnswerHere = !hideActions && !isCompactOperationCard && !isFinished
-        && ((isAgreementProposal && canRespondToAgreement) || (!isAgreementProposal && isExplicitAssignee && (isProposed || isCounter)));
+        && ((isAgreementProposal && canRespondToAgreement) || (!isAgreementProposal && isExplicitAssignee && isProposed) || answersNewDate);
     const canSuggestOtherDate = canAnswerHere && isAgreementProposal;
     const proposerLine = canAnswerHere && requesterName !== 'Tú' && requesterName !== 'Alguien'
         ? `${requesterName} te propone ${isMeeting ? 'una reunión' : 'esto'}`
@@ -535,7 +541,7 @@ export default function GroupTaskCard({
                             <Text style={styles.answerText}>Otra fecha</Text>
                         </TouchableOpacity>
                     )}
-                    <TouchableOpacity
+                    {!(answersNewDate && isOwner) && <TouchableOpacity
                         style={styles.answerBtn}
                         onPress={handleReject}
                         disabled={isRespondingToProposal}
@@ -544,7 +550,7 @@ export default function GroupTaskCard({
                     >
                         <Ionicons name="close" size={16} color={colors.textSoft} />
                         <Text style={[styles.answerText, { color: colors.textSoft }]}>Rechazar</Text>
-                    </TouchableOpacity>
+                    </TouchableOpacity>}
                 </View>
             )}
 
@@ -561,7 +567,7 @@ export default function GroupTaskCard({
                             <SheetFill />
                             <Text style={[styles.actionMenuTitle]}>{commitment.title}</Text>
 
-                        {((isAgreementProposal && canRespondToAgreement) || (!isAgreementProposal && isAssignee && (isProposed || isCounter))) && (
+                        {((isAgreementProposal && canRespondToAgreement) || (!isAgreementProposal && isAssignee && isProposed) || answersNewDate) && (
                             <TouchableOpacity
                                 style={[styles.menuItem, { borderBottomWidth: 1, borderBottomColor: colors.separator }]}
                                 onPress={() => { setShowActions(false); handleAccept(); }}

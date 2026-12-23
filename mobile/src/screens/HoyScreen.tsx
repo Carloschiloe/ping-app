@@ -334,7 +334,14 @@ export default function HoyScreen() {
             }
             return;
         }
-        await updateCommitment({ id, data: { due_at: newDateIso } });
+        try {
+            const saved = await updateCommitment({ id, data: { due_at: newDateIso } });
+            if (saved?.status === 'counter_proposal') {
+                Alert.alert('Fecha propuesta', 'Le avisamos a la otra persona. La fecha cambia cuando la acepte.');
+            }
+        } catch {
+            Alert.alert('No se pudo cambiar la fecha', 'Intenta nuevamente.');
+        }
     }, [rescheduleItem, respondToProposal, updateCommitment]);
 
     const handleRejectProposal = useCallback((commitment: any) => {

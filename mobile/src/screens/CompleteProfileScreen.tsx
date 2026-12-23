@@ -13,7 +13,7 @@ import { useUpdateProfile } from '../api/queries';
 import { useAuth } from '../context/AuthContext';
 import { createRequestGate } from '../utils/authRegistration';
 import { getDisplayNameValidationError, normalizeDisplayName } from '../utils/profile';
-import { supabase } from '../lib/supabase';
+import { signOutHere } from '../utils/signOut';
 import { colors } from '../design/tokens';
 import { fonts } from '../design/typography';
 
@@ -113,7 +113,9 @@ export default function CompleteProfileScreen() {
 
                 <Pressable
                     accessibilityRole="button"
-                    onPress={() => supabase.auth.signOut()}
+                    onPress={async () => {
+                        if (!(await signOutHere())) setMessage('No se pudo cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.');
+                    }}
                     disabled={saving}
                     style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}
                 >

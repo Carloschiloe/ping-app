@@ -217,7 +217,8 @@ export function CommitmentRow({
 
         const isOwedToMe = !isProposal && c.owner_user_id === currentUserId
             && !!c.assigned_to_user_id && c.assigned_to_user_id !== currentUserId;
-        if (onNudge && isOwedToMe) {
+        const answersNewDate = status === 'counter_proposal' && primaryAction === 'accept';
+        if (onNudge && isOwedToMe && !answersNewDate) {
             return (
                 <>
                     <TouchableOpacity
@@ -272,7 +273,7 @@ export function CommitmentRow({
                 </>
             );
         }
-        if (!c.due_at) {
+        if (!c.due_at && !(answersNewDate && !isProposal)) {
             return (
                 <TouchableOpacity
                     style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}

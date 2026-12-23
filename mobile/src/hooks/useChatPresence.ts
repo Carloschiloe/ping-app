@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { releaseChannel, takeChannel } from '../lib/realtimeChannels';
 
 interface ActiveTyper {
     id: string;
@@ -74,7 +74,7 @@ export function useChatPresence(conversationId: string, user: any) {
     useEffect(() => {
         if (!conversationId || !userId) return;
 
-        const channel = supabase.channel(`presence-${conversationId}`, {
+        const channel = takeChannel(`presence-${conversationId}`, {
             config: {
                 presence: { key: userId },
                 broadcast: { self: false },
@@ -152,7 +152,7 @@ export function useChatPresence(conversationId: string, user: any) {
             activeRemoteTimeouts.clear();
             activePresenceActivities.clear();
             activeBroadcastActivities.clear();
-            supabase.removeChannel(channel);
+            releaseChannel(channel);
             presenceChannel.current = null;
         };
     }, [conversationId, publishMergedActivities, rememberBroadcastActivity, userId]);

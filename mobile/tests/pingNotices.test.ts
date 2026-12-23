@@ -7,7 +7,7 @@ const read = (file: string) => fs.readFileSync(path.join(__dirname, '../src', fi
 describe('M10 — Ping notices', () => {
     it('opens the chat with Ping when a Ping notice is tapped, also from a closed app', () => {
         const push = read('hooks/usePushNotifications.ts');
-        expect(push).toContain("if (data?.type === 'ping_assistant') openPingNotice(navigationRef, data);");
+        expect(push).toContain("if (action.do === 'assistant') openPingNotice(navigationRef, data);");
         expect(push).toContain('getLastNotificationResponseAsync()');
         expect(push).toContain("nav.navigate('Main', { screen: 'Chats', params: { screen: 'PingAI'");
     });
@@ -15,7 +15,7 @@ describe('M10 — Ping notices', () => {
     it('lets the user choose the notices in Ajustes, saved on their own profile', () => {
         const profile = read('screens/SettingsScreen.tsx');
         for (const column of ['assistant_daily_summary', 'assistant_overdue_notices']) {
-            expect(profile).toContain(`update({ ${column}: `);
+            expect(profile).toContain(`saveChoice({ ${column}: `);
         }
         expect(profile).toContain('label="AVISOS"');
         // Any time and minute, and the days of the week.

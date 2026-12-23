@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert } from 'react-native';
 import { supabase } from '../../lib/supabase';
+import { ownTopic } from '../../lib/realtimeChannels';
 import { apiClient } from '../client';
 import { invalidateCommitmentViews } from '../query-invalidation';
 import { useAuth } from '../../context/AuthContext';
@@ -373,7 +374,7 @@ export const useConversationGroupTasks = (conversationId: string | null) => {
         // de Realtime de Supabase se evalua contra la columna de Postgres,
         // asi que con el nombre viejo este canal nunca disparaba).
         const channel = supabase
-            .channel(`group-tasks-${conversationId}`)
+            .channel(ownTopic(`group-tasks-${conversationId}`))
             .on('postgres_changes', { event: '*', schema: 'public', table: 'commitments', filter: `conversation_id=eq.${conversationId}` }, () => {
                 queryClient.invalidateQueries({ queryKey: ['group-tasks-conv', conversationId] });
                 queryClient.invalidateQueries({ queryKey: ['commitments'] });

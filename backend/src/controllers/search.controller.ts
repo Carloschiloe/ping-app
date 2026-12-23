@@ -22,7 +22,7 @@ const searchResponseCacheEnabled = process.env.NODE_ENV !== 'test';
 const COMMITMENT_SELECT = `
     id, title, description, due_at, proposed_due_at, status, type, priority,
     expected_result, next_action, follow_up_at, rejection_reason,
-    owner_user_id, assigned_to_user_id, counterparty_contact_id, conversation_id, message_id, created_at,
+    owner_user_id, assigned_to_user_id, counterparty_contact_id, conversation_id, message_id, created_at, archived_at,
     owner:owner_user_id(id, full_name, email, avatar_url),
     assignee:assigned_to_user_id(id, full_name, email, avatar_url),
     counterparty:counterparty_contact_id(id, display_name, phone, email),
@@ -40,6 +40,8 @@ async function searchCommitmentsV2(userId: string, q: string, activeConversation
 
     const addAll = (rows: any[] | null | undefined) => {
         for (const row of rows || []) {
+            // Archived ones live only in their own list; here they looked open.
+            if (row.archived_at) continue;
             // A commitment without a conversation is still visible through
             // owner/assignee scope. Conversation-bound commitments require
             // membership in a live conversation; this also excludes rows
@@ -247,6 +249,7 @@ export const search = async (req: Request, res: Response): Promise<void> => {
                 .select('id, title, description, due_at, proposed_due_at, status, type, priority, expected_result, next_action, follow_up_at, rejection_reason, owner_user_id, assigned_to_user_id, counterparty_contact_id, conversation_id, message_id, created_at, owner:owner_user_id(id, full_name, email, avatar_url), assignee:assigned_to_user_id(id, full_name, email, avatar_url)')
                 .or(buildCommitmentVisibilityFilter(userId, participantProposalIds))
                 .in('conversation_id', matchingConversationIds)
+                .is('archived_at', null)
                 .limit(20);
             for (const row of byConversation || []) commitmentsById.set(row.id, row);
         }

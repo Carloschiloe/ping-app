@@ -31,6 +31,7 @@ export interface PendingMessage {
 // shows "No se envió", so the person decides to retry or discard it.
 const MAX_AUTO_ATTEMPTS = 5;
 
+/** Without «onSyncNow» it only shows the queue; the one that sends lives in navigation/index. */
 export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<SyncResult>) => {
     const [isConnected, setIsConnected] = useState<boolean | null>(true);
     const owner = useAuth().user?.id ?? null;
@@ -110,10 +111,10 @@ export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<Sync
             }
         }
 
-        if (toDelete.length > 0) {
-            store.change(prev => prev.filter(m => !toDelete.includes(m.id)));
-        }
         store.syncing = false;
+        // Always, even with nothing to remove: a message added meanwhile found
+        // the line busy, and this change is what sends it now.
+        store.change(prev => prev.filter(m => !toDelete.includes(m.id)));
     }, [queue, isConnected, onSyncNow, owner, setQueue]);
 
     // Auto-sync when connected
@@ -129,16 +130,6 @@ export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<Sync
         }
     }, [isConnected, queue, syncQueue]);
 
-    const addToQueue = useCallback((msg: Omit<PendingMessage, 'retryCount' | 'createdAt' | 'state'>) => {
-        const newMsg: PendingMessage = {
-            ...msg,
-            retryCount: 0,
-            createdAt: new Date().toISOString(),
-            state: 'pending',
-        };
-        if (owner && msg.userId === owner) setQueue(prev => [...prev, newMsg]);
-    }, [owner, setQueue]);
-
     const retryNow = useCallback((id: string) => {
         setQueue(prev => prev.map(item => item.id === id
             ? { ...item, state: 'pending', retryCount: 0, nextAttemptAt: null, lastError: null }
@@ -152,7 +143,6 @@ export const useOfflineSync = (onSyncNow?: (msg: PendingMessage) => Promise<Sync
     return {
         isConnected,
         queue,
-        addToQueue,
         syncQueue,
         retryNow,
         discard,

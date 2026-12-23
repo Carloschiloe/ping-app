@@ -88,7 +88,9 @@ export const rescheduleCommitmentExecutor: ToolExecutor = {
         // "propose" -- the new date is confirmed immediately.
         const hasRealCounterparty =
             (!!current.assigned_to_user_id && current.assigned_to_user_id !== context.actorUserId)
-            || !!current.counterparty_contact_id;
+            || !!current.counterparty_contact_id
+            // Given to the actor by someone else: that person has to agree.
+            || current.owner_user_id !== context.actorUserId;
 
         const status = normalizeCommitmentStatus(current.status);
         // editCommitment itself has no lifecycle-status guard (sección:

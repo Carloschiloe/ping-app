@@ -49,7 +49,7 @@ describe('hands-free voice', () => {
         const push = read('hooks/usePushNotifications.ts');
         expect(push).toContain("data?.kind === 'daily_summary' && typeof data?.spoken === 'string'");
         expect(push).toContain('if (briefing) openBriefing(navigationRef, briefing);');
-        expect(push).toContain('openPingNotice(navigationRef, launchData);');
+        expect(push).toContain('if (launch) attend(launch);');
         expect(push).toContain("new Set(['Call', 'IncomingCall'])");
         const screen = read('screens/AgentPreviewScreen.tsx');
         expect(screen).toContain('briefing={pendingBriefing}');

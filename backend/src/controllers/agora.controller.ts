@@ -177,7 +177,8 @@ export const stopRecording = async (req: Request, res: Response): Promise<void> 
 
     } catch (error: any) {
         console.error('[Agora Controller] stopRecording failed:', error);
-        res.status(500).json({ error: 'Unable to stop call recording' });
+        const statusCode = error instanceof AppError ? error.statusCode : 500;
+        res.status(statusCode).json({ error: statusCode === 500 ? 'Unable to stop call recording' : error.message });
     }
 };
 
@@ -267,7 +268,9 @@ export const notifyCall = async (req: Request, res: Response): Promise<void> => 
                 title: `${callIcon} Llamada entrante`,
                 body: group ? `${callerName} llama al grupo ${group.name}` : `${callerName} te está llamando`,
                 sound: 'default' as const,
-                priority: 'high',
+                priority: 'high' as const,
+                // A phone that was off must not ring for a call that already ended.
+                ttl: 45,
                 channelId: 'calls',
                 categoryId: 'incoming_call',
                 data: {
@@ -281,8 +284,12 @@ export const notifyCall = async (req: Request, res: Response): Promise<void> => 
                 },
             }));
 
-            const result = await NotificationService.sendPushNotifications(messages);
-            console.log('[notifyCall] Push result:', JSON.stringify(result));
+            try {
+                await NotificationService.sendPushNotifications(messages);
+            } catch {
+                // The notice service is down: phones with the app open still ring below.
+                console.warn('[notifyCall] Push delivery failed');
+            }
         }
 
         // 6. Supabase Realtime broadcast to each participant (instant signal when app is open)
@@ -306,7 +313,8 @@ export const notifyCall = async (req: Request, res: Response): Promise<void> => 
         res.status(200).json({ ok: true, notified: tokens.length, callId: callRecord?.id });
     } catch (error: any) {
         console.error('[Agora Controller] notifyCall failed:', error);
-        res.status(500).json({ error: 'Unable to notify call participants' });
+        const statusCode = error instanceof AppError ? error.statusCode : 500;
+        res.status(statusCode).json({ error: statusCode === 500 ? 'Unable to notify call participants' : error.message });
     }
 };
 

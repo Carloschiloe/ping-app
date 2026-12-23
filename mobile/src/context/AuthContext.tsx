@@ -7,6 +7,7 @@ import { clearOfflineMessageQueue } from '../utils/offlineQueueStorage';
 import { parseAuthRedirectUrl } from '../utils/authRedirect';
 import { clearPrivateFileReadCache } from '../lib/privateFiles';
 import { getDeviceTimeZone } from '../utils/timeZone';
+import { stopBriefingAlarm } from '../utils/briefingAlarm';
 import { sayHello } from '../utils/appTelemetry';
 import { setDrivingAccount } from '../utils/drivingAccount';
 
@@ -230,6 +231,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             setSession(session);
             setUser(session?.user ?? null);
             if (event === 'SIGNED_OUT') {
+                // The morning alarm says their name: it does not ring for the next person.
+                stopBriefingAlarm();
                 void clearOfflineMessageQueue().catch(() => {
                     console.warn('Unable to clear offline queue after sign-out');
                 });

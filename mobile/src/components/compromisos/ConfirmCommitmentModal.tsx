@@ -1,5 +1,8 @@
 import React from 'react';
 import { Modal, Pressable, View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { normalizeCommitmentStatus } from '../../utils/commitmentStatus';
 import { isCommitmentOverdue, isProposalDatePassed } from '../../utils/commitmentDisplay';
 import { colors } from '../../design/tokens';
 import { fonts } from '../../design/typography';
@@ -32,16 +35,21 @@ export function ConfirmCommitmentModal({ commitment, isPending, onCancel, onConf
     // propuesta" (aún no es un commitment) nunca se confunde con "confirmar
     // un commitment" (ya lo es, sólo falta esta transición de estado).
     const isProposalAccept = commitment?._isAgreementProposal === true;
-    const title = isProposalAccept ? '¿Aceptar propuesta?' : '¿Confirmar compromiso?';
+    // Someone asked to move it: what is being accepted is the new date.
+    const newDate = !isProposalAccept && normalizeCommitmentStatus(commitment?.status) === 'counter_proposal'
+        ? commitment?.proposed_due_at : null;
+    const title = isProposalAccept ? '¿Aceptar propuesta?' : newDate ? '¿Aceptar la nueva fecha?' : '¿Confirmar compromiso?';
     const bodyText = isProposalAccept
         ? 'Al aceptar, tu respuesta quedará registrada. El compromiso se activará una vez que todas las personas requeridas acepten.'
-        : 'Al confirmar, este compromiso quedará aceptado y activo.';
-    const confirmLabel = isProposalAccept ? 'Aceptar' : 'Confirmar';
+        : newDate
+            ? `Quedará para el ${format(new Date(newDate), "EEEE d 'de' MMMM, HH:mm", { locale: es })}.`
+            : 'Al confirmar, este compromiso quedará aceptado y activo.';
+    const confirmLabel = isProposalAccept || newDate ? 'Aceptar' : 'Confirmar';
     // isCommitmentOverdue ya excluye toda commitment_proposal (regla
     // principal) -- por eso isOverdueItem sólo puede ser true para un
     // commitment canónico. Para una proposal, la señal separada y honesta
     // es proposalDatePassed ("la fecha propuesta ya pasó", nunca "vencido").
-    const isOverdueItem = !!commitment && isCommitmentOverdue(commitment);
+    const isOverdueItem = !!commitment && !newDate && isCommitmentOverdue(commitment);
     const datePassed = isProposalAccept && isProposalDatePassed(commitment?.due_at);
 
     return (

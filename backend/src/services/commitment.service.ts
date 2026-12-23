@@ -264,12 +264,13 @@ export const acceptCommitment = async (userId: string, id: string) => {
     const data = await applyCommitmentTransition(userId, id, 'accept');
 
     console.log(`[Commitment Service] Commitment updated to accepted: ${data.id}`);
-    const userName = await getUserName(userId);
-    if (data.owner_user_id && data.owner_user_id !== userId) {
+    const recipient = otherParty(data, userId);
+    if (recipient) {
+        const userName = await getUserName(userId);
         await notifyUser(
-            data.owner_user_id,
+            recipient,
             'Tarea aceptada',
-            `${userName} acepto "${data.title}"`,
+            `${userName} aceptó "${data.title}"`,
             { type: 'commitment_accepted', commitmentId: data.id, conversationId: data.conversation_id }
         );
     }
@@ -280,12 +281,13 @@ export const acceptCommitment = async (userId: string, id: string) => {
 export const rejectCommitment = async (userId: string, id: string, reason?: string | null) => {
     const data = await applyCommitmentTransition(userId, id, 'reject', { reason: reason ?? null });
 
-    const userName = await getUserName(userId);
-    if (data.owner_user_id && data.owner_user_id !== userId) {
+    const recipient = otherParty(data, userId);
+    if (recipient) {
+        const userName = await getUserName(userId);
         await notifyUser(
-            data.owner_user_id,
+            recipient,
             'Tarea rechazada',
-            `${userName} rechazo "${data.title}"`,
+            `${userName} rechazó "${data.title}"`,
             { type: 'commitment_rejected', commitmentId: data.id, conversationId: data.conversation_id }
         );
     }
@@ -299,6 +301,18 @@ export const rejectCommitment = async (userId: string, id: string, reason?: stri
 export const counterProposeCommitment = async (userId: string, id: string, proposedDueAt: string) => {
     const data = await applyCommitmentTransition(userId, id, 'counter_propose', { newProposedDueAt: proposedDueAt });
 
+    // Nothing moves until the other person says yes, so they have to know.
+    // No chat id: the notice opens Hoy, where the answer button is.
+    const recipient = otherParty(data, userId);
+    if (recipient) {
+        const userName = await getUserName(userId);
+        await notifyUser(
+            recipient,
+            'Nueva fecha propuesta',
+            `${userName} propone otra fecha para "${data.title}". Ábrelo para responder.`,
+            { type: 'commitment_counter_proposed', commitmentId: data.id }
+        );
+    }
 
     return data;
 };
@@ -607,6 +621,7 @@ export const checkConflict = async (userId: string, dueAt: string, excludeId?: s
         .from('commitments')
         .select('id, title, due_at, type')
         .in('status', ['proposed', 'accepted', 'counter_proposal'])
+        .is('archived_at', null)
         .or(`owner_user_id.eq.${userId},assigned_to_user_id.eq.${userId}`)
         .gte('due_at', startRange)
         .lte('due_at', endRange);

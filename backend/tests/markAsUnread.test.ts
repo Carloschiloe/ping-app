@@ -135,7 +135,7 @@ describe('C-6: PATCH /conversations/:id/read limpia marked_unread_at incluso con
         // The read-receipts RPC is never invoked in this branch.
         expect(mock.getRpcCalls()).toEqual([]);
         // But the manual unread marker IS cleared via a direct, scoped update.
-        expect(mock.getUpdateCalls('conversation_participants')).toEqual([{ marked_unread_at: null }]);
+        expect(mock.getUpdateCalls('conversation_participants')).toEqual([{ marked_unread_at: null, last_read_at: expect.any(String) }]);
         expect(mock.getEqCalls('conversation_participants')).toEqual(
             expect.arrayContaining([['conversation_id', 'c1'], ['user_id', 'u1']])
         );

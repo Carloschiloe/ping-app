@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
+import { ownTopic } from '../../lib/realtimeChannels';
 import { apiClient } from '../client';
 import { useAuth } from '../../context/AuthContext';
 import { reconcileConfirmedMessage } from '../../utils/messageReconciliation';
@@ -81,7 +82,7 @@ export const useConversations = () => {
             }, 120);
         };
         const channel = supabase
-            .channel('conversations-list')
+            .channel(ownTopic('conversations-list'))
             .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
                 scheduleInvalidation();
             })
@@ -137,7 +138,7 @@ export const useConversationMessages = (conversationId: string, scrollToMessageI
             }, 120);
         };
         const channel = supabase
-            .channel(`messages-${conversationId}`)
+            .channel(ownTopic(`messages-${conversationId}`))
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` }, (payload) => {
                 const newMsg = normalizeRealtimeMessage(payload.new);
                 queryClient.setQueriesData({ queryKey: ['conversation-messages', conversationId] }, (oldData: any) => {
@@ -277,11 +278,11 @@ export const useSendConversationMessage = (conversationId: string) => {
         },
         onMutate: async (data) => {
             await queryClient.cancelQueries({ queryKey: ['conversation-messages', conversationId] });
-            const previousQueries = queryClient.getQueriesData({ queryKey: ['conversation-messages', conversationId] });
+            const temporaryId = `temp-${data.client_message_id || Date.now()}`;
 
-            if (previousQueries && previousQueries.length > 0) {
+            if (queryClient.getQueriesData({ queryKey: ['conversation-messages', conversationId] }).length > 0) {
                 const optimisticMsg = {
-                    id: `temp-${data.client_message_id || Date.now()}`,
+                    id: temporaryId,
                     client_message_id: data.client_message_id,
                     conversation_id: conversationId,
                     sender_id: user?.id,
@@ -329,14 +330,19 @@ export const useSendConversationMessage = (conversationId: string) => {
                 });
             }
 
-            return { previousQueries };
+            return { temporaryId };
         },
         onError: (_err, _newMessage, context: any) => {
-            if (context?.previousQueries) {
-                context.previousQueries.forEach(([key, data]: any) => {
-                    queryClient.setQueryData(key, data);
-                });
-            }
+            // Only its own bubble goes: putting back the whole earlier list
+            // would also erase what arrived or was sent meanwhile.
+            if (!context?.temporaryId) return;
+            queryClient.setQueriesData({ queryKey: ['conversation-messages', conversationId] }, (old: any) => (old?.pages ? {
+                ...old,
+                pages: old.pages.map((page: any) => ({
+                    ...page,
+                    messages: page.messages.filter((message: any) => message.id !== context.temporaryId),
+                })),
+            } : old));
         },
         onSuccess: (result: any) => {
             const confirmed = result?.message;

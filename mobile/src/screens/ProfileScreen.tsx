@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Alert, Share } from 'react-na
 import { CachedImage } from '../design/CachedImage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
+import { signOutHere } from '../utils/signOut';
 import { useAuth } from '../context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -69,7 +70,9 @@ export default function ProfileScreen() {
     const handleLogout = () => {
         Alert.alert('Cerrar sesión', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Salir', style: 'destructive', onPress: () => supabase.auth.signOut() },
+            { text: 'Salir', style: 'destructive', onPress: async () => {
+                if (!(await signOutHere())) Alert.alert('No se pudo cerrar la sesión', 'Revisa tu conexión e inténtalo de nuevo.');
+            } },
         ]);
     };
 

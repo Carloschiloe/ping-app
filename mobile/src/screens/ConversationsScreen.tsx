@@ -21,7 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useConversations, useGetOrCreateSelfConversation, useMarkConversationAsRead, useMarkConversationAsUnread, useToggleArchive, useCreateConversation } from '../api/queries';
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
+import { releaseChannel, takeChannel } from '../lib/realtimeChannels';
 import { Swipeable, GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
@@ -119,23 +119,26 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
         enabled: debouncedSearchQuery.length > 1,
     });
 
+    const userId = user?.id;
+    const presenceIds = rawConversations.slice(0, LIST_PRESENCE_CHANNEL_LIMIT).map((conv: any) => conv.id).join(',');
     const isGlobalSearchActive = debouncedSearchQuery.length > 1;
 
     React.useEffect(() => {
-        if (!rawConversations.length || !user) return;
+        // Not while a chat is open on top: it listens to its own line.
+        if (!presenceIds || !userId || !isFocused) return;
         // Typing previews are useful for the first visible conversations, but
         // a presence channel for every historical conversation multiplies
         // WebSocket/battery usage while the list is idle.
-        const channels = rawConversations.slice(0, LIST_PRESENCE_CHANNEL_LIMIT).map((conv: any) => {
-            const channel = supabase.channel(`presence-${conv.id}`, {
-                config: { presence: { key: user.id } },
+        const channels = presenceIds.split(',').map((id: string) => {
+            const channel = takeChannel(`presence-${id}`, {
+                config: { presence: { key: userId } },
             });
             channel
                 .on('presence', { event: 'sync' }, () => {
                     const state = channel.presenceState();
                     const active: { name: string, isRecording: boolean }[] = [];
                     Object.keys(state).forEach((key) => {
-                        if (key !== user.id) {
+                        if (key !== userId) {
                             const sessions: any[] = state[key];
                             const isTyping = sessions.some(s => s.typing === true);
                             const isRec = sessions.some(s => s.recording === true);
@@ -145,15 +148,15 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                             }
                         }
                     });
-                    setTypingUsers(prev => ({ ...prev, [conv.id]: active }));
+                    setTypingUsers(prev => ({ ...prev, [id]: active }));
                 })
                 .subscribe();
             return channel;
         });
         return () => {
-            channels.forEach((ch: any) => supabase.removeChannel(ch));
+            channels.forEach(releaseChannel);
         };
-    }, [rawConversations, user]);
+    }, [presenceIds, userId, isFocused]);
 
     const filteredConversations = React.useMemo(() => {
         return rawConversations.filter((c: any) => {

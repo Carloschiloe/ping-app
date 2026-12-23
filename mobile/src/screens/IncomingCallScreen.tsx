@@ -17,14 +17,16 @@ import { avatarGradient } from '../design/ScreenHeader';
 import { colors, radius, space } from '../design/tokens';
 import { fonts } from '../design/typography';
 import * as Haptics from 'expo-haptics';
-import { supabase } from '../lib/supabase';
+import { CommonActions } from '@react-navigation/native';
+import { releaseChannel, takeChannel } from '../lib/realtimeChannels';
+import { leaveActiveCall } from '../utils/activeCall';
 
 // Vibration pattern: ring-ring-ring
 const CALL_PATTERN = Platform.OS === 'android'
     ? [0, 800, 400, 800, 400, 800]
     : [0, 800, 400, 800];
 
-const GROUP_RING_MS = 45_000;
+const RING_MS = 45_000;
 
 const IncomingCallScreen = ({ route, navigation }: any) => {
     const { conversationId, callType = 'voice', callerName = 'Alguien', callerAvatar = null, callId = null, isGroup = false, groupName = null } = route.params;
@@ -36,6 +38,7 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
     const slideAnim = useRef(new Animated.Value(60)).current;
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const channelRef = useRef<any>(null); // Store channel in ref to use in methods
+    const accepting = useRef(false);
 
     const handleDecline = useCallback(async () => {
         Vibration.cancel();
@@ -57,12 +60,17 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
         navigation.goBack();
     }, [isGroup, navigation]);
 
-    // In a group nobody hangs up for me while the others talk: stop ringing alone.
+    // Stop ringing alone: in a group nobody hangs up for me, and between two
+    // the caller's goodbye can get lost (they ran out of battery or signal).
+    // Nobody is told «rejected»: another phone of mine may have answered.
     useEffect(() => {
-        if (!isGroup) return;
-        const timer = setTimeout(() => { void handleDecline(); }, GROUP_RING_MS);
+        const timer = setTimeout(() => {
+            if (accepting.current) return;
+            Vibration.cancel();
+            navigation.goBack();
+        }, RING_MS);
         return () => clearTimeout(timer);
-    }, [handleDecline, isGroup]);
+    }, [callId, conversationId, navigation]);
 
     useEffect(() => {
         // Vibrate in loop
@@ -94,7 +102,7 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
         pulseLoops.forEach((animation) => animation.start());
 
         // Listen for hangup from caller
-        const channel = supabase.channel(`call:${conversationId}`, {
+        const channel = takeChannel(`call:${conversationId}`, {
             config: { broadcast: { self: false } },
         });
 
@@ -111,13 +119,15 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
             entrance.stop();
             pulseLoops.forEach((animation) => animation.stop());
             if (channelRef.current) {
-                supabase.removeChannel(channelRef.current);
+                releaseChannel(channelRef.current);
                 channelRef.current = null;
             }
         };
     }, [conversationId, fadeAnim, slideAnim, pulseAnim, pulseAnim2, pulseAnim3, handleDecline]);
 
     const handleAccept = useCallback(async () => {
+        if (accepting.current) return;
+        accepting.current = true;
         Vibration.cancel();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
@@ -133,7 +143,9 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
             }
         }
 
-        navigation.replace('Call', {
+        // If I was in another call, I leave it: only one at a time.
+        await leaveActiveCall();
+        const params = {
             conversationId,
             isVideo,
             remoteUser: { full_name: callerName },
@@ -141,8 +153,12 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
             callId, // Pass it along
             isGroup,
             groupName,
+        };
+        navigation.dispatch((state: any) => {
+            const routes = state.routes.filter((r: any) => r.name !== 'Call' && r.key !== route.key);
+            return CommonActions.reset({ ...state, routes: [...routes, { name: 'Call', params }], index: routes.length });
         });
-    }, [callId, callerName, conversationId, groupName, isGroup, isVideo, navigation]);
+    }, [callId, callerName, conversationId, groupName, isGroup, isVideo, navigation, route.key]);
 
     const pulseOpacity1 = pulseAnim.interpolate({ inputRange: [1, 2.5], outputRange: [0.4, 0] });
     const pulseOpacity2 = pulseAnim2.interpolate({ inputRange: [1, 2.5], outputRange: [0.3, 0] });

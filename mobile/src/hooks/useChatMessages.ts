@@ -1,6 +1,8 @@
 import { useMemo, useEffect, useCallback, useRef } from 'react';
+import { Alert } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { ownTopic } from '../lib/realtimeChannels';
 import {
     useConversationMessages,
     useSendConversationMessage,
@@ -8,10 +10,10 @@ import {
     useMarkConversationAsRead,
     useUpdateMessageStatus
 } from '../api/queries';
-import { useOfflineSync, PendingMessage } from './useOfflineSync';
-import { classifySendFailure, createClientMessageId, isNetworkFailure, SyncResult } from '../utils/synchronization';
-import { apiClient, ApiError } from '../api/client';
-import { uploadPrivateMessageAttachment } from '../lib/privateFiles';
+import { useOfflineSync } from './useOfflineSync';
+import { classifySendFailure, createClientMessageId, type SyncResult } from '../utils/synchronization';
+import { enqueueOfflineMessage } from '../utils/offlineQueueStorage';
+import { ApiError } from '../api/client';
 import { hasConfirmedClientMessage } from '../utils/messageReconciliation';
 import { needsDeliveryReceipt, needsReadReceipt } from '../utils/messageReceipts';
 import { getDeviceTimeZone } from '../utils/timeZone';
@@ -19,53 +21,10 @@ import { resolveMessageMetadata } from '../utils/messageCompat';
 
 export function useChatMessages(conversationId: string, user: any, isFocused: boolean, scrollToMessageId?: string) {
     const queryClient = useQueryClient();
-    const senderId = user?.id;
 
-    // Sync Sender: tries to send a queued message via API
-    const syncSender = useCallback(async (msg: PendingMessage) => {
-        try {
-            if (!msg.userId || msg.userId !== senderId) {
-                return { state: 'rejected', error: 'El mensaje no pertenece a la cuenta activa.' } as SyncResult;
-            }
-            if (msg.attachment?.uploadState === 'unavailable') {
-                return {
-                    state: 'rejected',
-                    error: msg.lastError || 'El adjunto no quedó disponible para reintentar el envío.',
-                } as SyncResult;
-            }
-
-            let attachment = msg.attachment;
-            if (attachment?.localUri) {
-                attachment = await uploadPrivateMessageAttachment(
-                    msg.conversationId || '',
-                    attachment.localUri,
-                    attachment.mimeType,
-                    attachment.fileName,
-                    attachment.durationMs,
-                    msg.clientMessageId,
-                    msg.userId,
-                );
-            }
-
-            await apiClient.post(`/conversations/${msg.conversationId}/messages`, {
-                text: msg.text,
-                meta: msg.meta,
-                reply_to_id: msg.replyToId,
-                mentioned_user_id: msg.mentionedUserId,
-                client_message_id: msg.clientMessageId,
-                attachmentId: attachment?.attachmentId,
-                attachment: attachment?.attachmentId ? undefined : attachment,
-            }, {}, { expectedUserId: msg.userId });
-            return { state: 'confirmed' } as SyncResult;
-        } catch (error) {
-            return classifySendFailure(
-                error instanceof ApiError ? error.status : null,
-                error instanceof Error ? error.message : 'No se pudo confirmar el resultado del envío'
-            );
-        }
-    }, [senderId]);
-
-    const { isConnected, queue, addToQueue, retryNow, discard } = useOfflineSync(syncSender);
+    // Waiting messages are sent by the app itself (see navigation/index), also
+    // with no chat open; here they are only shown, retried or discarded.
+    const { isConnected, queue, retryNow, discard } = useOfflineSync();
 
     const {
         data: infiniteData,
@@ -79,7 +38,7 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
         isFetchingNextPage
     } = useConversationMessages(conversationId, scrollToMessageId);
 
-    const { mutate: mutateSend, isPending: isSendingMutation } = useSendConversationMessage(conversationId);
+    const { mutateAsync: sendNow, isPending: isSendingMutation } = useSendConversationMessage(conversationId);
     const { mutate: reactToMessage } = useReactToMessage(conversationId);
     const { mutate: markAsRead } = useMarkConversationAsRead(conversationId);
     const { mutate: updateMessageStatus } = useUpdateMessageStatus();
@@ -164,8 +123,8 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
         // Store known-offline messages immediately. There may be several
         // submissions in one millisecond, so use the same stable identity
         // for the local row and the eventual idempotent server request.
-        const enqueue = () => {
-            addToQueue({
+        const enqueue = (failure?: Exclude<SyncResult, { state: 'confirmed' }>) => {
+            const kept = enqueueOfflineMessage({
                 id: `offline-${clientMessageId}`,
                 conversationId,
                 userId: user?.id,
@@ -175,7 +134,10 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
                 mentionedUserId: data.mentioned_user_id,
                 attachment: dataWithTemporalContext.attachment,
                 clientMessageId,
+                ...failure && { state: failure.state, lastError: failure.error },
             });
+            // Links that carry a password are never stored on the phone.
+            if (!kept) Alert.alert('No se envió', 'Tu mensaje no pudo salir y no quedó guardado. Escríbelo de nuevo cuando tengas conexión.');
         };
         // Local attachments need an upload before the message can be sent.
         if (isConnected === false || dataWithTemporalContext.attachment?.localUri) {
@@ -183,24 +145,24 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
             return;
         }
 
-        mutateSend(dataWithTemporalContext, {
-            onError: (err: any) => {
-                const errorMessage = err?.message || '';
-                const isNetworkError =
-                    isNetworkFailure(errorMessage) ||
-                    !isConnected;
-
-                if (isNetworkError) enqueue();
-            }
+        // Attached to the promise itself: the callbacks of «mutate» are dropped
+        // when the chat closes or another message goes out, and with them the
+        // message was lost. Whatever the reason, it stays in the chat to retry.
+        sendNow(dataWithTemporalContext).catch((err: unknown) => {
+            const failure = classifySendFailure(
+                err instanceof ApiError ? err.status : null,
+                err instanceof Error ? err.message : '',
+            );
+            if (failure.state !== 'confirmed') enqueue(failure);
         });
-    }, [mutateSend, isConnected, addToQueue, conversationId, user]);
+    }, [sendNow, isConnected, conversationId, user]);
 
     // Realtime subscriptions
     useEffect(() => {
         if (!conversationId) return;
 
         const realtimeChannel = supabase
-            .channel(`realtime-${conversationId}`)
+            .channel(ownTopic(`realtime-${conversationId}`))
             .on('postgres_changes', {
                 event: 'UPDATE',
                 schema: 'public',
@@ -312,7 +274,7 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
             .subscribe();
 
         return () => {
-            realtimeChannel.unsubscribe();
+            void supabase.removeChannel(realtimeChannel);
         };
     }, [conversationId, queryClient]);
 

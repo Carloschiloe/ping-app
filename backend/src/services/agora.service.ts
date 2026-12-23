@@ -22,7 +22,8 @@ export const generateRtcToken = (channelName: string, userId: string): string =>
         throw new Error('AGORA_APP_ID or AGORA_APP_CERTIFICATE is missing');
     }
 
-    const expirationTimeInSeconds = 3600;
+    // Longer than any call: when it runs out, the call is cut.
+    const expirationTimeInSeconds = 6 * 3600;
     const currentTimestamp = Math.floor(Date.now() / 1000);
     const privilegeExpiredTs = currentTimestamp + expirationTimeInSeconds;
 

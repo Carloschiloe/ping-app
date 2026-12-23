@@ -35,6 +35,9 @@ export function useMeetingRecording(options: {
     const uploadDone = useRef<(() => void) | null>(null);
     const startedAtRef = useRef<string | null>(null);
     const askSeenRef = useRef(false);
+    // Each request has its own number: the timers of an earlier one (declined,
+    // then asked again) must not cancel the new one.
+    const attemptRef = useRef(0);
 
     const set = useCallback((next: MeetingState) => { stateRef.current = next; setState(next); }, []);
 
@@ -74,6 +77,7 @@ export function useMeetingRecording(options: {
                 // Tell the asking phone the question arrived, so it does not wait in silence.
                 void broadcast('meeting-asked', { callId });
                 callIdRef.current = callId;
+                const attempt = ++attemptRef.current;
                 set('asking');
                 const name = typeof payload?.name === 'string' && payload.name ? payload.name : remoteName;
                 void confirmAction({
@@ -99,7 +103,7 @@ export function useMeetingRecording(options: {
                             set('waiting');
                             // In a group someone may never answer: do not wait forever.
                             setTimeout(() => {
-                                if (stateRef.current === 'waiting' && callIdRef.current === callId) set('idle');
+                                if (stateRef.current === 'waiting' && attemptRef.current === attempt) set('idle');
                             }, 60_000);
                         }
                     } catch (error: any) {
@@ -153,6 +157,7 @@ export function useMeetingRecording(options: {
         }).then(async (ok) => {
             if (!ok) return;
             try {
+                const attempt = ++attemptRef.current;
                 set('waiting');
                 const result = await apiClient.post('/meetings/request', { conversationId });
                 callIdRef.current = result.callId;
@@ -164,7 +169,7 @@ export function useMeetingRecording(options: {
                     // The other phone says at once that it saw the question; if it
                     // does not, it never will (an older app, or it lost the line).
                     setTimeout(() => {
-                        if (stateRef.current !== 'waiting' || askSeenRef.current) return;
+                        if (stateRef.current !== 'waiting' || attemptRef.current !== attempt || askSeenRef.current) return;
                         set('idle');
                         apiClient.post(`/meetings/${result.callId}/decline`, {}).catch(() => undefined);
                         void notify({
@@ -174,8 +179,10 @@ export function useMeetingRecording(options: {
                         });
                     }, ASK_SEEN_WAIT_MS);
                     setTimeout(() => {
-                        if (stateRef.current !== 'waiting') return;
+                        if (stateRef.current !== 'waiting' || attemptRef.current !== attempt) return;
                         set('idle');
+                        // A late «sí» must not leave the other phone recording alone.
+                        apiClient.post(`/meetings/${result.callId}/decline`, {}).catch(() => undefined);
                         void notify({ title: 'Sin respuesta', message: isGroup ? 'Faltó que alguien del grupo aceptara. Para grabar tienen que aceptar todas las personas del grupo.' : `${remoteName} no respondió. Puede que su app todavía no tenga esta función.`, icon: 'alert-circle-outline' });
                     }, 60_000);
                 }
@@ -189,11 +196,19 @@ export function useMeetingRecording(options: {
     const reportUploaded = useCallback((startedAt?: string, seconds?: number, pieces?: MeetingPiece[] | null) => {
         const callId = callIdRef.current;
         if (!callId) return;
-        apiClient.post(`/meetings/${callId}/uploaded`, {
+        const body = {
             startedAt: startedAt || startedAtRef.current || new Date().toISOString(),
             seconds: Math.max(0, Math.round(seconds || 0)),
             pieces: pieces ?? null,
-        }).catch(() => undefined);
+        };
+        // Without this notice the audio is there but nobody summarises it.
+        void (async () => {
+            for (const wait of [0, 3_000, 10_000, 30_000]) {
+                if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+                try { await apiClient.post(`/meetings/${callId}/uploaded`, body); return; } catch { /* once more */ }
+            }
+            void notify({ title: 'No se pudo guardar la grabación', message: 'Esta vez no habrá resumen de la llamada.', icon: 'alert-circle-outline' });
+        })();
     }, []);
 
     /** Messages from the call page about the recording. */

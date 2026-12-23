@@ -125,6 +125,7 @@ export const checkDueCommitments = async () => {
                 .from('commitments')
                 .select('id, title, owner_user_id, due_at')
                 .in('status', ['accepted', 'in_progress'])
+                .is('archived_at', null)
                 .gte('due_at', startOfMinute.toISOString())
                 .lte('due_at', endOfMinute.toISOString());
 

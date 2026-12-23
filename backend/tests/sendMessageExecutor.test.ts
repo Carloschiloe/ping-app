@@ -14,6 +14,11 @@ vi.mock('../src/utils/authz', () => ({
     assertConversationParticipant: vi.fn(),
 }));
 
+vi.mock('../src/services/messageNotice.service', () => ({ notifyNewMessage: vi.fn() }));
+vi.mock('../src/services/accountSafety.service', () => ({ assertDirectChatNotBlocked: vi.fn() }));
+
+import { notifyNewMessage } from '../src/services/messageNotice.service';
+import { assertDirectChatNotBlocked } from '../src/services/accountSafety.service';
 import { sendMessageExecutor } from '../src/services/toolExecutors/sendMessageExecutor';
 import { persistUserMessage } from '../src/services/messagingApplication.service';
 import { assertConversationParticipant } from '../src/utils/authz';
@@ -27,6 +32,8 @@ function ctx() {
 }
 
 beforeEach(() => {
+    vi.mocked(notifyNewMessage).mockReset();
+    vi.mocked(assertDirectChatNotBlocked).mockReset();
     mockPersistUserMessage.mockReset();
     mockAssertConversationParticipant.mockReset().mockResolvedValue(undefined as any);
 });
@@ -96,5 +103,27 @@ describe('sendMessageExecutor — TOCTOU / idempotency / verification (M-4 secci
 
         await sendMessageExecutor.execute(ctx(), { conversationId: 'conv-1', content: 'llegaré tarde' });
         expect(mockPersistUserMessage).toHaveBeenCalledWith(expect.objectContaining({ content: 'llegaré tarde' }));
+    });
+});
+
+describe('what Vorian sends for someone behaves like a typed message', () => {
+    const saved = (idempotentReplay: boolean) => ({
+        message: { id: 'msg-1', conversation_id: 'conv-1', sender_id: 'actor-1', content: 'llego tarde' }, idempotentReplay,
+    }) as any;
+
+    it("tells the other person's phone, once", async () => {
+        mockPersistUserMessage.mockResolvedValueOnce(saved(false)).mockResolvedValueOnce(saved(true));
+        await sendMessageExecutor.execute(ctx(), { conversationId: 'conv-1', content: 'llego tarde' });
+        await sendMessageExecutor.execute(ctx(), { conversationId: 'conv-1', content: 'llego tarde' });
+        expect(notifyNewMessage).toHaveBeenCalledTimes(1);
+        expect(notifyNewMessage).toHaveBeenCalledWith('actor-1', 'conv-1', 'llego tarde');
+    });
+
+    it('sends nothing to a blocked chat', async () => {
+        vi.mocked(assertDirectChatNotBlocked).mockRejectedValueOnce(new AppError('This chat is blocked', 403));
+        const outcome = await sendMessageExecutor.execute(ctx(), { conversationId: 'conv-1', content: 'llego tarde' });
+        expect(outcome).toEqual({ status: 'failed_terminal', failureCode: 'not_authorized', verified: false });
+        expect(mockPersistUserMessage).not.toHaveBeenCalled();
+        expect(notifyNewMessage).not.toHaveBeenCalled();
     });
 });
