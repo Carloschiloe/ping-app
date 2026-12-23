@@ -721,6 +721,12 @@ export default function ChatScreen({ route }: ChatScreenProps) {
 
     // ─── Rendering ───────────────────────────────────────────────────────────
 
+    // Two neighbours from the same person, within three minutes and the same day.
+    const joined = (a: any, b: any) => !!a && !!b && a.sender_id === b.sender_id
+        && !resolveMessageMetadata(a)?.isSystem && !resolveMessageMetadata(b)?.isSystem
+        && Math.abs(new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) < 3 * 60_000
+        && formatDateDivider(a.created_at) === formatDateDivider(b.created_at);
+
     const renderMessage = React.useCallback(({ item, index }: { item: any; index: number }) => {
         const showDate = index === messages.length - 1 ||
             formatDateDivider(item.created_at) !== formatDateDivider(messages[index + 1]?.created_at);
@@ -736,6 +742,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     item={item}
                     user={user}
                     isGroup={!!isGroup}
+                    joinsAbove={joined(item, messages[index + 1])}
+                    joinsBelow={joined(item, messages[index - 1])}
                     isMultiSelecting={isMultiSelecting}
                     isSelected={selectedMessageIds.has(item.id)}
                     highlightedMsgId={highlightedMsgId}

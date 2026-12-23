@@ -128,7 +128,7 @@ export default function NewGroupScreen({ navigation }: any) {
                         </TouchableOpacity>
 
                         <View style={styles.groupNameContainer}>
-                            <Text style={styles.label}>NOMBRE DEL GRUPO</Text>
+                            <Text style={styles.label}>Nombre del grupo</Text>
                             <Glass style={styles.field} intensity={40}>
                                 <TextInput
                                     style={styles.input}
@@ -142,7 +142,7 @@ export default function NewGroupScreen({ navigation }: any) {
                         </View>
                     </View>
 
-                    <Text style={[styles.label, styles.inviteLabel]}>PERSONAS</Text>
+                    <Text style={[styles.label, styles.inviteLabel]}>Personas</Text>
                     <Glass style={[styles.field, styles.searchContainer]} intensity={40}>
                         <Ionicons name="search" size={17} color={colors.textFaint} />
                         <TextInput
@@ -267,7 +267,7 @@ const styles = themed(() => StyleSheet.create({
     avatar: {
         width: 44,
         height: 44,
-        borderRadius: 15,
+        borderRadius: 22,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 14,

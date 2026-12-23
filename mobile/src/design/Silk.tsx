@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 // Brushed-silver waves: broad satin bands that catch the light in the middle
 // and fall into shadow at their edges. Drawn once, scaled to fill the screen.
@@ -14,13 +14,13 @@ const BANDS = [
 const DARK = {
     base0: '#2A2D34', base1: '#14161A', base2: '#08090B', edge0: '#101115', shine: '#A3ABB8', edge1: '#0C0D10',
     bands: ['#6A7282', '#5A6272', '#4E5665'], blue: 0.22,
-    calm0: '#36455F', calm1: '#222D43', calm2: '#151D2E', calmBand: '#A9B8D3', calmGlow: 0.17,
+    calm0: '#17223A', calm1: '#0D1424', glowBlue: '#3B7BFA', glowBlueOn: 0.30, glowSilver: '#9FB6E0', glowSilverOn: 0.12,
 };
 // The same satin in daylight: silver paper with white folds.
 const LIGHT: typeof DARK = {
     base0: '#F6F9FD', base1: '#E4EBF6', base2: '#CFDAEB', edge0: '#D3DDEC', shine: '#FFFFFF', edge1: '#CBD6E7',
     bands: ['#EEF3FA', '#E7EEF8', '#E1E9F5'], blue: 0.12,
-    calm0: '#F1F5FB', calm1: '#E6ECF6', calm2: '#DBE4F1', calmBand: '#FFFFFF', calmGlow: 0.6,
+    calm0: '#F7F9FD', calm1: '#EEF2F9', glowBlue: '#6FA2FF', glowBlueOn: 0.22, glowSilver: '#B9C9E8', glowSilverOn: 0.28,
 };
 type Tone = typeof DARK;
 
@@ -31,7 +31,7 @@ const SWAY = [
     { duration: 15000, x: 30, y: -18 },
 ];
 
-// `calm` keeps the same waves, far softer, behind anything there is to read.
+// `calm` is behind anything there is to read: a clean page with two soft lights, no waves.
 export function Silk({ moving = false, calm = false, dark = true }: { moving?: boolean; calm?: boolean; dark?: boolean }) {
     const tone = dark ? DARK : LIGHT;
     if (calm) return <CalmSilk tone={tone} />;
@@ -52,23 +52,22 @@ function CalmSilk({ tone }: { tone: Tone }) {
     return (
         <Svg pointerEvents="none" style={StyleSheet.absoluteFill} viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
             <Defs>
-                <LinearGradient id="silk-calm-base" x1="0" y1="0" x2="0.4" y2="1">
+                <LinearGradient id="silk-calm-base" x1="0" y1="0" x2="0" y2="1">
                     <Stop offset="0" stopColor={tone.calm0} />
-                    <Stop offset="0.45" stopColor={tone.calm1} />
-                    <Stop offset="1" stopColor={tone.calm2} />
+                    <Stop offset="1" stopColor={tone.calm1} />
                 </LinearGradient>
-                {BANDS.map((band, i) => (
-                    <LinearGradient key={i} id={`silk-calm-band-${i}`} x1="0" y1="0" x2="0.15" y2="1">
-                        <Stop offset="0" stopColor={tone.calmBand} stopOpacity={0} />
-                        <Stop offset="0.5" stopColor={tone.calmBand} stopOpacity={tone.calmGlow} />
-                        <Stop offset="1" stopColor={tone.calmBand} stopOpacity={0} />
-                    </LinearGradient>
-                ))}
+                <RadialGradient id="silk-calm-blue" gradientUnits="userSpaceOnUse" cx="380" cy="-20" r="380">
+                    <Stop offset="0" stopColor={tone.glowBlue} stopOpacity={tone.glowBlueOn} />
+                    <Stop offset="1" stopColor={tone.glowBlue} stopOpacity={0} />
+                </RadialGradient>
+                <RadialGradient id="silk-calm-silver" gradientUnits="userSpaceOnUse" cx="0" cy="620" r="420">
+                    <Stop offset="0" stopColor={tone.glowSilver} stopOpacity={tone.glowSilverOn} />
+                    <Stop offset="1" stopColor={tone.glowSilver} stopOpacity={0} />
+                </RadialGradient>
             </Defs>
             <Rect x="0" y="0" width="400" height="860" fill="url(#silk-calm-base)" />
-            {BANDS.map((band, i) => (
-                <Path key={i} d={band.d} fill={`url(#silk-calm-band-${i})`} />
-            ))}
+            <Rect x="0" y="0" width="400" height="860" fill="url(#silk-calm-blue)" />
+            <Rect x="0" y="0" width="400" height="860" fill="url(#silk-calm-silver)" />
         </Svg>
     );
 }

@@ -586,7 +586,7 @@ export default function GroupTaskCard({
                                 style={[styles.menuItem, { borderBottomWidth: 1, borderBottomColor: colors.separator }]}
                                 onPress={() => { setShowActions(false); setShowClose(true); }}
                             >
-                                <Ionicons name="checkmark-done" size={24} color={colors.success} />
+                                <Ionicons name="checkmark-circle" size={24} color={colors.success} />
                                 <Text style={[styles.menuItemText]}>{isMeeting ? 'Se hizo' : 'Listo'}</Text>
                             </TouchableOpacity>
                         )}

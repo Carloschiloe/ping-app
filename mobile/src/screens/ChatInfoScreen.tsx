@@ -295,12 +295,10 @@ const styles = themed(() => StyleSheet.create({
     },
     avatarRing: {
         padding: 3,
-        borderRadius: radius.xl + 3,
-        borderWidth: 1.5,
-        borderColor: colors.accentBright,
+        borderRadius: radius.full,
         marginBottom: space.md,
     },
-    avatar: { width: AVATAR, height: AVATAR, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    avatar: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     avatarImage: { width: '100%', height: '100%' },
     initials: { fontFamily: fonts.bold, fontSize: 32, color: colors.onAccent },
     camera: {

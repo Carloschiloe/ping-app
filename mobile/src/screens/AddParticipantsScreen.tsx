@@ -152,7 +152,7 @@ const styles = themed(() => StyleSheet.create({
     bandLast: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.glassBorder },
     bandSeparator: { position: 'absolute', left: 78, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
     userRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingVertical: space.md },
-    avatar: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+    avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
     avatarText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarInk },
     userIdentity: { flex: 1, minWidth: 0 },
     nameText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },

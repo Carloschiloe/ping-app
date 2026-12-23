@@ -17,7 +17,7 @@ describe('M10 — Ping notices', () => {
         for (const column of ['assistant_daily_summary', 'assistant_overdue_notices']) {
             expect(profile).toContain(`saveChoice({ ${column}: `);
         }
-        expect(profile).toContain('label="AVISOS"');
+        expect(profile).toContain('label="Avisos"');
         // Any time and minute, and the days of the week.
         expect(profile).toContain('assistant_summary_hour: hour, assistant_summary_minute: minute');
         expect(profile).toContain('assistant_summary_days: next');

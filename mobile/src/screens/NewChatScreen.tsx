@@ -438,7 +438,7 @@ const styles = themed(() => StyleSheet.create({
     avatar: {
         width: 46,
         height: 46,
-        borderRadius: 16,
+        borderRadius: 23,
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 14,

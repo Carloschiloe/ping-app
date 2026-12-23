@@ -35,10 +35,8 @@ function TabButton({ name, label, focused, onPress }: { name: string; label: str
             accessibilityState={{ selected: focused }}
         >
             <View style={styles.iconWrap}>
-                <Animated.View style={[StyleSheet.absoluteFill, pill]}>
-                    <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.pill} />
-                </Animated.View>
-                <Ionicons name={focused ? active : idle} size={21} color={focused ? colors.onAccent : colors.textSoft} />
+                <Animated.View style={[StyleSheet.absoluteFill, styles.pill, pill]} />
+                <Ionicons name={focused ? active : idle} size={23} color={focused ? colors.accentBright : colors.textFaint} />
             </View>
             <Text style={[styles.label, focused && styles.labelActive]}>{label}</Text>
         </Pressable>
@@ -48,7 +46,7 @@ function TabButton({ name, label, focused, onPress }: { name: string; label: str
 // The first screen of each tab: the bar is always shown on them.
 const TAB_HOME_SCREENS = new Set(['ConversationsList', 'ProfileHome']);
 
-// Floating frosted bar with a blue pill under the active tab.
+// Floating bar; the active tab sits on a soft blue tint.
 export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarProps) {
     const insets = useSafeAreaInsets();
     const focusedOptions = state.routes[state.index];
@@ -90,11 +88,14 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
 
 const styles = themed(() => StyleSheet.create({
     fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-    wrap: { position: 'absolute', left: 16, right: 16 },
-    bar: { flexDirection: 'row', height: 66, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'space-around' },
+    wrap: {
+        position: 'absolute', left: 28, right: 28, borderRadius: radius.full,
+        shadowColor: colors.shadow, shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 6 },
+    },
+    bar: { flexDirection: 'row', height: 66, borderRadius: radius.full, alignItems: 'center', justifyContent: 'space-around' },
     tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
-    iconWrap: { width: 54, height: 32, alignItems: 'center', justifyContent: 'center' },
-    pill: { flex: 1, borderRadius: radius.md, shadowColor: colors.accent, shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
-    label: { fontFamily: fonts.semibold, fontSize: 11.5, color: colors.textFaint },
-    labelActive: { color: colors.text },
+    iconWrap: { width: 58, height: 32, alignItems: 'center', justifyContent: 'center' },
+    pill: { borderRadius: radius.full, backgroundColor: colors.accentTint },
+    label: { fontFamily: fonts.medium, fontSize: 11.5, color: colors.textFaint },
+    labelActive: { fontFamily: fonts.semibold, color: colors.accentBright },
 }));

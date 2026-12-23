@@ -121,8 +121,7 @@ describe('Chat bubbles', () => {
         expect(item).toContain('(isImage || isVideo) ? styles.bubbleVisual');
         expect(item).toContain('metaOnMedia ? styles.metaOverlay');
     });
-    it('ticks are large and reactions sit on the bubble edge', () => {
-        expect(item).toContain('const TICK_SIZE = 17;');
+    it('reactions sit on the bubble edge', () => {
         expect(item).toMatch(/reactionsContainer: \{[^}]*marginTop: -8/);
     });
 });

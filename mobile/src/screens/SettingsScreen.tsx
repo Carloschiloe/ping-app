@@ -320,12 +320,12 @@ export default function SettingsScreen() {
                     </Glass>
                 </TouchableOpacity>
                 <View>
-                    <Text style={type.overline}>PERFIL</Text>
+                    <Text style={type.overline}>Perfil</Text>
                     <Text style={styles.headerTitle}>Ajustes</Text>
                 </View>
             </View>
 
-            <Section order={0} label="APARIENCIA">
+            <Section order={0} label="Apariencia">
                 <View style={styles.looks} accessibilityRole="radiogroup">
                     {LOOKS.map(({ choice, name, icon }) => {
                         const selected = lookChoice() === choice;
@@ -350,7 +350,7 @@ export default function SettingsScreen() {
                 </Text>
             </Section>
 
-            <Section order={1} label="AVISOS">
+            <Section order={1} label="Avisos">
                 <Row icon="sunny-outline" title="Resumen del día" subtitle="Lo que tienes, a la hora y los días que elijas">
                     <Toggle value={dailySummaryEnabled} onValueChange={handleToggleDailySummary} />
                 </Row>
@@ -418,13 +418,13 @@ export default function SettingsScreen() {
                 </Row>
             </Section>
 
-            <Section order={2} label="PRIVACIDAD Y SEGURIDAD">
+            <Section order={2} label="Privacidad y seguridad">
                 {hasBiometricHw && (
                     <Row icon="finger-print-outline" title="Bloqueo con huella o rostro">
                         <Toggle value={biometricEnabled} onValueChange={handleToggleBiometric} />
                     </Row>
                 )}
-                <Row icon="checkmark-done-outline" title="Confirmaciones de lectura" divider={hasBiometricHw}>
+                <Row icon="eye-outline" title="Confirmaciones de lectura" divider={hasBiometricHw}>
                     <Toggle value={readReceiptsEnabled} onValueChange={handleToggleReadReceipts} />
                 </Row>
                 <Row icon="time-outline" title="Última vez en línea" divider>
@@ -433,7 +433,7 @@ export default function SettingsScreen() {
                 <Row divider icon="hand-left-outline" title="Personas bloqueadas" onPress={() => setBlockedVisible(true)} />
             </Section>
 
-            <Section order={3} label="VORIAN">
+            <Section order={3} label="Vorian">
                 <Row icon="ear-outline" title="Escuchar «Hola Vorian»" subtitle="Con la app abierta, di «Hola Vorian» para hablarle">
                     <Toggle value={wakeWordOn} onValueChange={handleToggleWakeWord} />
                 </Row>
@@ -447,12 +447,12 @@ export default function SettingsScreen() {
                 )}
             </Section>
 
-            <Section order={4} label="TUS DATOS">
+            <Section order={4} label="Tus datos">
                 <Row icon="download-outline" title="Descargar mis datos" subtitle={exportingData ? 'Preparando el archivo…' : 'Una copia de lo que guardaste en Vorian'} onPress={handleExportData} />
                 <Row divider danger icon="trash-outline" title="Eliminar mi cuenta" accessibilityLabel="Eliminar mi cuenta" onPress={() => setDeleteAccountVisible(true)} />
             </Section>
 
-            <Section order={5} label="AYUDA">
+            <Section order={5} label="Ayuda">
                 <Row icon="chatbox-ellipses-outline" title="Comentarios y sugerencias" subtitle="Cuéntanos qué mejorar" onPress={() => setFeedbackVisible(true)} />
                 <Row divider icon="document-lock-outline" title="Política de privacidad" onPress={() => openLegal('privacy')} />
                 <Row divider icon="document-text-outline" title="Términos de uso" onPress={() => openLegal('terms')} />

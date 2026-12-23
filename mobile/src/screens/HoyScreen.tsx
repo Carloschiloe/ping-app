@@ -790,7 +790,7 @@ export default function HoyScreen() {
                 )}
                 <View style={styles.headerTop}>
                     <View style={{ flex: 1 }}>
-                        {!isSideView && <Text style={type.overline} numberOfLines={1}>{todayLabel.toUpperCase()}</Text>}
+                        {!isSideView && <Text style={type.overline} numberOfLines={1}>{todayLabel}</Text>}
                         <Text style={isSideView ? styles.sideTitle : styles.headerTitle}>
                             {isSideView ? 'Terminados y cancelados' : 'Pendientes'}
                         </Text>
@@ -861,7 +861,7 @@ export default function HoyScreen() {
                                 accessibilityState={{ selected: view === v }}
                             >
                                 {view === v && (
-                                    <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, styles.segmentPill]} />
+                                    <View style={[StyleSheet.absoluteFill, styles.segmentPill]} />
                                 )}
                                 <Text style={[styles.segmentText, view === v && styles.segmentTextActive]}>{notLoaded ? label : `${label} · ${count}`}</Text>
                             </TouchableOpacity>
@@ -993,19 +993,19 @@ const styles = themed(() => StyleSheet.create({
     orbBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     iconBtn: {
         width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: colors.glassDim, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder,
+        backgroundColor: colors.glassDim,
     },
-    iconBtnActive: { backgroundColor: colors.accentTint, borderColor: colors.accent },
+    iconBtnActive: { backgroundColor: colors.accentTint },
     searchBar: {
         flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md + 2, height: 42,
         borderRadius: radius.full, gap: space.sm,
     },
     searchInput: { fontFamily: fonts.regular, flex: 1, fontSize: 15, color: colors.text, paddingVertical: 0 },
-    segmentContainer: { flexDirection: 'row', borderRadius: radius.full, padding: 4 },
+    segmentContainer: { flexDirection: 'row', borderRadius: radius.full, padding: 4, borderWidth: 0 },
     segmentBtn: { flex: 1, paddingVertical: 9, alignItems: 'center', borderRadius: radius.full, overflow: 'hidden' },
-    segmentPill: { borderRadius: radius.full },
+    segmentPill: { borderRadius: radius.full, backgroundColor: colors.segmentOn },
     segmentText: { fontSize: 14, fontFamily: fonts.semibold, color: colors.textSoft },
-    segmentTextActive: { color: colors.onAccent },
+    segmentTextActive: { color: colors.text },
     backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
     backText: { fontSize: 14, fontFamily: fonts.semibold },
     weekStrip: { paddingHorizontal: 12, paddingTop: 4 },
@@ -1059,7 +1059,7 @@ const styles = themed(() => StyleSheet.create({
     quickFilters: { flexDirection: 'row', gap: 8, paddingTop: space.md, paddingHorizontal: space.xl },
     personChip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: 180 },
     personRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10 },
-    personAvatar: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    personAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
     personInitial: { fontFamily: fonts.bold, fontSize: 15, color: colors.avatarInk },
     personName: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text },
     personCount: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textFaint },

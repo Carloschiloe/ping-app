@@ -1,46 +1,36 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { colors } from '../../design/tokens';
+import { View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { colors, gradients, night } from '../../design/tokens';
 
 export type DeliveryState = 'sent' | 'delivered' | 'read';
 
 interface DeliveryTicksProps {
     state: DeliveryState;
-    // On top of a photo the ticks are white so they read over any picture.
+    // On top of a photo the mark is white so it reads over any picture.
     onMedia?: boolean;
     // In the chat list, outside any bubble.
     onList?: boolean;
 }
 
-// One tick = sent, two ticks = delivered, two bright ticks = read. Each tick is
-// a short thick "L" turned 45 degrees, so the marks stay crisp at any size.
+// One small round mark instead of the usual double tick: an empty ring = sent,
+// a ring with a check = delivered, a full disc with a check = read.
 export function DeliveryTicks({ state, onMedia = false, onList = false }: DeliveryTicksProps) {
-    const color = onList ? (state === 'read' ? colors.listTickRead : colors.listTick)
-        : state === 'read' ? colors.readTick : onMedia ? colors.onAccent : colors.onAccentSoft;
-    const tick = <View style={[styles.tick, { borderColor: color }]} />;
+    const read = state === 'read';
+    const color = onList ? (read ? colors.listTickRead : colors.listTick)
+        : read || onMedia ? colors.onAccent : colors.onAccentSoft;
+    // On the full disc the check shows what is behind it.
+    const check = !read ? color : onList ? colors.ink : onMedia ? night.ink : gradients.bubbleMe[1];
     return (
-        <View
-            style={[styles.wrap, state === 'sent' && styles.wrapSingle]}
-            accessibilityLabel={state === 'read' ? 'Leído' : state === 'delivered' ? 'Entregado' : 'Enviado'}
-        >
-            {tick}
-            {state !== 'sent' && <View style={styles.second}>{tick}</View>}
+        <View accessible accessibilityLabel={read ? 'Leído' : state === 'delivered' ? 'Entregado' : 'Enviado'}>
+            <Svg width={SIZE} height={SIZE} viewBox="0 0 14 14">
+                <Circle cx={7} cy={7} r={read ? 6.6 : 6} stroke={color} strokeWidth={read ? 0 : 1.2} fill={read ? color : 'none'} />
+                {state !== 'sent' && (
+                    <Path d="M4.3 7.3 L6.2 9.1 L9.7 5.1" stroke={check} strokeWidth={read ? 1.5 : 1.25} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                )}
+            </Svg>
         </View>
     );
 }
 
-const styles = StyleSheet.create({
-    wrap: { width: 20, height: 14, justifyContent: 'center' },
-    wrapSingle: { width: 13 },
-    tick: {
-        width: 6,
-        height: 11,
-        borderRightWidth: 2.2,
-        borderBottomWidth: 2.2,
-        borderBottomRightRadius: 1.5,
-        transform: [{ rotate: '45deg' }],
-        marginLeft: 3,
-        marginTop: -3,
-    },
-    second: { position: 'absolute', left: 6, top: 0, bottom: 0, justifyContent: 'center' },
-});
+const SIZE = 14;

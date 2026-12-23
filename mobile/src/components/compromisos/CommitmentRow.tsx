@@ -489,7 +489,7 @@ const styles = themed(() => StyleSheet.create({
     },
     lead: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
     check: {
-        width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.silver,
+        width: 26, height: 26, borderRadius: 13, borderWidth: 1.6, borderColor: colors.textFaint,
         alignItems: 'center', justifyContent: 'center',
     },
     checkLate: { borderColor: colors.danger },

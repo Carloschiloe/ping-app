@@ -126,7 +126,7 @@ export default function ProfileScreen() {
         >
             <View style={styles.header}>
                 <View>
-                    <Text style={type.overline}>TU CUENTA</Text>
+                    <Text style={type.overline}>Tu cuenta</Text>
                     <Text style={styles.headerTitle}>Perfil</Text>
                 </View>
                 <TouchableOpacity onPress={openSettings} accessibilityLabel="Abrir ajustes" hitSlop={10}>
@@ -268,15 +268,13 @@ const styles = themed(() => StyleSheet.create({
     },
     avatarRing: {
         padding: 3,
-        borderRadius: radius.xl + 3,
-        borderWidth: 1.5,
-        borderColor: colors.accentBright,
+        borderRadius: radius.full,
         marginBottom: space.md,
     },
     avatar: {
         width: AVATAR,
         height: AVATAR,
-        borderRadius: radius.xl,
+        borderRadius: AVATAR / 2,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',

@@ -8,18 +8,18 @@ export const night = {
     ink: '#08090B',
     glassTint: 'rgba(14,20,34,0.50)',
     // The conversation list: a thin veil that lets the waves show through.
-    glassTintLight: 'rgba(14,20,34,0.36)',
+    glassTintLight: 'rgba(150,174,220,0.11)',
     // Controls that sit on the waves (filters, secondary buttons): dark enough
     // that their labels always read.
-    glassDim: 'rgba(10,12,18,0.50)',
+    glassDim: 'rgba(150,174,220,0.12)',
     // Where real blur isn't available the glass turns almost solid.
     glassFallback: 'rgba(26,28,34,0.94)',
-    glassBorder: 'rgba(255,255,255,0.16)',
+    glassBorder: 'rgba(255,255,255,0.09)',
     glassPressed: 'rgba(255,255,255,0.08)',
     glassRaised: 'rgba(255,255,255,0.10)',
     separator: 'rgba(255,255,255,0.07)',
     // The tab bar: solid, so the list never shows through it.
-    tabBar: 'rgba(32,42,62,0.98)',
+    tabBar: 'rgba(27,37,58,0.98)',
     // Menus and sheets that float over content: a soft graphite, solid
     // enough to read but lighter than the screen behind it.
     surfaceSolid: 'rgba(50,54,64,0.97)',
@@ -28,8 +28,8 @@ export const night = {
 
     // Inside a conversation the waves sit behind a light veil, so the
     // messages stay the main thing on screen.
-    chatVeil: 'rgba(10,14,24,0.22)',
-    bubbleThem: 'rgba(44,54,74,0.88)',
+    chatVeil: 'rgba(10,14,24,0)',
+    bubbleThem: 'rgba(38,49,73,0.97)',
 
     text: '#F4F6F9',
     textSoft: 'rgba(244,246,249,0.88)',
@@ -63,40 +63,42 @@ export const night = {
     brandMicrosoft: '#00A4EF',
 
     // Initials over an avatar's metallic tones.
-    avatarInk: '#D3D8E0',
-    avatarIcon: '#7DB2FF',
+    avatarInk: '#FFFFFF',
+    avatarIcon: '#FFFFFF',
     // A letter or icon on one of the pale tints above.
     onTint: '#FFFFFF',
     // Behind white text that sits on a photo: always dark.
     mediaVeil: 'rgba(14,20,34,0.50)',
     shadow: '#08090B',
     switchThumb: '#D3D8E0',
-    // Ticks on a list, outside a blue bubble.
+    // The chosen half of a two-way switch.
+    segmentOn: 'rgba(150,174,220,0.24)',
+    // Delivery marks on a list, outside a blue bubble.
     listTick: 'rgba(255,255,255,0.74)',
-    listTickRead: '#9BE7FF',
+    listTickRead: '#7DB2FF',
 };
 
 export type Palette = typeof night;
 
 // The light look: soft silver paper, white glass, navy text, the same blue.
 export const day: Palette = {
-    ink: '#E8EDF6',
+    ink: '#F4F7FC',
     glassTint: 'rgba(250,252,255,0.80)',
-    glassTintLight: 'rgba(255,255,255,0.74)',
-    glassDim: 'rgba(255,255,255,0.80)',
+    glassTintLight: 'rgba(255,255,255,0.92)',
+    glassDim: 'rgba(40,66,112,0.07)',
     glassFallback: 'rgba(250,252,255,0.97)',
-    glassBorder: 'rgba(28,48,84,0.15)',
+    glassBorder: 'rgba(28,48,84,0.08)',
     glassPressed: 'rgba(28,48,84,0.07)',
     glassRaised: 'rgba(40,66,112,0.09)',
-    separator: 'rgba(28,48,84,0.11)',
+    separator: 'rgba(28,48,84,0.07)',
     tabBar: 'rgba(255,255,255,0.98)',
     surfaceSolid: 'rgba(248,250,254,0.99)',
     glassEdge: 'rgba(255,255,255,0.95)',
 
-    chatVeil: 'rgba(222,231,244,0.45)',
-    bubbleThem: 'rgba(255,255,255,0.97)',
+    chatVeil: 'rgba(222,231,244,0)',
+    bubbleThem: 'rgba(255,255,255,1)',
 
-    text: '#14223C',
+    text: '#0F1B33',
     textSoft: 'rgba(20,34,60,0.84)',
     textFaint: 'rgba(20,34,60,0.70)',
     silver: '#4C5D7B',
@@ -129,19 +131,20 @@ export const day: Palette = {
     mediaVeil: 'rgba(14,20,34,0.55)',
     shadow: '#3B4F74',
     switchThumb: '#FFFFFF',
-    listTick: 'rgba(20,34,60,0.55)',
-    listTickRead: '#1B6FD0',
+    segmentOn: '#FFFFFF',
+    listTick: 'rgba(20,34,60,0.45)',
+    listTickRead: '#2F6BF2',
 };
 
 type Pair = readonly [string, string];
 type Trio = readonly [string, string, string];
 
 export const nightGradients = {
-    accent: ['#5B9BFF', '#2563EB'] as Pair,
-    // My messages: a steel blue, so the bright one is left for what you tap.
-    bubbleMe: ['#3D63A3', '#2C4B82'] as Pair,
+    accent: ['#3B7BFA', '#2F6BF2'] as Pair,
+    // My messages: the brand's blue, almost flat.
+    bubbleMe: ['#2F68EC', '#2A5FE0'] as Pair,
     // The list melts away before it reaches the tab bar.
-    tabFade: ['rgba(21,29,46,0)', 'rgba(21,29,46,0.94)', 'rgba(21,29,46,1)'] as Trio,
+    tabFade: ['rgba(13,20,36,0)', 'rgba(13,20,36,0.92)', 'rgba(13,20,36,1)'] as Trio,
     // Sheets: light graphite at the top falling into a deeper one.
     sheet: ['rgba(70,76,92,0.98)', 'rgba(36,40,50,0.98)'] as Pair,
     sheetGlow: ['rgba(91,155,255,0.20)', 'rgba(91,155,255,0)'] as Pair,
@@ -150,33 +153,33 @@ export const nightGradients = {
     fieldSheen: ['rgba(255,255,255,0.11)', 'rgba(255,255,255,0.05)'] as Pair,
     // Over a cover photo: light at the top, darker where the name sits.
     coverShade: ['rgba(8,9,11,0.15)', 'rgba(8,9,11,0.80)'] as Pair,
-    // Avatars without a photo: cool metallic tones.
+    // Avatars without a photo: clear, cool tones.
     avatar: [
-        ['#4A5263', '#262B35'],
-        ['#50545C', '#2A2C31'],
-        ['#3A4A66', '#1E2738'],
-        ['#4B5059', '#272A30'],
-        ['#40505F', '#222A33'],
-        ['#585C65', '#2E3036'],
+        ['#4A6FC4', '#3856A6'],
+        ['#6A63C0', '#514A9F'],
+        ['#2F7FA8', '#23658A'],
+        ['#5A7396', '#43597A'],
+        ['#2C8583', '#216A6B'],
+        ['#7C6AA8', '#61528B'],
     ] as readonly Pair[],
 };
 
 export const dayGradients: typeof nightGradients = {
-    accent: ['#5B9BFF', '#2563EB'],
-    bubbleMe: ['#426FBB', '#315896'],
-    tabFade: ['rgba(219,228,241,0)', 'rgba(219,228,241,0.94)', 'rgba(219,228,241,1)'],
+    accent: ['#3B7BFA', '#2F6BF2'],
+    bubbleMe: ['#2F68EC', '#2A5FE0'],
+    tabFade: ['rgba(238,242,249,0)', 'rgba(238,242,249,0.92)', 'rgba(238,242,249,1)'],
     sheet: ['rgba(255,255,255,0.99)', 'rgba(236,241,249,0.99)'],
     sheetGlow: ['rgba(91,155,255,0.12)', 'rgba(91,155,255,0)'],
     cardSheen: ['rgba(255,255,255,0.80)', 'rgba(255,255,255,0.48)'],
     fieldSheen: ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.72)'],
     coverShade: ['rgba(8,9,11,0.15)', 'rgba(8,9,11,0.80)'],
     avatar: [
-        ['#7A91BC', '#566D96'],
-        ['#7F90AC', '#5B6B87'],
-        ['#6A8AC2', '#4A6799'],
-        ['#7489A6', '#526783'],
-        ['#658BA8', '#476A85'],
-        ['#8590B4', '#616B8E'],
+        ['#5C86E6', '#4169CB'],
+        ['#8078DC', '#625AC0'],
+        ['#3D97C4', '#2C7AA5'],
+        ['#6F8BB3', '#536E96'],
+        ['#3A9D9A', '#2A7F7E'],
+        ['#9580C6', '#7764A9'],
     ],
 };
 

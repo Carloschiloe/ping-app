@@ -395,7 +395,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
         transform: [{ scale: interpolate(scrollY.value, [0, 90], [1, 0.74], Extrapolation.CLAMP) }],
     }));
     const listPaddingBottom = Math.max(insets.bottom, 12) + TAB_BAR_CLEARANCE;
-    const todayLabel = format(new Date(), 'EEEE d MMM', { locale: es }).replace('.', '').toUpperCase();
+    const todayLabel = format(new Date(), 'EEEE d MMM', { locale: es }).replace('.', '').replace(/^./, (c) => c.toUpperCase());
 
     const emptyStateCopy = EMPTY_STATE_COPY[filter];
 
@@ -418,18 +418,18 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                                 accessibilityRole="button"
                                 accessibilityLabel="Modo conducir"
                             >
-                                <Glass style={styles.iconButton}>
+                                <View style={styles.iconButton}>
                                     <Ionicons name="car-sport-outline" size={21} color={colors.text} />
-                                </Glass>
+                                </View>
                             </Pressable>
                             <Pressable
                                 onPress={() => { Haptics.selectionAsync(); handleOpenCreateSheet(); }}
                                 accessibilityRole="button"
                                 accessibilityLabel="Crear nuevo chat o grupo"
                             >
-                                <Glass style={styles.iconButton}>
-                                    <Ionicons name="add" size={22} color={colors.text} />
-                                </Glass>
+                                <View style={styles.iconButton}>
+                                    <Ionicons name="add" size={24} color={colors.text} />
+                                </View>
                             </Pressable>
                             <Pressable
                                 style={styles.orbButton}
@@ -441,7 +441,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                             </Pressable>
                         </View>
                     </View>
-                    <Glass style={styles.searchBar}>
+                    <View style={styles.searchBar}>
                         <Ionicons name="search" size={17} color={colors.textFaint} />
                         <TextInput
                             style={styles.searchInput}
@@ -462,7 +462,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                                 <Ionicons name="close-circle" size={18} color={colors.textFaint} />
                             </TouchableOpacity>
                         )}
-                    </Glass>
+                    </View>
                 </View>
 
                 {isLoading ? (
@@ -620,16 +620,9 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     );
 }
 
-// One slice of the frosted card that holds the conversation list. Slices
-// stack edge to edge, so the first and last round the card's corners.
-function RowCard({ first, last, entering, children }: { first: boolean; last: boolean; entering?: any; children: React.ReactNode }) {
-    return (
-        <Reanimated.View entering={entering} style={[first && styles.bandFirst, last && styles.bandLast]}>
-            <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} intensity={22} tint={colors.glassTintLight} />
-            {children}
-            {!last && <View pointerEvents="none" style={styles.bandSeparator} />}
-        </Reanimated.View>
-    );
+// One conversation, straight on the page: no frame and no lines between them.
+function RowCard({ entering, children }: { first: boolean; last: boolean; entering?: any; children: React.ReactNode }) {
+    return <Reanimated.View entering={entering}>{children}</Reanimated.View>;
 }
 
 function FilterChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
@@ -642,9 +635,9 @@ function FilterChip({ label, active, onPress }: { label: string; active: boolean
             hitSlop={{ top: 8, bottom: 8 }}
         >
             {active ? (
-                <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.chip, styles.chipActive]}>
+                <View style={[styles.chip, styles.chipActive]}>
                     <Text style={[styles.chipText, styles.chipTextActive]}>{label}</Text>
-                </LinearGradient>
+                </View>
             ) : (
                 <View style={[styles.chip, styles.chipIdle]}>
                     <Text style={styles.chipText}>{label}</Text>
@@ -686,10 +679,6 @@ function ConversationSkeleton() {
 
 const styles = themed(() => StyleSheet.create({
     container: { flex: 1 },
-    bandGlass: { borderWidth: 0 },
-    bandFirst: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder },
-    bandLast: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.glassBorder },
-    bandSeparator: { position: 'absolute', left: 86, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
     header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingHorizontal: space.xl, paddingBottom: space.md },
     headerGlass: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth },
     headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: space.lg },
@@ -697,26 +686,26 @@ const styles = themed(() => StyleSheet.create({
     // With large text the title gives way, never the buttons.
     headerTitles: { flexShrink: 1, marginRight: space.sm },
     headerActions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingBottom: 4 },
-    iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    iconButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.glassDim, alignItems: 'center', justifyContent: 'center' },
     orbButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.md, paddingHorizontal: 14, height: 46, gap: 10 },
+    searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.full, paddingHorizontal: space.lg, height: 46, gap: 10, backgroundColor: colors.glassDim },
     searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text },
     archivedHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: space.lg, marginBottom: space.xs },
     archivedTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
     archivedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52 },
     archivedText: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.textFaint },
     filterBar: { flexDirection: 'row', paddingHorizontal: space.xl, paddingTop: space.xs, paddingBottom: space.md, gap: space.sm },
-    chip: { paddingHorizontal: 13, height: 30, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-    chipIdle: { backgroundColor: colors.glassDim, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },
-    chipActive: { shadowColor: colors.accent, shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 6 },
+    chip: { paddingHorizontal: 15, height: 34, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+    chipIdle: { backgroundColor: colors.glassDim },
+    chipActive: { backgroundColor: colors.accentTint },
     chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSoft },
-    chipTextActive: { fontFamily: fonts.bold, color: colors.onAccent },
+    chipTextActive: { color: colors.accentBright },
     swipeAction: { height: '100%', backgroundColor: colors.glassRaised },
     swipeActionButton: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     swipeActionLabel: { fontFamily: fonts.semibold, color: colors.textSoft, fontSize: 11, marginTop: 4 },
     loadingContainer: { flex: 1, paddingTop: space.md },
     skeletonRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingVertical: space.md },
-    skeletonAvatar: { width: 52, height: 52, borderRadius: 18, backgroundColor: colors.glassRaised, marginRight: 14 },
+    skeletonAvatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.glassRaised, marginRight: 14 },
     skeletonInfo: { flex: 1 },
     skeletonLine: { height: 11, borderRadius: 6, backgroundColor: colors.glassRaised },
     empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 90, paddingHorizontal: space.xxl },
@@ -736,7 +725,7 @@ const styles = themed(() => StyleSheet.create({
     resultCard: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingVertical: space.md },
     resultIcon: { marginRight: 14 },
     resultIconInner: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentTint },
-    resultAvatar: { width: 38, height: 38, borderRadius: 13 },
+    resultAvatar: { width: 38, height: 38, borderRadius: 19 },
     resultInfo: { flex: 1, marginRight: space.md },
     resultText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     resultTextHighlight: { fontFamily: fonts.extrabold, color: colors.accentBright },
