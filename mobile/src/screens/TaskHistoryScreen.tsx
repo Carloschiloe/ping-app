@@ -60,7 +60,7 @@ export default function TaskHistoryScreen() {
     const { user } = useAuth();
     const { conversationId, isGroup, title } = route.params;
 
-    const { data: items = [], isLoading } = useConversationGroupTasks(conversationId);
+    const { data: items = [], isLoading, isError, refetch } = useConversationGroupTasks(conversationId);
 
     const [outcome, setOutcome] = useState<Outcome | null>(null);
     const [kind, setKind] = useState<KindFilter>('all');
@@ -169,7 +169,7 @@ export default function TaskHistoryScreen() {
     }, [scoped, outcome]);
 
     const chip = (active: boolean, label: string, onPress: () => void, key: string) => (
-        <TouchableOpacity key={key} style={[styles.chip, !active && styles.chipIdle]} onPress={onPress} accessibilityState={{ selected: active }}>
+        <TouchableOpacity key={key} style={[styles.chip, !active && styles.chipIdle]} onPress={onPress} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityState={{ selected: active }}>
             {active && <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
             <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>{label}</Text>
         </TouchableOpacity>
@@ -202,7 +202,7 @@ export default function TaskHistoryScreen() {
                             >
                                 <Ionicons name={tile.icon} size={18} color={tile.tone} />
                                 <Text style={styles.tileCount}>{tileCount(tile.key)}</Text>
-                                <Text style={styles.tileLabel} numberOfLines={1}>{tile.label}</Text>
+                                <Text style={styles.tileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{tile.label}</Text>
                             </TouchableOpacity>
                         );
                     })}
@@ -262,7 +262,7 @@ export default function TaskHistoryScreen() {
                     <Text style={styles.dateMonth}>{when ? format(when, 'MMM', { locale: es }).replace('.', '') : ''}</Text>
                 </View>
                 <View style={styles.rowBody}>
-                    <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
+                    <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
                     <Text style={styles.rowMeta} numberOfLines={1}>{meta}</Text>
                 </View>
                 <View style={[styles.pill, { backgroundColor: tile.tint }]}>
@@ -279,6 +279,16 @@ export default function TaskHistoryScreen() {
             {isLoading ? (
                 <View style={styles.loadingWrap}>
                     <ActivityIndicator size="small" color={colors.accentBright} />
+                </View>
+            ) : isError && !items.length ? (
+                <View style={styles.emptyWrap}>
+                    <View style={styles.emptyIcon}>
+                        <Ionicons name="cloud-offline-outline" size={30} color={colors.accentBright} />
+                    </View>
+                    <Text style={styles.emptyText}>No se pudieron cargar</Text>
+                    <TouchableOpacity onPress={() => void refetch()} hitSlop={12} accessibilityRole="button">
+                        <Text style={styles.retry}>Reintentar</Text>
+                    </TouchableOpacity>
                 </View>
             ) : (
                 <SectionList
@@ -391,5 +401,6 @@ const styles = StyleSheet.create({
         backgroundColor: colors.accentTint,
     },
     emptyText: { ...type.headline, marginTop: space.md },
+    retry: { fontFamily: fonts.semibold, fontSize: 15, color: colors.accentBright, marginTop: space.md },
     emptySubtext: { ...type.caption, color: colors.textFaint, marginTop: 4, textAlign: 'center' },
 });

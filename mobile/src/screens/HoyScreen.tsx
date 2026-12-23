@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity, StatusBar, TextInput,
-    ScrollView, SectionList, Modal, RefreshControl, Alert, Share,
+    ScrollView, SectionList, Modal, RefreshControl, Alert, Share, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -42,7 +42,7 @@ import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { TAB_BAR_CLEARANCE } from '../design/FloatingTabBar';
 
-import { SheetFill, sheetSurface } from '../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 import { PingOrb } from '../design/PingOrb';
 
 // One tab for the day and every commitment: a single list ordered by when
@@ -68,6 +68,9 @@ export function classifyMeeting(c: any) {
 
 const isFinishedStatus = (status: string) => ['resolved', 'cancelled', 'rejected'].includes(status);
 const byDueAsc = (a: any, b: any) => new Date(a.due_at).getTime() - new Date(b.due_at).getTime();
+// The chips stay compact; the finger gets 44 px or more.
+const CHIP_SLOP = { top: 8, bottom: 8 };
+
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function pingSuggestion(overdue: any[], today: any[]): string | null {
@@ -144,7 +147,7 @@ export default function HoyScreen() {
     const [isConfirming, setIsConfirming] = useState(false);
 
     // ─── Queries & Mutations ─────────────────────────────────────────────────
-    const { data: commitments = [], refetch, isRefetching } = useQuery({
+    const { data: loadedCommitments, refetch, isRefetching, isError, fetchStatus } = useQuery({
         queryKey: ['all-commitments-dashboard'],
         queryFn: async () => {
             const [confirmed, proposals] = await Promise.all([
@@ -154,6 +157,11 @@ export default function HoyScreen() {
             return [...(confirmed || []), ...(proposals || [])];
         },
     });
+    const commitments = useMemo<any[]>(() => loadedCommitments ?? [], [loadedCommitments]);
+    // Nothing has arrived yet: the screen must not say the day is free.
+    const notLoaded = loadedCommitments === undefined;
+    const loadFailed = notLoaded && (isError || fetchStatus === 'paused');
+    const pickerBottom = useSheetBottom(36);
 
     const { data: contacts = [] } = useContacts();
     const { data: participants = [] } = useGroupParticipants(detailItem?.conversation_id || null);
@@ -621,12 +629,12 @@ export default function HoyScreen() {
                 <WeekStrip marks={dayMarks} selectedDay={selectedDay} onSelectDay={setSelectedDay} />
             </View>
         );
-        if (view !== 'mine' || query || hasFiltersActive || selectedDay || !mineData.dayIsFree) return strip || null;
+        if (notLoaded || view !== 'mine' || query || hasFiltersActive || selectedDay || !mineData.dayIsFree) return strip || null;
         return (
             <>
             {strip}
             <View style={styles.freeDay}>
-                <Ionicons name="sunny-outline" size={28} color={colors.accent} />
+                <Ionicons name="sunny-outline" size={28} color={colors.accentBright} />
                 <Text style={[styles.freeDayTitle, { color: colors.text }]}>Hoy estás libre</Text>
                 <Text style={[styles.freeDayText, { color: colors.textSoft }]}>
                     {mineData.next ? `Lo próximo: «${mineData.next.title}» · ${formatWhen(mineData.next.due_at)}` : 'No tienes nada pendiente.'}
@@ -637,6 +645,25 @@ export default function HoyScreen() {
     };
 
     const renderEmpty = () => {
+        if (loadFailed) {
+            return (
+                <View style={styles.emptyContainer}>
+                    <Ionicons name="cloud-offline-outline" size={40} color={colors.textFaint} />
+                    <Text style={[styles.emptyText, { color: colors.textSoft }]}>No se pudieron cargar tus compromisos. Revisa tu conexión.</Text>
+                    <TouchableOpacity style={[styles.clearFiltersBtn, { borderColor: colors.glassBorder }]} onPress={() => void refetch()} accessibilityRole="button">
+                        <Text style={[styles.clearFiltersText, { color: colors.accentBright }]}>Reintentar</Text>
+                    </TouchableOpacity>
+                </View>
+            );
+        }
+        if (notLoaded) {
+            return (
+                <View style={styles.emptyContainer}>
+                    <ActivityIndicator color={colors.accentBright} />
+                    <Text style={[styles.emptyText, { color: colors.textSoft }]}>Cargando tus compromisos…</Text>
+                </View>
+            );
+        }
         if (view === 'mine' && !query && !hasFiltersActive && !selectedDay) return null;
         let copy = 'Nadie te debe nada por ahora.';
         if (view === 'mine') copy = 'No tienes compromisos pendientes.';
@@ -654,7 +681,7 @@ export default function HoyScreen() {
                 <Text style={[styles.emptyText, { color: colors.textSoft }]}>{copy}</Text>
                 {(hasFiltersActive || !!query) && (
                     <TouchableOpacity style={[styles.clearFiltersBtn, { borderColor: colors.glassBorder }]} onPress={clearFilters}>
-                        <Text style={[styles.clearFiltersText, { color: colors.accent }]}>Limpiar búsqueda y filtros</Text>
+                        <Text style={[styles.clearFiltersText, { color: colors.accentBright }]}>Limpiar búsqueda y filtros</Text>
                     </TouchableOpacity>
                 )}
             </View>
@@ -662,7 +689,14 @@ export default function HoyScreen() {
     };
 
     const FilterChip = ({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) => (
-        <TouchableOpacity style={[styles.filterChip, active && styles.filterChipActive]} onPress={onPress}>
+        <TouchableOpacity
+            style={[styles.filterChip, active && styles.filterChipActive]}
+            onPress={onPress}
+            hitSlop={CHIP_SLOP}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+        >
+            {active && <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
             <Text style={[styles.filterChipText, { color: active ? colors.onAccent : colors.textSoft }]}>{label}</Text>
         </TouchableOpacity>
     );
@@ -688,7 +722,7 @@ export default function HoyScreen() {
 
             <Modal visible={personPickerVisible} transparent animationType="slide" onRequestClose={() => setPersonPickerVisible(false)}>
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setPersonPickerVisible(false)}>
-                    <TouchableOpacity activeOpacity={1} style={styles.filterSheet}>
+                    <TouchableOpacity activeOpacity={1} style={[styles.filterSheet, { paddingBottom: pickerBottom }]}>
                         <SheetFill />
                         <View style={styles.filterSheetHandle} />
                         <Text style={[styles.filterSheetTitle, { color: colors.text }]}>Ver compromisos con…</Text>
@@ -751,9 +785,9 @@ export default function HoyScreen() {
 
             <View style={styles.header}>
                 {isSideView && (
-                    <TouchableOpacity onPress={() => setView('mine')} style={styles.backRow} accessibilityRole="button">
-                        <Ionicons name="chevron-back" size={16} color={colors.accent} />
-                        <Text style={[styles.backText, { color: colors.accent }]}>Volver a Hoy</Text>
+                    <TouchableOpacity onPress={() => setView('mine')} style={styles.backRow} hitSlop={10} accessibilityRole="button">
+                        <Ionicons name="chevron-back" size={16} color={colors.accentBright} />
+                        <Text style={[styles.backText, { color: colors.accentBright }]}>Volver a Hoy</Text>
                     </TouchableOpacity>
                 )}
                 <View style={styles.headerTop}>
@@ -819,7 +853,7 @@ export default function HoyScreen() {
                 )}
 
                 {isSideView ? (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.historyChips}>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.historyChips}>
                         {([['all', 'Todos'], ['resolved', 'Hechos'], ['cancelled', 'Cancelados'], ['archived', 'Archivados']] as const).map(([v, l]) => (
                             <FilterChip
                                 key={v}
@@ -832,25 +866,32 @@ export default function HoyScreen() {
                 ) : (
                     <Glass style={styles.segmentContainer} intensity={40} tint={colors.glassDim}>
                         {([['mine', 'Yo debo', mineData.pendingCount], ['theirs', 'Me deben', theirsData.pendingCount]] as const).map(([v, label, count]) => (
-                            <TouchableOpacity key={v} style={styles.segmentBtn} onPress={() => setView(v)}>
+                            <TouchableOpacity
+                                key={v}
+                                style={styles.segmentBtn}
+                                onPress={() => setView(v)}
+                                hitSlop={{ top: 6, bottom: 6 }}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: view === v }}
+                            >
                                 {view === v && (
                                     <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, styles.segmentPill]} />
                                 )}
-                                <Text style={[styles.segmentText, view === v && styles.segmentTextActive]}>{label} · {count}</Text>
+                                <Text style={[styles.segmentText, view === v && styles.segmentTextActive]}>{notLoaded ? label : `${label} · ${count}`}</Text>
                             </TouchableOpacity>
                         ))}
                     </Glass>
                 )}
 
                 {!isSideView && (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickFilters}>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.quickFilters}>
                         {selectedPerson ? (
-                            <TouchableOpacity style={[styles.filterChip, styles.filterChipActive, styles.personChip]} onPress={() => setSelectedPersonId(null)} accessibilityLabel={`Quitar filtro ${selectedPerson.name}`}>
+                            <TouchableOpacity style={[styles.filterChip, styles.filterChipActive, styles.personChip]} onPress={() => setSelectedPersonId(null)} hitSlop={CHIP_SLOP} accessibilityRole="button" accessibilityLabel={`Quitar filtro ${selectedPerson.name}`}>
                                 <Text style={[styles.filterChipText, { color: colors.onAccent }]} numberOfLines={1}>{selectedPerson.name}</Text>
                                 <Ionicons name="close" size={14} color={colors.onAccent} />
                             </TouchableOpacity>
                         ) : people.length > 0 && (
-                            <TouchableOpacity style={[styles.filterChip, styles.personChip]} onPress={() => setPersonPickerVisible(true)}>
+                            <TouchableOpacity style={[styles.filterChip, styles.personChip]} onPress={() => setPersonPickerVisible(true)} hitSlop={CHIP_SLOP} accessibilityRole="button" accessibilityLabel="Filtrar por persona">
                                 <Ionicons name="person-outline" size={13} color={colors.textSoft} />
                                 <Text style={[styles.filterChipText, { color: colors.textSoft }]}>Persona</Text>
                                 <Ionicons name="chevron-down" size={13} color={colors.textSoft} />
@@ -950,7 +991,7 @@ export default function HoyScreen() {
                         {undoToast.text}
                     </Text>
                     <TouchableOpacity onPress={handleUndo} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button">
-                        <Text style={[styles.toastAction, { color: colors.accent }]}>Deshacer</Text>
+                        <Text style={[styles.toastAction, { color: colors.accentBright }]}>Deshacer</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -1005,7 +1046,9 @@ const styles = StyleSheet.create({
     bandFirst: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder },
     bandLast: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.glassBorder },
     bandSeparator: { position: 'absolute', top: 0, left: space.xl, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
-    historyChips: { flexDirection: 'row', gap: 8 },
+    // The chips scroll to the edge of the screen instead of being cut at its margin.
+    chipScroll: { marginHorizontal: -space.xl },
+    historyChips: { flexDirection: 'row', gap: 8, paddingHorizontal: space.xl },
     historyLink: {
         flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: space.xxl, paddingHorizontal: space.xl, paddingVertical: space.lg,
         borderWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
@@ -1031,12 +1074,12 @@ const styles = StyleSheet.create({
     filterSheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.glassBorder, marginBottom: 16 },
     filterSheetTitle: { fontSize: 17, fontFamily: fonts.bold, marginBottom: 6 },
     filterChip: {
-        paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.full,
+        paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.full, overflow: 'hidden',
         backgroundColor: colors.glassRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder,
     },
     filterChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
     filterChipText: { fontSize: 13, fontFamily: fonts.semibold },
-    quickFilters: { flexDirection: 'row', gap: 8, paddingTop: space.md },
+    quickFilters: { flexDirection: 'row', gap: 8, paddingTop: space.md, paddingHorizontal: space.xl },
     personChip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: 180 },
     personRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10 },
     personAvatar: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
