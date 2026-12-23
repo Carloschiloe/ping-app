@@ -11,6 +11,7 @@ const integrationTests = [
   join(repositoryRoot, 'backend', 'tests', 'postgres', 'audioTranscription.integration.sql'),
   join(repositoryRoot, 'backend', 'tests', 'postgres', 'memoryAtomic.integration.sql'),
   join(repositoryRoot, 'backend', 'tests', 'postgres', 'clientWritePrivileges.integration.sql'),
+  join(repositoryRoot, 'backend', 'tests', 'postgres', 'profilesReadOwn.integration.sql'),
   join(repositoryRoot, 'backend', 'tests', 'postgres', 'accountErasure.integration.sql'),
 ];
 const postgresBin = process.env.POSTGRES_BIN ?? 'C:\\Program Files\\PostgreSQL\\16\\bin';
