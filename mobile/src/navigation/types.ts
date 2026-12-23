@@ -75,7 +75,8 @@ type AgentCoreRouteParams = {
 
 export type MainTabParamList = {
     Chats: NavigatorScreenParams<ConversationsStackParamList> | undefined;
-    Hoy: undefined;
+    /** openId: the commitment to show right away; openAt tells two requests apart. */
+    Hoy: { openId?: string; openAt?: number } | undefined;
     Perfil: NavigatorScreenParams<ProfileStackParamList> | undefined;
 };
 
@@ -85,7 +86,7 @@ export type ProfileStackParamList = {
 };
 
 export type RootStackParamList = {
-    Main: undefined;
+    Main: NavigatorScreenParams<MainTabParamList> | undefined;
     Welcome: undefined;
     Auth: undefined;
     CompleteProfile: undefined;

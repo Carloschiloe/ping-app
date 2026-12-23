@@ -119,7 +119,7 @@ export default function GroupTaskCard({
     // independientes — action_completed_at puede existir sin resolved_at.
     const isActionCompletedPendingResolution = computeActionCompletedPendingResolution(commitment);
     const waitingLabel = getWaitingLabel(commitment, user?.id, myContacts || [], groupParticipants);
-    const isWaitingOnMe = waitingLabel === 'Te corresponde actuar';
+    const isWaitingOnMe = waitingLabel === 'Te toca a ti';
     // COMMITMENT UX + ACTOR-AWARE SUGGESTIONS (sección 16/19/23 del ticket)
     // — reutiliza el MISMO helper canónico que CommitmentRow.tsx/
     // TodayItemRow.tsx, nunca una cuarta redacción independiente ("Te

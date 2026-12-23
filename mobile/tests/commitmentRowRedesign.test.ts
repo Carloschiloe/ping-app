@@ -35,14 +35,15 @@ describe('sección 9: título nunca comparte línea con un person-chip ni con el
     it('CommitmentRow.tsx: titleRow sólo contiene el título y el botón "..." -- el labelChip/badge de rol ya no existe como estilo ni como uso real (sólo puede quedar mencionado en un comentario explicativo)', () => {
         expect(COMMITMENT_ROW_SRC).not.toMatch(/styles\.labelChip|labelChip:\s*\{/);
     });
-    it('ambas filas tienen una metaLine y una statusLine propias, fuera de titleRow', () => {
+    it('la fila dice todo en una sola línea bajo el título: cuándo y con quién', () => {
         expect(COMMITMENT_ROW_SRC).toMatch(/styles\.metaLine/);
-        expect(COMMITMENT_ROW_SRC).toMatch(/styles\.statusLine/);
+        expect(COMMITMENT_ROW_SRC).not.toMatch(/styles\.statusLine/);
+        expect(COMMITMENT_ROW_SRC).toContain('dueText(c.due_at, isOverdueItem)');
     });
-    it('el botón/badge primario ya no vive en la misma fila horizontal que el título -- actionsRow es un bloque aparte, debajo', () => {
-        expect(COMMITMENT_ROW_SRC).toMatch(/styles\.actionsRow/);
-        // El viejo "actions" (título + botón en la misma fila horizontal) ya no existe como contenedor de renderPrimaryAction junto al título.
-        expect(COMMITMENT_ROW_SRC).not.toMatch(/<View style=\{styles\.actions\}>/);
+    it('un solo gesto por lado: el círculo a la izquierda, a lo más un botón a la derecha', () => {
+        expect(COMMITMENT_ROW_SRC).toMatch(/\{renderLead\(\)\}[\s\S]*\{renderAction\(\)\}/);
+        expect(COMMITMENT_ROW_SRC).not.toMatch(/styles\.actionsRow/);
+        expect(COMMITMENT_ROW_SRC).toContain('onLongPress={openMenu}');
     });
 });
 

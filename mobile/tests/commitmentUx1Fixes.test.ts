@@ -413,7 +413,8 @@ describe('ARCHIVE LIFECYCLE COMPLETION — CommitmentRow.tsx source: isArchived 
     });
 
     it('renderPrimaryAction también respeta isArchived (no sólo el menú overflow) -- un archivado activo nunca muestra Confirmar/Completar/Agendar', () => {
-        expect(COMMITMENT_ROW_SRC).toMatch(/if \(isFinished \|\| isArchived\) return null;/);
+        expect(COMMITMENT_ROW_SRC).toMatch(/const canAct = !isFinished && !isArchived;/);
+        expect(COMMITMENT_ROW_SRC).toMatch(/if \(!canAct\) return null;/);
     });
 
     it('cada guard de mutación iOS incluye !isArchived: Reprogramar fecha, Proponer otra fecha, Rechazar propuesta, Retirar propuesta, Cancelar, Archivar', () => {
@@ -460,7 +461,7 @@ describe('ARCHIVE LIFECYCLE COMPLETION — CommitmentDetailSheet.tsx source: isA
 
     it('"Restaurar" está condicionado a (!isProposal && isArchived && onRestore) y despacha exclusivamente a onRestore(item.id)', () => {
         expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/\{!isProposal && isArchived && onRestore && \(/);
-        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/onPress=\{\(\) => \{ onClose\(\); onRestore\(item\.id\); \}\}>\s*<Ionicons name="arrow-undo-outline"[^]*?>Restaurar</);
+        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/label="Restaurar" onPress=\{\(\) => \{ onClose\(\); onRestore\(item\.id\); \}\}/);
     });
 });
 
@@ -475,7 +476,7 @@ describe('ARCHIVE LIFECYCLE COMPLETION — CommitmentDetailSheet.tsx source: isA
 // no cambia, sólo la etiqueta deja de nombrar la transición equivocada.
 describe('FIX 2 — CommitmentDetailSheet.tsx: la etiqueta del botón coincide con la transición real que ejecuta (onCancel -> cancelar, nunca "Archivar")', () => {
     it('el botón conectado a onCancel dice "Cancelar" (misma palabra que CommitmentRow.tsx ya usa para la MISMA prop/endpoint), nunca "Archivar"', () => {
-        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/onPress=\{\(\) => \{ onClose\(\); onCancel\(item\.id\); \}\}>\s*<Ionicons name="trash-outline"[^]*?>Cancelar</);
+        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/icon="trash-outline" label="Cancelar" danger onPress=\{\(\) => \{ onClose\(\); onCancel\(item\.id\); \}\}/);
     });
 });
 
@@ -501,7 +502,7 @@ describe('ARCHIVE UX AUDIT + IMPLEMENTATION — "Archivar" ahora existe como acc
     });
     it('CommitmentDetailSheet.tsx: el footer ahora ofrece "Archivar" para !isProposal && !isArchived && onArchive, disponible tanto en estado activo como finalizado (nunca gateado por !isFinished, a diferencia de Cancelar)', () => {
         expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/\{!isProposal && !isArchived && onArchive && \(/);
-        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/onPress=\{\(\) => \{ onClose\(\); onArchive\(item\.id\); \}\}>\s*<Ionicons name="archive-outline"[^]*?>Archivar</);
+        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/icon="archive-outline" label="Archivar" onPress=\{\(\) => \{ onClose\(\); onArchive\(item\.id\); \}\}/);
     });
     it('el guard de "Archivar" en CommitmentDetailSheet.tsx nunca incluye !isFinished (a diferencia del guard real de "Cancelar", que sí lo exige) -- disponible en compromisos resueltos y cancelados, no sólo activos', () => {
         const archiveGuardMatch = COMMITMENT_DETAIL_SHEET_SRC.match(/\{(!isProposal && !isArchived && onArchive) && \(/);
@@ -638,7 +639,7 @@ describe('PING — RESOLUTION RESULT NOT VISIBLE IN COMMITMENT DETAIL FIX: Commi
 
     it('the Estado row now uses the canonical getStatusLabel helper (already used by GroupTaskCard.tsx/TaskHistoryScreen.tsx) instead of the raw English enum status.toUpperCase()', () => {
         expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/import \{[^}]*getStatusLabel[^}]*\} from '\.\.\/\.\.\/utils\/commitmentDisplay'/);
-        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/>\{getStatusLabel\(status\)\}</);
+        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/text=\{getStatusLabel\(status\)\}/);
         expect(COMMITMENT_DETAIL_SHEET_SRC).not.toMatch(/>\{status\.toUpperCase\(\)\}</);
     });
 
@@ -654,9 +655,9 @@ describe('PING — RESOLUTION RESULT NOT VISIBLE IN COMMITMENT DETAIL FIX: Commi
     });
 
     it('the footer actions Ver en chat / Reabrir / Archivar and their callbacks are untouched by this fix', () => {
-        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/onPress=\{goToChat\}>\s*\n\s*<Ionicons name="chatbubble-ellipses-outline"/);
-        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/onPress=\{\(\) => \{ onClose\(\); onReopen\(item\.id\); \}\}>\s*\n\s*<Ionicons name="refresh-outline"/);
-        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/onPress=\{\(\) => \{ onClose\(\); onArchive\(item\.id\); \}\}>\s*\n\s*<Ionicons name="archive-outline"/);
+        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/icon="chatbubble-ellipses-outline" label="Ver en chat" onPress=\{goToChat\}/);
+        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/label="Reabrir" onPress=\{\(\) => \{ onClose\(\); onReopen\(item\.id\); \}\}/);
+        expect(COMMITMENT_DETAIL_SHEET_SRC).toMatch(/icon="archive-outline" label="Archivar" onPress=\{\(\) => \{ onClose\(\); onArchive\(item\.id\); \}\}/);
     });
 });
 

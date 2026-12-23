@@ -140,11 +140,23 @@ export function describeStatusLabel(status: AgentResponseStatus | undefined): st
 }
 
 export const AGENT_SUGGESTED_STARTERS = [
-    '¿Qué pendientes tengo esta semana?',
-    '¿Qué habíamos hablado del viaje?',
-    '¿Qué le prometí a Laura?',
-    '¿Me enviaron algún contrato?',
+    '¿Qué tengo pendiente hoy?',
+    '¿Qué me deben los demás?',
+    'Recuérdame algo mañana a las 9',
+    'Agenda una reunión',
 ] as const;
+
+// The commitments an answer talks about, to show each on its own line.
+export function citedCommitments(citations: AgentCitation[] | undefined, items: any[] | undefined): any[] {
+    if (!citations?.length || !items?.length) return [];
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const seen = new Set<string>();
+    return citations
+        .filter((c) => c.sourceType === 'commitment' || c.sourceType === 'commitment_proposal')
+        .filter((c) => !seen.has(c.sourceId) && !!seen.add(c.sourceId))
+        .map((c) => byId.get(c.sourceId))
+        .filter(Boolean);
+}
 
 export type AgentChatContext = {
     /** Who or what the chat is: a person's first name, a group's name. */

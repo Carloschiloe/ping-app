@@ -12,19 +12,19 @@ import { fonts } from './typography';
 
 const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
     Chats: ['chatbubbles', 'chatbubbles-outline'],
-    Hoy: ['sunny', 'sunny-outline'],
+    Hoy: ['checkmark-circle', 'checkmark-circle-outline'],
     Perfil: ['person-circle', 'person-circle-outline'],
 };
 
 // Space a screen leaves at its bottom so its last item clears the bar.
 export const TAB_BAR_CLEARANCE = 96;
 
-function TabButton({ label, focused, onPress }: { label: string; focused: boolean; onPress: () => void }) {
+function TabButton({ name, label, focused, onPress }: { name: string; label: string; focused: boolean; onPress: () => void }) {
     const pill = useAnimatedStyle(() => ({
         opacity: withSpring(focused ? 1 : 0, { damping: 18 }),
         transform: [{ scale: withSpring(focused ? 1 : 0.6, { damping: 14 }) }],
     }));
-    const [active, idle] = ICONS[label] ?? ['ellipse', 'ellipse-outline'];
+    const [active, idle] = ICONS[name] ?? ['ellipse', 'ellipse-outline'];
 
     return (
         <Pressable
@@ -69,7 +69,8 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
                     return (
                         <TabButton
                             key={route.key}
-                            label={route.name}
+                            name={route.name}
+                            label={descriptors[route.key]?.options.title ?? route.name}
                             focused={focused}
                             onPress={() => {
                                 Haptics.selectionAsync();

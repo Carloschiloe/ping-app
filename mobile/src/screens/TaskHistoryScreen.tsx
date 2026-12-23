@@ -4,11 +4,10 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
 import {
     useConversationGroupTasks, useSendConversationMessage, useUpdateCommitment, useCancelCommitment,
-    useReopenCommitment, useRespondToCommitmentProposal,
+    useReopenCommitment, useRespondToCommitmentProposal, useAcceptCommitment, useConfirmCommitmentProposal,
+    useWithdrawCommitmentProposal,
 } from '../api/queries';
 import { useCloseCommitment } from '../hooks/useCloseCommitment';
 import { chatReminderText, combinedReminderText, markNudged, nudgeTarget, type NudgeTarget } from '../utils/chatNudge';
@@ -16,9 +15,11 @@ import { confirmAction } from '../design/ConfirmDialog';
 import { RescheduleModal } from '../components/compromisos/RescheduleModal';
 import { CloseCommitmentSheet, type CloseOutcome } from '../components/compromisos/CloseCommitmentSheet';
 import { useAuth } from '../context/AuthContext';
-import { normalizeCommitmentStatus } from '../utils/commitmentStatus';
-import { getStatusLabel } from '../utils/commitmentDisplay';
-import { outcomeOf, summarize, type Outcome } from '../utils/commitmentOutcome';
+import { performCommitmentConfirm } from '../utils/commitmentConfirmDispatch';
+import { awaitingMyAnswer } from '../utils/commitmentPrimaryAction';
+import { CommitmentRow } from '../components/compromisos/CommitmentRow';
+import { ConfirmCommitmentModal } from '../components/compromisos/ConfirmCommitmentModal';
+import { outcomeOf, summarize } from '../utils/commitmentOutcome';
 import { colors, gradients, radius, space } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
@@ -26,33 +27,15 @@ import { ScreenHeader } from '../design/ScreenHeader';
 import { CommitmentDetailSheet } from '../components/compromisos/CommitmentDetailSheet';
 import type { TaskHistoryScreenProps } from '../navigation/types';
 
-// Everything agreed in one chat or group, old and new: what got done, what
-// is still open, what is late and what was not accepted. Each one can be
-// acted on from here, and the late or unanswered ones can be reminded at once.
+// Everything agreed in one chat or group. It reads like Pendientes: first
+// what waits for an answer, then what is late, what is open and, at the end,
+// what is closed. The same row, with the same gestures, in both places.
 
-type KindFilter = 'all' | 'tasks' | 'meetings';
+type SectionKey = 'answer' | 'overdue' | 'pending' | 'closed';
+type Section = { key: SectionKey; title: string; data: any[] };
 
-const whenOf = (item: any) => item.due_at || item.created_at;
-
-type Look = { label: string; icon: keyof typeof Ionicons.glyphMap; tone: string; tint: string };
-
-const TILES: Array<Look & { key: Outcome }> = [
-    { key: 'pending', label: 'Pendientes', icon: 'time-outline', tone: colors.accentBright, tint: colors.accentTint },
-    { key: 'overdue', label: 'Atrasados', icon: 'alert-circle-outline', tone: colors.warning, tint: colors.warningTint },
-    { key: 'done', label: 'Cumplidos', icon: 'checkmark-circle-outline', tone: colors.success, tint: colors.successTint },
-    { key: 'declined', label: 'Anulados', icon: 'close-circle-outline', tone: colors.danger, tint: colors.dangerTint },
-];
-
-// Pendientes also holds the unanswered ones whose date went by.
-const inTile = (tile: Outcome, result: Outcome) => tile === result || (tile === 'pending' && result === 'expired');
-
-const PILLS: Record<Outcome, Look> = {
-    pending: { label: 'Pendiente', icon: 'time-outline', tone: colors.accentBright, tint: colors.accentTint },
-    expired: { label: 'Sin respuesta', icon: 'hourglass-outline', tone: colors.textSoft, tint: colors.glassRaised },
-    overdue: { label: 'Atrasado', icon: 'alert-circle-outline', tone: colors.warning, tint: colors.warningTint },
-    done: { label: 'Cumplido', icon: 'checkmark-circle-outline', tone: colors.success, tint: colors.successTint },
-    declined: { label: 'Anulado', icon: 'close-circle-outline', tone: colors.danger, tint: colors.dangerTint },
-};
+const timeOf = (item: any, fallback: number) => (item.due_at ? new Date(item.due_at).getTime() : fallback);
+const closedAt = (item: any) => new Date(item.resolved_at || item.updated_at || item.due_at || item.created_at).getTime();
 
 export default function TaskHistoryScreen() {
     const route = useRoute<TaskHistoryScreenProps['route']>();
@@ -62,19 +45,57 @@ export default function TaskHistoryScreen() {
 
     const { data: items = [], isLoading, isError, refetch } = useConversationGroupTasks(conversationId);
 
-    const [outcome, setOutcome] = useState<Outcome | null>(null);
-    const [kind, setKind] = useState<KindFilter>('all');
     const [personId, setPersonId] = useState<string | null>(null);
     const [detailItem, setDetailItem] = useState<any | null>(null);
     const [closeItem, setCloseItem] = useState<any | null>(null);
     const [dateItem, setDateItem] = useState<any | null>(null);
+    const [confirmItem, setConfirmItem] = useState<any | null>(null);
+    const [isConfirming, setIsConfirming] = useState(false);
 
     const { mutateAsync: sendChatMessage } = useSendConversationMessage(conversationId);
     const { mutateAsync: updateCommitment } = useUpdateCommitment();
     const { mutateAsync: cancelCommitment } = useCancelCommitment();
     const { mutate: reopenCommitment } = useReopenCommitment();
     const { mutateAsync: respondToProposal } = useRespondToCommitmentProposal();
+    const { mutateAsync: acceptCommitment } = useAcceptCommitment();
+    const { mutateAsync: confirmProposal } = useConfirmCommitmentProposal();
+    const { mutateAsync: withdrawProposal } = useWithdrawCommitmentProposal();
     const { close: closeCommitment, isSaving: isClosing } = useCloseCommitment();
+
+    const handleConfirmSubmit = async () => {
+        if (!confirmItem) return;
+        setIsConfirming(true);
+        try {
+            await performCommitmentConfirm(confirmItem, { acceptCommitment, respondToProposal, confirmProposal });
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            setConfirmItem(null);
+            void refetch();
+        } catch {
+            Alert.alert('No se pudo guardar tu respuesta', 'Intenta nuevamente.');
+        } finally {
+            setIsConfirming(false);
+        }
+    };
+
+    const handleReject = async (item: any) => {
+        const ok = await confirmAction({ title: 'Rechazar propuesta', message: `«${item.title}» no se convertirá en un compromiso.`, confirmLabel: 'Rechazar' });
+        if (!ok) return;
+        try {
+            await respondToProposal({ id: item.id, decision: 'reject' });
+        } catch {
+            Alert.alert('No se pudo rechazar la propuesta', 'Intenta nuevamente.');
+        }
+    };
+
+    const handleWithdraw = async (item: any) => {
+        const ok = await confirmAction({ title: 'Retirar propuesta', message: `«${item.title}» dejará de estar pendiente.`, confirmLabel: 'Retirar' });
+        if (!ok) return;
+        try {
+            await withdrawProposal(item.id);
+        } catch {
+            Alert.alert('No se pudo retirar la propuesta', 'Intenta nuevamente.');
+        }
+    };
 
     const sendReminder = async (text: string, ids: string[]) => {
         const ok = await confirmAction({ title: 'Enviar recordatorio', message: text, confirmLabel: 'Enviar', destructive: false });
@@ -94,7 +115,7 @@ export default function TaskHistoryScreen() {
     };
 
     const handleCancel = async (id: string) => {
-        const ok = await confirmAction({ title: 'Cancelar compromiso', message: 'Quedará en Anulados. Puedes reabrirlo después.', confirmLabel: 'Cancelar compromiso' });
+        const ok = await confirmAction({ title: 'Cancelar compromiso', message: 'Quedará en Cerrados. Puedes reabrirlo después.', confirmLabel: 'Cancelar compromiso' });
         if (!ok) return;
         try {
             await cancelCommitment({ id });
@@ -134,39 +155,36 @@ export default function TaskHistoryScreen() {
         return Array.from(map.values());
     }, [items]);
 
-    // The summary follows the type and person filters, so it always describes
-    // the list underneath it.
-    const scoped = useMemo(() => items.filter((t: any) => {
-        if (kind === 'meetings' && t.type !== 'meeting') return false;
-        if (kind === 'tasks' && t.type === 'meeting') return false;
-        if (personId && t.assigned_to_user_id !== personId) return false;
-        return true;
-    }), [items, kind, personId]);
+    const scoped = useMemo(() => (personId ? items.filter((t: any) => t.assigned_to_user_id === personId) : items), [items, personId]);
+    const { keptPercent } = useMemo(() => summarize(scoped), [scoped]);
 
-    const { counts, keptPercent } = useMemo(() => summarize(scoped), [scoped]);
-    const tileCount = (key: Outcome) => counts[key] + (key === 'pending' ? counts.expired : 0);
-
-    // With Atrasados or Pendientes picked, everything there that waits on
-    // someone else can be reminded in one friendly message.
-    const remindable = useMemo(() => {
-        if (outcome !== 'overdue' && outcome !== 'pending') return [];
-        return scoped
-            .filter((t: any) => inTile(outcome, outcomeOf(t)))
-            .map((t: any) => ({ item: t, target: nudgeTarget(t, user?.id) }))
-            .filter((x): x is { item: any; target: NudgeTarget } => !!x.target);
-    }, [scoped, outcome, user?.id]);
-
-    const sections = useMemo(() => {
-        const shown = scoped
-            .filter((t: any) => !outcome || inTile(outcome, outcomeOf(t)))
-            .sort((a: any, b: any) => new Date(whenOf(b)).getTime() - new Date(whenOf(a)).getTime());
-        const byMonth = new Map<string, any[]>();
-        shown.forEach((t: any) => {
-            const month = format(new Date(whenOf(t)), 'MMMM yyyy', { locale: es });
-            byMonth.set(month, [...(byMonth.get(month) || []), t]);
+    const sections = useMemo<Section[]>(() => {
+        const groups: Record<SectionKey, any[]> = { answer: [], overdue: [], pending: [], closed: [] };
+        scoped.forEach((t: any) => {
+            const result = outcomeOf(t);
+            if (result === 'done' || result === 'declined') groups.closed.push(t);
+            else if (awaitingMyAnswer([t], user?.id) > 0) groups.answer.push(t);
+            else if (result === 'overdue') groups.overdue.push(t);
+            else groups.pending.push(t);
         });
-        return Array.from(byMonth, ([month, data]) => ({ title: month.charAt(0).toUpperCase() + month.slice(1), data }));
-    }, [scoped, outcome]);
+        groups.answer.sort((a, b) => timeOf(a, Infinity) - timeOf(b, Infinity));
+        groups.overdue.sort((a, b) => timeOf(b, 0) - timeOf(a, 0));
+        groups.pending.sort((a, b) => timeOf(a, Infinity) - timeOf(b, Infinity));
+        groups.closed.sort((a, b) => closedAt(b) - closedAt(a));
+        return ([
+            { key: 'answer', title: 'Esperan tu respuesta', data: groups.answer },
+            { key: 'overdue', title: 'Atrasados', data: groups.overdue },
+            { key: 'pending', title: 'Próximos', data: groups.pending },
+            { key: 'closed', title: 'Cerrados', data: groups.closed },
+        ] as Section[]).filter((x) => x.data.length > 0);
+    }, [scoped, user?.id]);
+
+    // What waits on someone else in a group can be reminded in one message.
+    const remindableIn = (section: Section) => (section.key === 'overdue' || section.key === 'pending'
+        ? section.data
+            .map((item: any) => ({ item, target: nudgeTarget(item, user?.id) }))
+            .filter((x): x is { item: any; target: NudgeTarget } => !!x.target)
+        : []);
 
     const chip = (active: boolean, label: string, onPress: () => void, key: string) => (
         <TouchableOpacity key={key} style={[styles.chip, !active && styles.chipIdle]} onPress={onPress} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityState={{ selected: active }}>
@@ -175,103 +193,55 @@ export default function TaskHistoryScreen() {
         </TouchableOpacity>
     );
 
-    const header = (
-        <View style={styles.controls}>
-            <View style={styles.summaryCard}>
-                <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} intensity={22} tint={colors.glassTintLight} />
-                <View style={styles.summaryTop}>
-                    <Text style={styles.summaryTitle}>{keptPercent === null ? 'Sin compromisos vencidos aún' : `${keptPercent}% cumplido`}</Text>
-                    <Text style={styles.summaryHint}>{scoped.length} en total</Text>
-                </View>
-                {keptPercent !== null && (
-                    <View style={styles.meter}>
-                        <View style={[styles.meterFill, { width: `${keptPercent}%` }]} />
-                    </View>
-                )}
-                <View style={styles.tiles}>
-                    {TILES.map((tile) => {
-                        const active = outcome === tile.key;
-                        return (
-                            <TouchableOpacity
-                                key={tile.key}
-                                style={[styles.tile, active && { backgroundColor: tile.tint, borderColor: tile.tone }]}
-                                onPress={() => setOutcome(active ? null : tile.key)}
-                                accessibilityRole="button"
-                                accessibilityState={{ selected: active }}
-                                accessibilityLabel={`${tile.label}: ${tileCount(tile.key)}`}
-                            >
-                                <Ionicons name={tile.icon} size={18} color={tile.tone} />
-                                <Text style={styles.tileCount}>{tileCount(tile.key)}</Text>
-                                <Text style={styles.tileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{tile.label}</Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                </View>
-                {remindable.length > 0 && (
+    const header = isGroup && people.length > 1 ? (
+        <View style={styles.filterRow}>
+            {chip(!personId, 'Todos', () => setPersonId(null), 'everyone')}
+            {people.map((p: any) => chip(personId === p.id, p.id === user?.id ? 'Yo' : (p.full_name?.split(' ')[0] || 'Usuario'), () => setPersonId(p.id), p.id))}
+        </View>
+    ) : null;
+
+    const renderSectionHeader = ({ section }: { section: Section }) => {
+        const remindable = remindableIn(section);
+        return (
+            <View style={styles.sectionHeader}>
+                <Text style={[styles.sectionTitle, section.key === 'overdue' && { color: colors.danger }, section.key === 'answer' && { color: colors.accentBright }]} accessibilityRole="header">
+                    {section.title}  <Text style={styles.sectionCount}>{section.data.length}</Text>
+                </Text>
+                {remindable.length > 1 && (
                     <TouchableOpacity
-                        style={styles.remindAll}
                         onPress={() => sendReminder(
-                            remindable.length === 1
-                                ? chatReminderText(remindable[0].item, remindable[0].target)
-                                : combinedReminderText(remindable.map((x) => x.item), remindable.map((x) => x.target)),
+                            combinedReminderText(remindable.map((x) => x.item), remindable.map((x) => x.target)),
                             remindable.map((x) => x.item.id),
                         )}
+                        hitSlop={12}
                         accessibilityRole="button"
                     >
-                        <Ionicons name="notifications-outline" size={16} color={colors.accentBright} />
-                        <Text style={styles.remindAllText}>{remindable.length === 1 ? 'Recordarle' : `Recordar a todos (${remindable.length})`}</Text>
+                        <Text style={styles.sectionLink}>Recordar a todos</Text>
                     </TouchableOpacity>
                 )}
+                {section.key === 'closed' && keptPercent !== null && <Text style={styles.sectionNote}>{keptPercent}% cumplido</Text>}
             </View>
-
-            <View style={styles.filterRow}>
-                {chip(kind === 'all', 'Todo', () => setKind('all'), 'all')}
-                {chip(kind === 'tasks', 'Tareas', () => setKind('tasks'), 'tasks')}
-                {chip(kind === 'meetings', 'Reuniones', () => setKind('meetings'), 'meetings')}
-            </View>
-
-            {isGroup && people.length > 1 && (
-                <View style={styles.filterRow}>
-                    {chip(!personId, 'Todos', () => setPersonId(null), 'everyone')}
-                    {people.map((p: any) => chip(personId === p.id, p.id === user?.id ? 'Yo' : (p.full_name?.split(' ')[0] || 'Usuario'), () => setPersonId(p.id), p.id))}
-                </View>
-            )}
-        </View>
-    );
-
-    const renderItem = ({ item, index, section }: { item: any; index: number; section: { data: any[] } }) => {
-        const result = outcomeOf(item);
-        const tile = PILLS[result];
-        const when = whenOf(item) ? new Date(whenOf(item)) : null;
-        const who = item.assignee?.id === user?.id ? 'Para ti' : item.assignee?.full_name ? `Para ${item.assignee.full_name.split(' ')[0]}` : null;
-        const meta = [item.type === 'meeting' ? 'Reunión' : 'Tarea', who, item.due_at ? format(new Date(item.due_at), 'HH:mm') : 'Sin fecha'].filter(Boolean).join(' · ');
-        const first = index === 0;
-        const last = index === section.data.length - 1;
-        return (
-            <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => setDetailItem(item)}
-                style={[styles.row, first && styles.rowFirst, last && styles.rowLast]}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.title}, ${tile.label}`}
-            >
-                <Glass style={[StyleSheet.absoluteFill, styles.rowGlass]} intensity={22} tint={colors.glassTintLight} />
-                {!first && <View pointerEvents="none" style={styles.divider} />}
-                <View style={styles.dateBadge}>
-                    <Text style={styles.dateDay}>{when ? format(when, 'd') : '—'}</Text>
-                    <Text style={styles.dateMonth}>{when ? format(when, 'MMM', { locale: es }).replace('.', '') : ''}</Text>
-                </View>
-                <View style={styles.rowBody}>
-                    <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
-                    <Text style={styles.rowMeta} numberOfLines={1}>{meta}</Text>
-                </View>
-                <View style={[styles.pill, { backgroundColor: tile.tint }]}>
-                    <Ionicons name={tile.icon} size={13} color={tile.tone} />
-                    <Text style={[styles.pillText, { color: tile.tone }]}>{result === 'declined' ? getStatusLabel(normalizeCommitmentStatus(item.status)) : tile.label}</Text>
-                </View>
-            </TouchableOpacity>
         );
     };
+
+    const renderItem = ({ item, index, section }: { item: any; index: number; section: { data: any[] } }) => (
+        <View style={[styles.row, index === 0 && styles.rowFirst, index === section.data.length - 1 && styles.rowLast]}>
+            <Glass style={[StyleSheet.absoluteFill, styles.rowGlass]} intensity={22} tint={colors.glassTintLight} />
+            {index > 0 && <View pointerEvents="none" style={styles.divider} />}
+            <CommitmentRow
+                commitment={item}
+                currentUserId={user?.id}
+                onMarkDone={(id) => setCloseItem(items.find((t: any) => t.id === id) ?? null)}
+                onConfirm={setConfirmItem}
+                onOpenReschedule={setDateItem}
+                onOpenDetail={setDetailItem}
+                onCancel={handleCancel}
+                onReject={handleReject}
+                onWithdraw={handleWithdraw}
+                onNudge={nudgeTarget(item, user?.id) ? handleNudge : undefined}
+            />
+        </View>
+    );
 
     return (
         <View style={styles.container}>
@@ -295,7 +265,7 @@ export default function TaskHistoryScreen() {
                     sections={sections}
                     keyExtractor={(item) => item.id}
                     renderItem={renderItem}
-                    renderSectionHeader={({ section }) => <Text style={styles.monthTitle}>{section.title}</Text>}
+                    renderSectionHeader={renderSectionHeader}
                     ListHeaderComponent={header}
                     stickySectionHeadersEnabled={false}
                     contentContainerStyle={styles.listContent}
@@ -305,7 +275,7 @@ export default function TaskHistoryScreen() {
                                 <Ionicons name="checkmark-done-outline" size={30} color={colors.accentBright} />
                             </View>
                             <Text style={styles.emptyText}>{items.length ? 'Nada con este filtro' : 'Aún no hay compromisos'}</Text>
-                            <Text style={styles.emptySubtext}>{items.length ? 'Toca otro filtro para ver más' : 'Lo que acuerden en este chat aparecerá aquí'}</Text>
+                            <Text style={styles.emptySubtext}>{items.length ? 'Elige otra persona para ver más' : 'Lo que acuerden en este chat aparecerá aquí'}</Text>
                         </View>
                     }
                 />
@@ -318,6 +288,9 @@ export default function TaskHistoryScreen() {
                 onReschedule={(item) => setDateItem(item)}
                 onCancel={handleCancel}
                 onReopen={(id) => reopenCommitment(id)}
+                onConfirmRequest={setConfirmItem}
+                onReject={handleReject}
+                onWithdraw={handleWithdraw}
                 onNudge={detailItem && nudgeTarget(detailItem, user?.id) ? handleNudge : undefined}
             />
             <CloseCommitmentSheet
@@ -328,6 +301,7 @@ export default function TaskHistoryScreen() {
                 onSubmit={handleCloseSubmit}
                 onReschedule={(item) => { setCloseItem(null); setDateItem(item); }}
             />
+            <ConfirmCommitmentModal commitment={confirmItem} isPending={isConfirming} onCancel={() => { if (!isConfirming) setConfirmItem(null); }} onConfirm={handleConfirmSubmit} />
             <RescheduleModal item={dateItem} onClose={() => setDateItem(null)} onSaveDate={handleSaveDate} />
         </View>
     );
@@ -335,28 +309,7 @@ export default function TaskHistoryScreen() {
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
-    controls: { paddingTop: space.lg, gap: space.md },
-    summaryCard: { borderRadius: radius.lg, overflow: 'hidden', padding: space.lg, gap: space.md },
-    cardGlass: { borderRadius: radius.lg, borderTopColor: colors.glassEdge },
-    summaryTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-    summaryTitle: { fontFamily: fonts.semibold, fontSize: 18, color: colors.text },
-    summaryHint: { ...type.caption, color: colors.textFaint },
-    meter: { height: 6, borderRadius: 3, backgroundColor: colors.glassRaised, overflow: 'hidden' },
-    meterFill: { height: 6, borderRadius: 3, backgroundColor: colors.success },
-    tiles: { flexDirection: 'row', gap: space.sm },
-    tile: {
-        flex: 1,
-        alignItems: 'center',
-        paddingVertical: space.sm,
-        gap: 2,
-        borderRadius: radius.md,
-        backgroundColor: colors.glassDim,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.glassBorder,
-    },
-    tileCount: { fontFamily: fonts.bold, fontSize: 18, color: colors.text },
-    tileLabel: { fontFamily: fonts.medium, fontSize: 11, color: colors.textSoft },
-    filterRow: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
+    filterRow: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', paddingTop: space.lg },
     chip: {
         paddingHorizontal: 13,
         height: 30,
@@ -370,26 +323,16 @@ const styles = StyleSheet.create({
     chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSoft },
     chipTextActive: { color: colors.onAccent },
     listContent: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
-    monthTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textSoft, marginTop: space.xl, marginBottom: space.sm, marginLeft: space.xs },
-    row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, overflow: 'hidden' },
+    sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs, paddingTop: space.xl, paddingBottom: space.sm + 2 },
+    sectionTitle: { fontFamily: fonts.bold, fontSize: 17, letterSpacing: -0.2, color: colors.text },
+    sectionCount: { fontFamily: fonts.medium, fontSize: 15, color: colors.textFaint },
+    sectionLink: { fontFamily: fonts.semibold, fontSize: 14.5, color: colors.accentBright },
+    sectionNote: { fontFamily: fonts.medium, fontSize: 13.5, color: colors.textFaint },
+    row: { overflow: 'hidden' },
     rowFirst: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
     rowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
     rowGlass: { borderWidth: 0 },
-    divider: { position: 'absolute', top: 0, left: space.lg + 44 + space.md, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
-    dateBadge: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.glassRaised, alignItems: 'center', justifyContent: 'center' },
-    dateDay: { fontFamily: fonts.bold, fontSize: 16, color: colors.text },
-    dateMonth: { fontFamily: fonts.medium, fontSize: 11, color: colors.textSoft },
-    rowBody: { flex: 1, gap: 2 },
-    rowTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
-    rowMeta: { ...type.caption, color: colors.textFaint },
-    remindAll: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-        paddingVertical: 10, borderRadius: radius.md,
-        backgroundColor: colors.accentTint, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.accent,
-    },
-    remindAllText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.accentBright },
-    pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.full },
-    pillText: { fontFamily: fonts.semibold, fontSize: 11 },
+    divider: { position: 'absolute', top: 0, left: 56, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
     loadingWrap: { paddingTop: space.xl, alignItems: 'center' },
     emptyWrap: { paddingTop: 48, alignItems: 'center' },
     emptyIcon: {

@@ -9,7 +9,7 @@ import { resolveConversationId, canViewOriginConversation, isCommitmentOverdue }
 import { getCommitmentPrimaryAction } from '../../utils/commitmentPrimaryAction';
 import { getProposalParticipationState } from '../../utils/agreement';
 import { getActorPresentation } from '../../utils/actorPresentation';
-import { dayBadge } from './dayBadge';
+import { dueText, newDateText, otherPersonText } from '../../utils/commitmentWhen';
 import type { ChatsTabNavigationProp } from '../../navigation/types';
 import { colors, radius } from '../../design/tokens';
 import { fonts } from '../../design/typography';
@@ -192,114 +192,61 @@ export function CommitmentRow({
         });
     };
 
-    // ─── Primary Action Button ─────────────────────────────────────────────
-    // M-1H v5 — getCommitmentPrimaryAction reemplaza el chequeo directo de
-    // `status==='proposed'` (regla principal del ticket): para una
-    // commitment_proposal donde el actor ya aprobó y sólo falta otra
-    // persona (caso real "Entrenar"), NUNCA se ofrece "Confirmar" -- se
-    // muestra en cambio "Esperando a <persona>", sin acción disponible.
-    const renderPrimaryAction = () => {
-        // PING — ARCHIVE LIFECYCLE COMPLETION: an archived commitment must
-        // never offer its primary mutation button either -- not only the
-        // overflow menu. An active (non-finished) commitment CAN be
-        // archived, so isFinished alone is not enough here.
-        if (onReopen && status === 'cancelled' && !isArchived) {
+    // ─── What the row lets you do ──────────────────────────────────────────
+    // One gesture per row, always in the same place: the circle on the left
+    // marks it done; a button on the right only when someone needs an answer.
+    // Everything else lives in the detail, one tap on the row away.
+    const canAct = !isFinished && !isArchived;
+    const isOwedToMe = !isProposal && c.owner_user_id === currentUserId
+        && !!c.assigned_to_user_id && c.assigned_to_user_id !== currentUserId;
+    const canClose = canAct && primaryAction === 'complete';
+    const doneLabel = isOwedToMe && onReceived ? 'Ya me lo dio' : isMeeting ? 'Se hizo' : 'Listo';
+
+    const renderLead = () => {
+        if (canClose) {
             return (
                 <TouchableOpacity
-                    style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
-                    onPress={() => onReopen(c.id)}
+                    onPress={() => (isOwedToMe && onReceived ? onReceived(c.id) : onMarkDone(c.id))}
+                    style={styles.lead}
+                    hitSlop={{ top: 8, bottom: 8, left: 12, right: 4 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${doneLabel}: ${c.title}`}
                 >
-                    <Ionicons name="arrow-undo-outline" size={13} color={colors.accentBright} />
-                    <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>Reactivar</Text>
+                    <View style={[styles.check, isOverdueItem && styles.checkLate]}>
+                        {isMeeting && <Ionicons name="people" size={13} color={isOverdueItem ? colors.danger : colors.silver} />}
+                    </View>
                 </TouchableOpacity>
             );
         }
-        if (isFinished || isArchived) return null;
+        const icon = status === 'resolved' ? 'checkmark-circle'
+            : isFinished ? 'close-circle-outline'
+                : isArchived ? 'archive-outline'
+                    : primaryAction === 'accept' ? 'help-circle-outline' : 'hourglass-outline';
+        const color = status === 'resolved' ? colors.success : canAct && primaryAction === 'accept' ? colors.accentBright : colors.textFaint;
+        return <View style={styles.lead}><Ionicons name={icon} size={icon === 'hourglass-outline' ? 20 : 26} color={color} /></View>;
+    };
 
-        const isOwedToMe = !isProposal && c.owner_user_id === currentUserId
-            && !!c.assigned_to_user_id && c.assigned_to_user_id !== currentUserId;
-        const answersNewDate = status === 'counter_proposal' && primaryAction === 'accept';
-        if (onNudge && isOwedToMe && !answersNewDate) {
-            return (
-                <>
-                    <TouchableOpacity
-                        style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
-                        onPress={() => onNudge(c)}
-                    >
-                        <Ionicons name="notifications-outline" size={13} color={colors.accentBright} />
-                        <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>Recordarle</Text>
-                    </TouchableOpacity>
-                    {onReceived && primaryAction === 'complete' && (
-                        <TouchableOpacity
-                            style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
-                            onPress={() => onReceived(c.id)}
-                        >
-                            <Ionicons name="checkmark" size={13} color={colors.accentBright} />
-                            <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>Ya me lo dio</Text>
-                        </TouchableOpacity>
-                    )}
-                </>
-            );
-        }
-
-        // Sección 9/11/12: "waiting" ya no renderiza su propio badge aquí --
-        // el statusLabel actor-aware/lifecycle-aware se muestra como línea
-        // propia en la jerarquía principal (ver statusLine más abajo), nunca
-        // compitiendo por ancho con el título ni con el resto de acciones.
-        if (primaryAction === 'waiting' || primaryAction === 'none') return null;
-
-        const doneButton = (
-            <TouchableOpacity
-                style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
-                onPress={() => onMarkDone(c.id)}
-            >
-                <Ionicons name="checkmark" size={13} color={colors.accentBright} />
-                <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>{isMeeting ? 'Se hizo' : 'Listo'}</Text>
-            </TouchableOpacity>
-        );
-
-        // Something without a date can still be done: a small calendar
-        // button sits next to "Listo" instead of replacing it.
-        if (!c.due_at && primaryAction === 'complete') {
-            return (
-                <>
-                    <TouchableOpacity
-                        style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
-                        onPress={() => onOpenReschedule(c)}
-                        accessibilityLabel="Poner fecha"
-                    >
-                        <Ionicons name="calendar-outline" size={13} color={colors.accentBright} />
-                    </TouchableOpacity>
-                    {doneButton}
-                </>
-            );
-        }
-        if (!c.due_at && !(answersNewDate && !isProposal)) {
-            return (
-                <TouchableOpacity
-                    style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
-                    onPress={() => onOpenReschedule(c)}
-                >
-                    <Ionicons name="calendar-outline" size={13} color={colors.accentBright} />
-                    <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>Poner fecha</Text>
-                </TouchableOpacity>
-            );
-        }
+    const renderAction = () => {
+        if (onReopen && status === 'cancelled' && !isArchived) return pill('Reactivar', () => onReopen(c.id));
+        if (!canAct) return null;
         if (primaryAction === 'accept') {
-            return (
-                <TouchableOpacity
-                    style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
-                    onPress={() => onConfirm(c)}
-                >
-                    <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>
-                        {c._isAgreementProposal ? 'Aceptar' : 'Confirmar'}
-                    </Text>
-                </TouchableOpacity>
-            );
+            return pill('Aceptar', () => onConfirm(c), true);
         }
-        if (primaryAction === 'complete') return doneButton;
+        if (onNudge && isOwedToMe) return pill('Recordarle', () => onNudge(c));
         return null;
     };
+
+    const pill = (label: string, onPress: () => void, strong = false) => (
+        <TouchableOpacity
+            style={[styles.pill, strong && styles.pillStrong]}
+            onPress={onPress}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${c.title}`}
+        >
+            <Text style={[styles.pillText, strong && styles.pillTextStrong]}>{label}</Text>
+        </TouchableOpacity>
+    );
 
     // ─── Menu ─────────────────────────────────────────────────────────────
     // M-1H v6 (Gap A, secciones 2/3/4/5 del ticket): "Reprogramar fecha"/
@@ -406,87 +353,38 @@ export function CommitmentRow({
         }
     };
 
-    const badge = dayBadge(c.due_at);
-    // "Tuyo" says nothing new in "Yo debo": only another person is worth a line.
-    const relation = presentation.relationLabel === 'Tuyo' ? null : presentation.relationLabel;
-    const metaParts = [isMeeting ? 'Reunión' : null, relation].filter(Boolean) as string[];
-    const statusColor = status === 'resolved'
-        ? colors.success
-        : status === 'cancelled' || status === 'rejected'
-            ? colors.danger
-            : colors.textSoft;
+    // One line under the title: when, and with whom.
+    const newDate = newDateText(c, currentUserId);
+    const who = isProposal ? presentation.relationLabel : otherPersonText(c, currentUserId);
+    const waitingFor = canAct && primaryAction === 'waiting' ? presentation.statusLabel : null;
+    const closedAs = isFinished ? presentation.statusLabel : null;
+    const when = closedAs ?? newDate ?? dueText(c.due_at, isOverdueItem);
+    const rest = [
+        isMeeting ? 'Reunión' : null,
+        newDate ? null : who,
+        waitingFor,
+        presentation.proposalDatePassed && canAct ? 'La fecha ya pasó' : null,
+    ].filter(Boolean).join(' · ');
 
     return (
         <TouchableOpacity
             style={styles.row}
             onPress={() => onOpenDetail(c)}
+            onLongPress={openMenu}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={[c.title, when, rest].filter(Boolean).join(', ')}
+            accessibilityHint="Abre el detalle. Mantén presionado para más opciones."
         >
-            <View
-                style={[
-                    styles.dayBadge,
-                    { backgroundColor: isOverdueItem ? `${colors.danger}26` : colors.glassRaised },
-                ]}
-            >
-                <Text style={[styles.dayBadgeDay, { color: isOverdueItem ? colors.danger : colors.text }]} numberOfLines={1}>
-                    {badge.day}
+            {renderLead()}
+            <View style={[styles.content, isFinished && styles.contentClosed]}>
+                <Text style={styles.title} numberOfLines={2}>{c.title}</Text>
+                <Text style={styles.metaLine} numberOfLines={2}>
+                    <Text style={isOverdueItem ? styles.metaLate : styles.metaWhen}>{when}</Text>
+                    {rest ? ` · ${rest}` : ''}
                 </Text>
-                {!!badge.detail && (
-                    <Text style={[styles.dayBadgeDetail, { color: isOverdueItem ? colors.danger : colors.textSoft }]} numberOfLines={1}>
-                        {badge.detail}
-                    </Text>
-                )}
             </View>
-
-            <View style={[styles.content, isFinished && { opacity: 0.75 }]}>
-                <View style={styles.titleRow}>
-                    <Text
-                        style={[
-                            styles.title,
-                            { color: colors.text },
-                            status === 'resolved' && styles.strikethrough,
-                            status === 'cancelled' && { color: colors.textFaint },
-                        ]}
-                        numberOfLines={2}
-                    >
-                        {c.title}
-                    </Text>
-                    <TouchableOpacity
-                        onPress={openMenu}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        style={styles.moreBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Más opciones de ${c.title}`}
-                    >
-                        <Ionicons name="ellipsis-horizontal" size={18} color={colors.textFaint} />
-                    </TouchableOpacity>
-                </View>
-
-                {metaParts.length > 0 && (
-                    <View style={styles.metaRow}>
-                        {isMeeting && <Ionicons name="people-outline" size={13} color={colors.textSoft} />}
-                        <Text style={[styles.metaLine, styles.metaText, { color: colors.textSoft }]} numberOfLines={1}>
-                            {metaParts.join(' · ')}
-                        </Text>
-                    </View>
-                )}
-
-                {!!presentation.statusLabel && (
-                    <Text style={[styles.statusLine, { color: statusColor }]} numberOfLines={2}>
-                        {presentation.statusLabel}{presentation.proposalDatePassed ? ' · Fecha propuesta ya pasó' : ''}
-                    </Text>
-                )}
-
-                <View style={styles.actionsRow}>
-                    {renderPrimaryAction()}
-                    {hasConversation && (
-                        <TouchableOpacity onPress={goToChat} style={styles.chatLink} hitSlop={10} accessibilityRole="button">
-                            <Ionicons name="chatbubble-ellipses-outline" size={11} color={colors.accentBright} />
-                            <Text style={[styles.chatLinkText, { color: colors.accentBright }]}>Conversación</Text>
-                        </TouchableOpacity>
-                    )}
-                </View>
-            </View>
+            {renderAction()}
 
             {/* Sección 17 del ticket: reemplaza el View absolutamente
                 posicionado (podía superponerse a la fila) por el mismo
@@ -582,112 +480,32 @@ export function CommitmentRow({
 const styles = StyleSheet.create({
     row: {
         flexDirection: 'row',
-        // The content is a vertical stack (title, meta, status, actions);
-        // aligning to the top keeps the day badge beside the title.
-        alignItems: 'flex-start',
+        alignItems: 'center',
+        minHeight: 68,
         paddingVertical: 12,
-        paddingHorizontal: 12,
+        paddingLeft: 14,
+        paddingRight: 16,
         gap: 12,
     },
-    dayBadge: {
-        width: 56,
-        flexShrink: 0,
-        borderRadius: 10,
-        paddingVertical: 6,
-        alignItems: 'center',
+    lead: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+    check: {
+        width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.silver,
+        alignItems: 'center', justifyContent: 'center',
     },
-    dayBadgeDay: {
-        fontSize: 13,
-        fontFamily: fonts.bold,
+    checkLate: { borderColor: colors.danger },
+    content: { flex: 1, gap: 3 },
+    contentClosed: { opacity: 0.75 },
+    title: { fontSize: 16, fontFamily: fonts.semibold, lineHeight: 21, color: colors.text },
+    metaLine: { fontSize: 13.5, lineHeight: 18, fontFamily: fonts.regular, color: colors.textSoft },
+    metaWhen: { fontFamily: fonts.medium, color: colors.textSoft },
+    metaLate: { fontFamily: fonts.semibold, color: colors.danger },
+    pill: {
+        minHeight: 36, paddingHorizontal: 14, borderRadius: radius.full,
+        alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentTint,
     },
-    dayBadgeDetail: {
-        fontSize: 12,
-        fontFamily: fonts.medium,
-        marginTop: 1,
-    },
-    content: {
-        flex: 1,
-        gap: 3,
-    },
-    titleRow: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 6,
-    },
-    // Sección 9/14 del ticket: el título es la ÚNICA cosa en su línea salvo
-    // el botón "..." (28x28, flexShrink:0) -- nunca comparte ancho con un
-    // person-chip ni con un badge de estado, causa mecánica real del
-    // wrap-a-mitad-de-palabra ("Levanta/rse") reportado en la certificación
-    // física. `flexShrink: 1` explícito (además de flex:1) para que RN
-    // nunca intente medir el texto a su ancho intrínseco completo antes de
-    // encogerlo -- necesario en Android para envolver por palabra completa.
-    title: {
-        flex: 1,
-        flexShrink: 1,
-        fontSize: 15,
-        fontFamily: fonts.semibold,
-        lineHeight: 20,
-    },
-    strikethrough: {
-        textDecorationLine: 'line-through',
-    },
-    // Sección 10/13: "Carlos propone · Hoy 18:00" -- relación + cuándo en
-    // una sola línea secundaria, nunca un arrow-glyph ambiguo ("← Carlos").
-    metaLine: {
-        fontSize: 12,
-        fontFamily: fonts.medium,
-    },
-    metaRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-    },
-    metaText: {
-        flexShrink: 1,
-    },
-    // Sección 10/11: "Necesita tu respuesta" / "Esperando a Alejandra" --
-    // línea propia, con el ancho COMPLETO de la fila disponible (nunca los
-    // 150px que tenía el badge horizontal antiguo).
-    statusLine: {
-        fontSize: 12,
-        fontFamily: fonts.semibold,
-    },
-    chatLink: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 3,
-    },
-    chatLinkText: {
-        fontSize: 11,
-        fontFamily: fonts.medium,
-    },
-    // Sección 9: fila de acciones DEBAJO del título/metadata, nunca al
-    // lado -- el botón primario ya no compite por ancho con el título.
-    actionsRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        marginTop: 4,
-    },
-    primaryBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-        minHeight: 32,
-        borderRadius: radius.sm,
-        gap: 5,
-        alignSelf: 'flex-start',
-    },
-    primaryBtnText: {
-        fontSize: 13,
-        fontFamily: fonts.bold,
-    },
-    moreBtn: {
-        width: 28,
-        height: 28,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
+    pillStrong: { backgroundColor: colors.accent },
+    pillText: { fontSize: 14, fontFamily: fonts.semibold, color: colors.accentBright },
+    pillTextStrong: { color: colors.onAccent },
     modalOverlay: {
         flex: 1,
         backgroundColor: colors.scrim,

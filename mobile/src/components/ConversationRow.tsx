@@ -82,9 +82,14 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
         !isSelf && !isGroup ? otherUser?.id : null,
         avatarUrl
     );
+    // In a group, who said it matters as much as what was said.
+    const senderName = isGroup && !isByMe && !isSystem
+        ? groupMeta?.participants?.find((p: any) => p?.id === lastMsg?.sender_id)?.full_name?.trim().split(/\s+/)[0]
+        : null;
+    const groupSender = senderName ? `${senderName}: ` : '';
     const preview = previewOverride ?? (isTyping
         ? (typers[0].isRecording ? 'Grabando audio…' : 'Escribiendo…')
-        : (lastMsg && !isSystem ? messagePreview(lastMsg) : 'Sin mensajes aún'));
+        : (lastMsg && !isSystem ? `${groupSender}${messagePreview(lastMsg)}` : 'Sin mensajes aún'));
     // A screen reader hears what the row shows, not only the name.
     const spoken = [
         pinned ? 'Para mí, conversación fijada' : `Abrir conversación con ${displayName}`,

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Glass } from '../design/Glass';
 import { colors, space } from '../design/tokens';
 import { fonts } from '../design/typography';
+import { awaitingMyAnswer } from '../utils/commitmentPrimaryAction';
 import { summarize } from '../utils/commitmentOutcome';
 
 // A thin bar under the chat's header: how the commitments of this chat
@@ -17,21 +18,6 @@ export function stripLabel(items: any[], now: Date = new Date()): { pending: str
     const late = counts.overdue ? `${counts.overdue} atrasado${counts.overdue > 1 ? 's' : ''}` : null;
     const text = [pending, late].filter(Boolean).join(' · ') || 'Compromisos al día';
     return { pending, late, text };
-}
-
-// How many of these are waiting on this person's answer: a shared proposal
-// they have not answered yet, or one given to them that is still proposed.
-export function awaitingMyAnswer(items: any[], userId?: string | null): number {
-    const me = userId?.toLowerCase();
-    if (!me) return 0;
-    return items.filter((item) => {
-        if (item?._isAgreementProposal) {
-            const responses = Array.isArray(item.agreement_responses) ? item.agreement_responses : [];
-            return responses.some((r: any) => r?.participant_user_id?.toLowerCase() === me && r?.status === 'pending');
-        }
-        return (item?.status === 'proposed' || item?.status === 'counter_proposal')
-            && item?.assigned_to_user_id?.toLowerCase() === me;
-    }).length;
 }
 
 export function CommitmentsStrip({ items, onPress, userId }: { items: any[]; onPress: () => void; userId?: string | null }) {

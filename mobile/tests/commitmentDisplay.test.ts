@@ -38,9 +38,9 @@ describe('isActionCompletedPendingResolution', () => {
 });
 
 describe('getWaitingLabel', () => {
-    it('waiting_on_user_id === usuario actual muestra "Te corresponde actuar"', () => {
+    it('waiting_on_user_id === usuario actual muestra "Te toca a ti"', () => {
         const label = getWaitingLabel({ waiting_on_user_id: 'u1' }, 'u1');
-        expect(label).toBe('Te corresponde actuar');
+        expect(label).toBe('Te toca a ti');
     });
 
     it('waiting_on_user_id de otra persona muestra su nombre, no el UUID', () => {

@@ -118,3 +118,10 @@ export function isActorRelevantCommitmentItem(
     // campo que el backend ya adjunta.
     return getProposalParticipationState(item, actorUserId).actorRole === 'participant';
 }
+
+// How many of these are waiting on this person's answer, by the same rule
+// that puts «Aceptar» on their row.
+export function awaitingMyAnswer(items: any[], userId?: string | null): number {
+    if (!userId) return 0;
+    return items.filter((item) => getCommitmentPrimaryAction(item, userId) === 'accept').length;
+}

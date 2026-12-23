@@ -30,7 +30,7 @@ export function getWaitingLabel(
 
     if (commitment.waiting_on_user_id) {
         if (normalizedCurrentUserId && commitment.waiting_on_user_id.toLowerCase() === normalizedCurrentUserId) {
-            return 'Te corresponde actuar';
+            return 'Te toca a ti';
         }
         const waitingId = commitment.waiting_on_user_id.toLowerCase();
         let name: string | null | undefined = null;

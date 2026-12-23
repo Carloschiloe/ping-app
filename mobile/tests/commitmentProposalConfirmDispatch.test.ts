@@ -175,14 +175,14 @@ describe('M-1H v2: CommitmentRow.tsx / TodayItemRow.tsx — onConfirm sigue reci
     it('CommitmentRow: onConfirm tipa el commitment completo y despacha con el objeto, nunca sólo el id', () => {
         const src = readSrc('src/components/compromisos/CommitmentRow.tsx');
         expect(src).toMatch(/onConfirm:\s*\(commitment:\s*any\)\s*=>\s*void/);
-        expect(src).toMatch(/onPress=\{\(\)\s*=>\s*onConfirm\(c\)\}/);
+        expect(src).toMatch(/pill\('Aceptar', \(\) => onConfirm\(c\), true\)/);
         expect(src).not.toMatch(/onConfirm\(c\.id\)/);
     });
 
     it('TodayItemRow: onConfirm tipa el commitment completo y despacha con el objeto, nunca sólo el id', () => {
         const src = readSrc('src/components/compromisos/CommitmentRow.tsx');
         expect(src).toMatch(/onConfirm:\s*\(commitment:\s*any\)\s*=>\s*void/);
-        expect(src).toMatch(/onPress=\{\(\)\s*=>\s*onConfirm\(c\)\}/);
+        expect(src).toMatch(/pill\('Aceptar', \(\) => onConfirm\(c\), true\)/);
         expect(src).not.toMatch(/onConfirm\(c\.id\)/);
     });
 });
@@ -289,7 +289,7 @@ describe('M-1H v4: tap primario de la fila NUNCA ejecuta la escritura -- sólo a
 describe('M-1H v4: semántica de producto -- Confirmar (proposal->accepted) y Listo (accepted->resolved) son flujos distintos, nunca fusionados', () => {
     it('CommitmentRow: el botón "Listo" (status=accepted) llama onMarkDone(c.id), nunca onConfirm', () => {
         const src = readSrc('src/components/compromisos/CommitmentRow.tsx');
-        expect(src).toMatch(/onPress=\{\(\)\s*=>\s*onMarkDone\(c\.id\)\}/);
+        expect(src).toMatch(/onReceived\(c\.id\) : onMarkDone\(c\.id\)\)\}/);
     });
 
     it('InsightsScreen/TaskDashboardScreen: handleMarkDone usa useResolveCommitment, un hook y endpoint totalmente distinto de performCommitmentConfirm', () => {
@@ -307,9 +307,9 @@ describe('M-1H v4: ConfirmCommitmentModal — modal obligatorio, loading state, 
     const src = readSrc('src/components/compromisos/ConfirmCommitmentModal.tsx');
 
     it('título y contenido del modal muestran el título real del compromiso, nunca un id crudo', () => {
-        expect(src).toMatch(/¿Confirmar compromiso\?/);
+        expect(src).toMatch(/¿Aceptar este compromiso\?/);
         expect(src).toMatch(/commitment\?\.title/);
-        expect(src).toMatch(/Al confirmar, este compromiso quedará aceptado y activo\./);
+        expect(src).toMatch(/Quedará activo entre tus pendientes\./);
     });
 
     it('muestra una advertencia adicional cuando el compromiso está vencido', () => {

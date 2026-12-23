@@ -14,7 +14,8 @@ describe('M8 live voice production surface', () => {
         expect(source).toContain("handshakeId");
         expect(source).toContain("message.type === 'retry'");
         expect(source).toContain("message.type === 'm8_diagnostic_error'");
-        expect(source).toContain('message.details.errorCode');
+        // The step and its code go to the log, never to the person.
+        expect(source).not.toContain('en la etapa');
         expect(source).not.toContain("const LIVE_VOICE_HTML");
         expect(source).toContain("ping-config");
         expect(source).toContain("onLoadEnd={injectConfig}");

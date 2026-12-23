@@ -6,34 +6,33 @@ import { Glass } from '../design/Glass';
 import { colors, radius, space } from '../design/tokens';
 import { fonts } from '../design/typography';
 
-function resultSummary(result: any): string {
-    if (result?.kind === 'response') return result.response?.answer || 'Vorian respondió en esta conversación.';
-    if (result?.kind === 'plan') return result.presentation?.summary || 'Vorian preparó una propuesta para confirmar.';
-    if (result?.kind === 'clarification') return result.questions?.[0]?.question || 'Vorian necesita una aclaración.';
-    if (result?.kind === 'unsupported') return result.reason || 'Vorian indicó un límite de capacidad.';
-    return 'Vorian procesó esta interacción.';
+// Vorian's last word in a chat, only while it waits for an answer. Otherwise
+// the orb in the chat's bar is enough: the same door twice is clutter.
+export function pendingQuestion(result: any): string | null {
+    if (result?.kind === 'plan') return result.presentation?.summary || 'Vorian preparó una propuesta';
+    if (result?.kind === 'clarification') return result.questions?.[0]?.question || 'Vorian necesita una aclaración';
+    return result?.pendingActions?.[0]?.summary || null;
 }
 
 export function PingActivityCard({ conversationId, onOpen }: { conversationId: string; onOpen: () => void }) {
     const { data } = useAgentConversationTurns(conversationId);
     const latest = data?.turns[data.turns.length - 1];
 
-    if (!latest) return null;
+    const question = pendingQuestion(latest?.result);
+    if (!question) return null;
     return (
         <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Abrir historial de Vorian"
+            accessibilityLabel={`Vorian espera tu respuesta: ${question}`}
             style={styles.wrap}
             onPress={onOpen}
             activeOpacity={0.82}
         >
             <Glass style={styles.card} intensity={40}>
                 <View style={styles.iconWrap}><Ionicons name="sparkles" size={15} color={colors.accentBright} /></View>
-                <View style={styles.copy}>
-                    <Text style={styles.title}>Vorian en esta conversación</Text>
-                    <Text style={styles.text} numberOfLines={2}>{resultSummary(latest.result)}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+                <Text style={styles.text} numberOfLines={1}>{question}</Text>
+                <Text style={styles.answer}>Responder</Text>
+                <Ionicons name="chevron-forward" size={14} color={colors.accentBright} />
             </Glass>
         </TouchableOpacity>
     );
@@ -56,7 +55,6 @@ const styles = StyleSheet.create({
         backgroundColor: colors.accentTint,
         marginRight: space.sm + 1,
     },
-    copy: { flex: 1 },
-    title: { fontFamily: fonts.semibold, color: colors.text, fontSize: 12 },
-    text: { fontFamily: fonts.regular, color: colors.textSoft, fontSize: 12, marginTop: 2 },
+    text: { flex: 1, fontFamily: fonts.medium, color: colors.text, fontSize: 13 },
+    answer: { fontFamily: fonts.semibold, color: colors.accentBright, fontSize: 13, marginLeft: space.sm, marginRight: 2 },
 });

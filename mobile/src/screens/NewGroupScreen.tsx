@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, ActivityIndicator, Alert, Platform, KeyboardAvoidingView } from 'react-native';
 import { CachedImage } from '../design/CachedImage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useUserSearch, useCreateGroup } from '../api/queries';
+import { useUserSearch, useCreateGroup, useConversations } from '../api/queries';
 import { uploadToSupabase } from '../lib/upload';
 import { colors, gradients, radius, space } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
+import { useAuth } from '../context/AuthContext';
+import { initialsOf } from '../utils/initials';
 import { ScreenHeader, avatarGradient } from '../design/ScreenHeader';
+
+const nameOf = (p: any): string => p.full_name?.trim() || p.email || 'Sin nombre';
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 export default function NewGroupScreen({ navigation }: any) {
     const insets = useSafeAreaInsets();
@@ -20,6 +25,8 @@ export default function NewGroupScreen({ navigation }: any) {
     const [avatarUri, setAvatarUri] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
 
+    const { user } = useAuth();
+    const { data: conversations } = useConversations();
     const { data: searchResults, isLoading: isSearching } = useUserSearch(searchQuery);
     const { mutate: createGroup, isPending: isCreating } = useCreateGroup();
 
@@ -81,7 +88,23 @@ export default function NewGroupScreen({ navigation }: any) {
         );
     };
 
-    const users = searchResults?.users || [];
+    // The people the user already talks with come first and are found by name;
+    // anyone else on Vorian, by their full email.
+    const known = useMemo(() => {
+        const byId = new Map<string, any>();
+        (conversations?.conversations ?? []).forEach((c: any) => {
+            const people = c.isGroup ? c.groupMetadata?.participants ?? [] : [c.otherUser];
+            people.forEach((p: any) => { if (p?.id && p.id !== user?.id) byId.set(p.id, p); });
+        });
+        return Array.from(byId.values()).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'es'));
+    }, [conversations, user?.id]);
+    const users = useMemo(() => {
+        const query = plain(searchQuery);
+        const mine = query ? known.filter((p) => plain(`${p.full_name ?? ''} ${p.email ?? ''}`).includes(query)) : known;
+        const ids = new Set(mine.map((p) => p.id));
+        const others = query ? (searchResults?.users || []).filter((p: any) => !ids.has(p.id) && p.id !== user?.id) : [];
+        return [...mine, ...others];
+    }, [known, searchQuery, searchResults, user?.id]);
     const busy = isCreating || isUploading;
     const canCreate = selectedIds.length > 0 && !!name.trim() && !busy;
 
@@ -109,7 +132,7 @@ export default function NewGroupScreen({ navigation }: any) {
                             <Glass style={styles.field} intensity={40}>
                                 <TextInput
                                     style={styles.input}
-                                    placeholder="Ej: Mantenimiento..."
+                                    placeholder="Ej: Mantenimiento"
                                     placeholderTextColor={colors.textFaint}
                                     selectionColor={colors.accent}
                                     value={name}
@@ -119,12 +142,12 @@ export default function NewGroupScreen({ navigation }: any) {
                         </View>
                     </View>
 
-                    <Text style={[styles.label, styles.inviteLabel]}>INVITAR A</Text>
+                    <Text style={[styles.label, styles.inviteLabel]}>PERSONAS</Text>
                     <Glass style={[styles.field, styles.searchContainer]} intensity={40}>
                         <Ionicons name="search" size={17} color={colors.textFaint} />
                         <TextInput
                             style={styles.searchInput}
-                            placeholder="Buscar por correo electrónico..."
+                            placeholder="Nombre o correo"
                             placeholderTextColor={colors.textFaint}
                             selectionColor={colors.accent}
                             value={searchQuery}
@@ -135,7 +158,7 @@ export default function NewGroupScreen({ navigation }: any) {
                     </Glass>
                 </View>
 
-                {isSearching ? (
+                {isSearching && users.length === 0 ? (
                     <View style={styles.center}>
                         <ActivityIndicator size="large" color={colors.accentBright} />
                     </View>
@@ -147,7 +170,7 @@ export default function NewGroupScreen({ navigation }: any) {
                         keyboardShouldPersistTaps="handled"
                         ListEmptyComponent={
                             searchQuery.length >= 2 ? (
-                                <Text style={styles.emptyText}>No se encontraron usuarios</Text>
+                                <Text style={styles.emptyText}>No encontramos a nadie. Si no han hablado antes, escribe su correo completo.</Text>
                             ) : null
                         }
                         renderItem={({ item, index }) => {
@@ -162,12 +185,12 @@ export default function NewGroupScreen({ navigation }: any) {
                                         onPress={() => handleToggleSelect(item.id)}
                                         accessibilityState={{ selected: isSelected }}
                                     >
-                                        <LinearGradient colors={avatarGradient(item.email)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
+                                        <LinearGradient colors={avatarGradient(nameOf(item))} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
                                             <Text style={styles.avatarText}>
-                                                {item.email.substring(0, 2).toUpperCase()}
+                                                {initialsOf(item.full_name, item.email)}
                                             </Text>
                                         </LinearGradient>
-                                        <Text style={styles.userName} numberOfLines={1}>{item.email}</Text>
+                                        <Text style={styles.userName} numberOfLines={1}>{nameOf(item)}</Text>
                                         <View style={[styles.checkbox, isSelected && styles.checkboxOn]}>
                                             {isSelected && <Ionicons name="checkmark" size={14} color={colors.onAccent} />}
                                         </View>
