@@ -62,8 +62,10 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
     if (style?.display === 'none') return null;
 
     return (
+        <>
+        <LinearGradient pointerEvents="none" colors={gradients.tabFade} locations={[0, 0.45, 1]} style={[styles.fade, { height: Math.max(insets.bottom, 12) + 92 }]} />
         <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
-            <Glass style={styles.bar} intensity={60}>
+            <Glass style={styles.bar} intensity={60} tint={colors.tabBar}>
                 {state.routes.map((route, index) => {
                     const focused = state.index === index;
                     return (
@@ -82,15 +84,17 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
                 })}
             </Glass>
         </View>
+        </>
     );
 }
 
 const styles = StyleSheet.create({
+    fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
     wrap: { position: 'absolute', left: 16, right: 16 },
     bar: { flexDirection: 'row', height: 66, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'space-around' },
     tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
     iconWrap: { width: 54, height: 32, alignItems: 'center', justifyContent: 'center' },
     pill: { flex: 1, borderRadius: radius.md, shadowColor: colors.accent, shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
-    label: { fontFamily: fonts.semibold, fontSize: 10.5, color: colors.textFaint },
+    label: { fontFamily: fonts.semibold, fontSize: 11.5, color: colors.textFaint },
     labelActive: { color: colors.text },
 });

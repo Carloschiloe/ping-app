@@ -59,13 +59,15 @@ describe('Conversation in the new design', () => {
 
     it('draws its own glass header over the waves', () => {
         const chat = read('screens/ChatScreen.tsx');
-        expect(chat).toContain('<GlassBackdrop>');
+        expect(chat).toContain('<GlassBackdrop calm>');
         expect(chat).toContain('<ChatHeader');
         expect(chat).not.toContain('navigation.setOptions');
     });
 
-    it('my bubbles are the blue gradient', () => {
-        expect(read('components/MessageItem.tsx')).toContain('colors={gradients.accent}');
+    it('my bubbles are steel blue: the bright one is only for what you tap', () => {
+        const source = read('components/MessageItem.tsx');
+        expect(source).toContain('colors={gradients.bubbleMe}');
+        expect(source).not.toContain('colors={gradients.accent}');
     });
 });
 

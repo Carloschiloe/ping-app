@@ -128,7 +128,7 @@ const ProfileStack = () => (
 );
 
 const MainTabs = () => (
-    <GlassBackdrop>
+    <GlassBackdrop calm>
     <Tab.Navigator
         tabBar={(props) => <FloatingTabBar {...props} />}
         screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, sceneStyle: { backgroundColor: 'transparent' } }}

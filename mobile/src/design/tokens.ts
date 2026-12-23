@@ -4,9 +4,9 @@
 
 export const colors = {
     ink: '#08090B',
-    glassTint: 'rgba(12,14,20,0.52)',
+    glassTint: 'rgba(14,20,34,0.50)',
     // The conversation list: a thin veil that lets the waves show through.
-    glassTintLight: 'rgba(10,12,18,0.38)',
+    glassTintLight: 'rgba(14,20,34,0.36)',
     // Controls that sit on the waves (filters, secondary buttons): dark enough
     // that their labels always read.
     glassDim: 'rgba(10,12,18,0.50)',
@@ -16,20 +16,22 @@ export const colors = {
     glassPressed: 'rgba(255,255,255,0.08)',
     glassRaised: 'rgba(255,255,255,0.10)',
     separator: 'rgba(255,255,255,0.07)',
+    // The tab bar: solid, so the list never shows through it.
+    tabBar: 'rgba(32,42,62,0.98)',
     // Menus and sheets that float over content: a soft graphite, solid
     // enough to read but lighter than the screen behind it.
     surfaceSolid: 'rgba(50,54,64,0.97)',
     // The lit top edge of a sheet.
     glassEdge: 'rgba(255,255,255,0.30)',
 
-    // Inside a conversation the waves sit behind a darker veil, so the
+    // Inside a conversation the waves sit behind a light veil, so the
     // messages stay the main thing on screen.
-    chatVeil: 'rgba(8,9,11,0.46)',
-    bubbleThem: 'rgba(30,34,44,0.84)',
+    chatVeil: 'rgba(10,14,24,0.22)',
+    bubbleThem: 'rgba(44,54,74,0.88)',
 
     text: '#F4F6F9',
-    textSoft: 'rgba(244,246,249,0.80)',
-    textFaint: 'rgba(244,246,249,0.60)',
+    textSoft: 'rgba(244,246,249,0.88)',
+    textFaint: 'rgba(244,246,249,0.74)',
     silver: '#D3D8E0',
     silverTint: 'rgba(211,216,224,0.20)',
     // Track of a switch that is off: solid, since Android dims it on its own.
@@ -61,6 +63,10 @@ export const colors = {
 
 export const gradients = {
     accent: ['#5B9BFF', '#2563EB'] as const,
+    // My messages: a steel blue, so the bright one is left for what you tap.
+    bubbleMe: ['#3D63A3', '#2C4B82'] as const,
+    // The list melts away before it reaches the tab bar.
+    tabFade: ['rgba(21,29,46,0)', 'rgba(21,29,46,0.94)', 'rgba(21,29,46,1)'] as const,
     // Sheets: light graphite at the top falling into a deeper one.
     sheet: ['rgba(70,76,92,0.98)', 'rgba(36,40,50,0.98)'] as const,
     sheetGlow: ['rgba(91,155,255,0.20)', 'rgba(91,155,255,0)'] as const,

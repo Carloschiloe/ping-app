@@ -47,8 +47,8 @@ export function getQuotedMessagePalette(isOwnMessage: boolean) {
     }
     return {
         backgroundColor: colors.glassRaised,
-        borderLeftColor: colors.accentBright,
-        nameColor: colors.accentBright,
+        borderLeftColor: colors.silver,
+        nameColor: colors.silver,
         textColor: colors.textSoft,
     };
 }

@@ -18,7 +18,9 @@ const SWAY = [
     { duration: 15000, x: 30, y: -18 },
 ];
 
-export function Silk({ moving = false }: { moving?: boolean }) {
+// `calm` keeps the same waves, far softer, behind anything there is to read.
+export function Silk({ moving = false, calm = false }: { moving?: boolean; calm?: boolean }) {
+    if (calm) return <CalmSilk />;
     if (moving) return <MovingSilk />;
     return (
         <Svg pointerEvents="none" style={StyleSheet.absoluteFill} viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
@@ -48,6 +50,31 @@ export function Silk({ moving = false }: { moving?: boolean }) {
                 <Path key={i} d={band.d} fill={`url(#silk-band-${i})`} opacity={0.7 - i * 0.1} />
             ))}
             <Rect x="0" y="0" width="400" height="860" fill="url(#silk-blue)" />
+        </Svg>
+    );
+}
+
+function CalmSilk() {
+    return (
+        <Svg pointerEvents="none" style={StyleSheet.absoluteFill} viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
+            <Defs>
+                <LinearGradient id="silk-calm-base" x1="0" y1="0" x2="0.4" y2="1">
+                    <Stop offset="0" stopColor="#36455F" />
+                    <Stop offset="0.45" stopColor="#222D43" />
+                    <Stop offset="1" stopColor="#151D2E" />
+                </LinearGradient>
+                {BANDS.map((band, i) => (
+                    <LinearGradient key={i} id={`silk-calm-band-${i}`} x1="0" y1="0" x2="0.15" y2="1">
+                        <Stop offset="0" stopColor="#A9B8D3" stopOpacity={0} />
+                        <Stop offset="0.5" stopColor="#A9B8D3" stopOpacity={0.17} />
+                        <Stop offset="1" stopColor="#A9B8D3" stopOpacity={0} />
+                    </LinearGradient>
+                ))}
+            </Defs>
+            <Rect x="0" y="0" width="400" height="860" fill="url(#silk-calm-base)" />
+            {BANDS.map((band, i) => (
+                <Path key={i} d={band.d} fill={`url(#silk-calm-band-${i})`} />
+            ))}
         </Svg>
     );
 }

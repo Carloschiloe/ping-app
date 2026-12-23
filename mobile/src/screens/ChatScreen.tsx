@@ -826,7 +826,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
 
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>
-            <GlassBackdrop>
+            <GlassBackdrop calm>
             <View pointerEvents="none" style={styles.veil} />
             <StatusBar barStyle="light-content" />
             <ChatHeader

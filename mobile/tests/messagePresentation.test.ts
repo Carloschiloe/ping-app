@@ -62,7 +62,7 @@ describe('quoted reply presentation', () => {
 
     it('on the other person\'s bubble the quote uses the accent', () => {
         const palette = getQuotedMessagePalette(false);
-        expect(palette.nameColor).toBe(colors.accentBright);
+        expect(palette.nameColor).toBe(colors.silver);
         expect(palette.textColor).toBe(colors.textSoft);
     });
 });

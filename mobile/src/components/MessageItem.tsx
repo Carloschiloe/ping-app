@@ -419,7 +419,7 @@ const MessageItemComponent = ({
                     </TouchableOpacity>
                 )}
 
-                {!isMe && (
+                {!isMe && isGroup && (
                     <TouchableOpacity
                         style={styles.senderAvatarContainer}
                         onPress={async () => {
@@ -454,7 +454,7 @@ const MessageItemComponent = ({
                     </TouchableOpacity>
                 )}
 
-                <View style={{ maxWidth: '68%', position: 'relative' }}>
+                <View style={{ maxWidth: isGroup ? '72%' : '80%', position: 'relative' }}>
                     <TouchableOpacity
                         activeOpacity={0.85}
                         onPress={() => onPress({
@@ -465,17 +465,17 @@ const MessageItemComponent = ({
                         delayLongPress={350}
                         style={[
                             styles.bubble,
-                            isMe ? styles.bubbleMe : styles.bubbleThem,
+                            isTombstoned ? styles.bubbleGone : isMe ? styles.bubbleMe : styles.bubbleThem,
                             (isImage || isVideo) ? styles.bubbleVisual : isAudio && styles.bubbleMedia,
                             isSelected && styles.bubbleSelected,
                             item.id === highlightedMsgId && styles.bubbleHighlighted,
                             { overflow: 'hidden' }
                         ]}
                     >
-                        {isMe && (
+                        {isMe && !isTombstoned && (
                             <LinearGradient
                                 pointerEvents="none"
-                                colors={gradients.accent}
+                                colors={gradients.bubbleMe}
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 1 }}
                                 style={StyleSheet.absoluteFill}
@@ -604,7 +604,7 @@ const MessageItemComponent = ({
                                     </View>
                                     <View style={{ flex: 1 }}>
                                         <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { fontWeight: '500' }]} numberOfLines={1}>{documentName}</Text>
-                                        <Text style={[styles.timeText, isMe ? styles.timeMe : styles.timeThem, { fontSize: 10 }]}>Documento</Text>
+                                        <Text style={[styles.timeText, isMe ? styles.timeMe : styles.timeThem, { fontSize: 12 }]}>Documento</Text>
                                     </View>
                                 </View>
                                 {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { paddingHorizontal: 8, paddingBottom: 4, fontSize: 14 }]}>{description}</Text> : null}
@@ -669,13 +669,14 @@ const MessageItemComponent = ({
                                     styles.msgText,
                                     isMe ? styles.msgTextMe : styles.msgTextThem,
                                     isOperationMode && styles.msgTextOperation,
+                                    isTombstoned && styles.msgTextGone,
                                 ]}
                                 linkColor={isMe ? colors.onAccent : colors.accentBright}
                             />
                         )}
                         <View style={[styles.metaRow, metaOnMedia ? styles.metaOverlay : (isImage || isVideo) && styles.metaInline]}>
                                                         <Text style={[styles.timeText, isMe ? styles.timeMe : styles.timeThem, metaOnMedia && { color: colors.onAccent }]}>{time}</Text>
-                            {isMe && (
+                            {isMe && !isTombstoned && (
                                 <View style={{ marginLeft: 4 }}>
                             {(item.status === 'sending' || item.status === 'pending_local' || item.status === 'pending_offline') ? (
                                 <Ionicons name="time-outline" size={TICK_SIZE} color={metaOnMedia ? colors.onAccent : colors.onAccentSoft} />
@@ -791,7 +792,7 @@ const styles = StyleSheet.create({
         fontFamily: fonts.medium,
         backgroundColor: colors.glassDim,
         color: colors.textSoft,
-        fontSize: 11,
+        fontSize: 12,
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: radius.sm,
@@ -814,6 +815,9 @@ const styles = StyleSheet.create({
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: colors.glassBorder,
     },
+    // A deleted message is a trace, not a message: no bubble.
+    bubbleGone: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 4, paddingBottom: 4 },
+    msgTextGone: { fontSize: 14, fontStyle: 'italic', color: colors.textFaint },
     bubbleHighlighted: { borderWidth: 1, borderColor: colors.accentBright },
     senderAvatarContainer: {
         width: 30, height: 30, marginRight: space.sm, alignSelf: 'flex-end', marginBottom: 2,
@@ -847,7 +851,7 @@ const styles = StyleSheet.create({
     },
     pendingMediaText: { fontFamily: fonts.semibold, color: colors.onAccent, fontSize: 12 },
     privateMediaLoadingText: { fontFamily: fonts.medium, color: colors.textSoft, fontSize: 12 },
-    senderName: { fontFamily: fonts.semibold, fontSize: 12, color: colors.accentBright, marginBottom: 2, paddingHorizontal: 8, paddingTop: 4 },
+    senderName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.silver, marginBottom: 2 },
     msgText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
     msgTextMe: { color: colors.onAccent },
     msgTextThem: { color: colors.text },
@@ -856,7 +860,7 @@ const styles = StyleSheet.create({
     forwardedTextMe: { color: colors.onAccentSoft },
     msgTextOperation: { letterSpacing: 0.1 },
     metaRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 3, paddingHorizontal: 4 },
-    timeText: { fontFamily: fonts.medium, fontSize: 11 },
+    timeText: { fontFamily: fonts.medium, fontSize: 12 },
     timeMe: { color: colors.onAccentSoft },
     timeThem: { color: colors.textFaint },
     msgImage: { width: 250, height: 250 },
