@@ -24,39 +24,26 @@ vi.mock('../src/lib/supabaseAdmin', () => ({ supabaseAdmin: { from: fromMock, rp
 
 import { checkDueCommitments } from '../src/services/push.service';
 
-function makeDueAt() {
-    const dueAt = new Date(Date.now() + 5 * 60 * 1000);
-    dueAt.setSeconds(30, 0);
-    return dueAt.toISOString();
-}
+const makeDueAt = () => new Date(Date.now() + 4 * 60 * 1000).toISOString();
 
+let commitments: any[];
+let sentKeys: string[];
+
+/** Every query chain ends in the rows of its table. */
 function configureDatabase(dueAt: string) {
-    let commitmentQueryCount = 0;
+    commitments = [{
+        id: 'commitment-1', title: 'Comprar leche', type: 'task', owner_user_id: 'user-1', assigned_to_user_id: null,
+        proposal_id: null, due_at: dueAt, created_at: '2026-01-01T00:00:00.000Z',
+    }];
+    sentKeys = [];
     fromMock.mockImplementation((table: string) => {
-        if (table === 'profiles') {
-            const query = {
-                select: vi.fn(() => query),
-                in: vi.fn(async () => ({
-                    data: [{ id: 'user-1', expo_push_token: 'ExponentPushToken[test]' }],
-                    error: null,
-                })),
-            };
-            return query;
-        }
-
-        commitmentQueryCount += 1;
-        const query = {
-            select: vi.fn(() => query),
-            in: vi.fn(() => query),
-            is: vi.fn(() => query),
-            gte: vi.fn(() => query),
-            lte: vi.fn(async () => ({
-                data: commitmentQueryCount === 2
-                    ? [{ id: 'commitment-1', title: 'Comprar leche', owner_user_id: 'user-1', due_at: dueAt }]
-                    : [],
-                error: null,
-            })),
-        };
+        const rows = () => ({
+            profiles: ['user-1', 'user-2'].map((id) => ({ id, full_name: 'Ana Soto', timezone: null, expo_push_token: `ExponentPushToken[${id}]` })),
+            commitments,
+            notification_delivery_ledger: sentKeys.map((delivery_key) => ({ delivery_key })),
+        } as Record<string, any[]>)[table] ?? [];
+        const query: any = { then: (resolve: any) => resolve({ data: rows(), error: null }) };
+        for (const step of ['select', 'in', 'is', 'eq', 'gte', 'lte']) query[step] = vi.fn(() => query);
         return query;
     });
 }
@@ -100,5 +87,41 @@ describe('push delivery outcome persistence', () => {
             p_error: expect.stringContaining('expo:DeviceNotRegistered'),
         }));
         expect(rpcMock).not.toHaveBeenCalledWith('complete_notification_delivery', expect.anything());
+    });
+
+    it('a reminder already sent is not even tried again', async () => {
+        configureDatabase(makeDueAt());
+        sendMock.mockResolvedValue([{ status: 'ok', id: 't' }]);
+        await checkDueCommitments();
+        sentKeys = [rpcMock.mock.calls.find(([name]) => name === 'claim_notification_delivery')![1].p_delivery_key];
+        rpcMock.mockClear();
+        sendMock.mockClear();
+
+        await checkDueCommitments();
+
+        expect(rpcMock).not.toHaveBeenCalled();
+        expect(sendMock).not.toHaveBeenCalled();
+    });
+
+    it('goes to the person who has to do it', async () => {
+        configureDatabase(makeDueAt());
+        commitments[0].assigned_to_user_id = 'user-2';
+        sendMock.mockResolvedValue([{ status: 'ok', id: 't' }]);
+
+        await checkDueCommitments();
+
+        expect(sendMock.mock.calls[0][0]).toMatchObject([{ to: 'ExponentPushToken[user-2]', priority: 'high' }]);
+    });
+
+    it('one that cannot be claimed does not hold back the rest', async () => {
+        configureDatabase(makeDueAt());
+        commitments.push({ ...commitments[0], id: 'commitment-2' });
+        rpcMock.mockResolvedValueOnce({ data: null, error: new Error('busy') });
+        sendMock.mockResolvedValue([{ status: 'ok', id: 't' }]);
+
+        await checkDueCommitments();
+
+        expect(sendMock.mock.calls[0][0]).toHaveLength(1);
+        expect(sendMock.mock.calls[0][0][0].data.commitmentId).toBe('commitment-2');
     });
 });

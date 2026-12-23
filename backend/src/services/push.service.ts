@@ -1,147 +1,161 @@
-import { Expo, ExpoPushTicket } from 'expo-server-sdk';
+import { Expo, ExpoPushMessage, ExpoPushTicket } from 'expo-server-sdk';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import {
+    alreadySentDeliveryKeys,
+    buildNotificationDeliveryKey,
     claimNotificationDelivery,
     completeNotificationDelivery,
     failNotificationDelivery,
+    type NotificationDeliveryIdentity,
 } from './notificationDeliveryLedger.service';
+import {
+    FIRST_REMINDER_MS,
+    LATE_LIMIT_MS,
+    remindersFor,
+    reminderText,
+    type DueCommitment,
+    type Reminder,
+} from '../utils/dueReminders';
 
 const expo = new Expo();
 
-interface NotificationWindow {
-    label: string;
-    title: string;
-    offsetMinutes: number; // minutes before due_at to notify
-}
+type Person = { pushToken: string | null; timezone: string; firstName: string | null };
 
-const NOTIFICATION_WINDOWS: NotificationWindow[] = [
-    { label: '30min', title: '⏰ En 30 minutos', offsetMinutes: 30 },
-    { label: '5min', title: '🚨 En 5 minutos', offsetMinutes: 5 },
-    { label: 'exact', title: '🔔 Ahora', offsetMinutes: 0 },
-];
-
-const fetchPushTokens = async (userIds: string[]) => {
-    if (userIds.length === 0) return new Map<string, string>();
-
+async function loadPeople(userIds: string[]): Promise<Map<string, Person>> {
+    const people = new Map<string, Person>();
+    if (userIds.length === 0) return people;
     const { data, error } = await supabaseAdmin
         .from('profiles')
-        .select('id, expo_push_token')
+        .select('id, full_name, timezone, expo_push_token')
         .in('id', userIds);
-
-    if (error) {
-        console.error('[Push] Failed to fetch push tokens:', error);
-        return new Map<string, string>();
+    if (error) throw error;
+    for (const row of data || []) {
+        people.set(row.id, {
+            pushToken: row.expo_push_token && Expo.isExpoPushToken(row.expo_push_token) ? row.expo_push_token : null,
+            timezone: row.timezone || 'America/Santiago',
+            firstName: row.full_name?.trim().split(/\s+/)[0] || null,
+        });
     }
+    return people;
+}
 
-    const tokenMap = new Map<string, string>();
-    for (const profile of data || []) {
-        if (profile?.expo_push_token && Expo.isExpoPushToken(profile.expo_push_token)) {
-            tokenMap.set(profile.id, profile.expo_push_token);
-        }
+/** Who said yes to each agreement, by proposal. */
+async function loadParticipants(commitments: DueCommitment[]): Promise<Map<string, string[]>> {
+    const participants = new Map<string, string[]>();
+    const proposalIds = commitments
+        .filter((c) => c.type === 'meeting' && c.proposal_id)
+        .map((c) => c.proposal_id as string);
+    if (proposalIds.length === 0) return participants;
+    const { data, error } = await supabaseAdmin
+        .from('commitment_proposal_responses')
+        .select('proposal_id, participant_user_id')
+        .in('proposal_id', proposalIds)
+        .eq('status', 'approved');
+    if (error) throw error;
+    for (const row of data || []) {
+        participants.set(row.proposal_id, [...(participants.get(row.proposal_id) || []), row.participant_user_id]);
     }
-    return tokenMap;
-};
+    return participants;
+}
 
-const sendPushBatch = async (commitments: any[], window: NotificationWindow) => {
-    const messages = [];
-    const uniqueUserIds = Array.from(new Set(commitments.map((c) => c.owner_user_id).filter(Boolean)));
-    const tokenMap = await fetchPushTokens(uniqueUserIds);
+const identityOf = ({ commitment, userId, window }: Reminder): NotificationDeliveryIdentity => ({
+    ownerUserId: userId,
+    commitmentId: commitment.id,
+    notificationKind: 'commitment_due',
+    windowLabel: window,
+    dueAt: commitment.due_at,
+});
+
+async function sendReminders(reminders: Reminder[], now: number): Promise<number> {
+    const sent = await alreadySentDeliveryKeys(reminders.map((r) => buildNotificationDeliveryKey(identityOf(r))));
+    const waiting = reminders.filter((r) => !sent.has(buildNotificationDeliveryKey(identityOf(r))));
+    if (waiting.length === 0) return 0;
+
+    const people = await loadPeople([...new Set(waiting.flatMap((r) => (r.owedBy ? [r.userId, r.owedBy] : [r.userId])))]);
     const claimedDeliveries: Array<{ deliveryKey: string; commitmentId: string }> = [];
+    const messages: ExpoPushMessage[] = [];
 
-    for (const c of commitments) {
-        const pushToken = tokenMap.get(c.owner_user_id);
-        if (!pushToken || !c?.id || !c?.owner_user_id || !c?.due_at) continue;
-
-        const claim = await claimNotificationDelivery({
-            ownerUserId: c.owner_user_id,
-            commitmentId: c.id,
-            notificationKind: 'commitment_due',
-            windowLabel: window.label,
-            dueAt: c.due_at,
-        });
-        if (!claim.claimed) continue;
-
-        claimedDeliveries.push({ deliveryKey: claim.deliveryKey, commitmentId: c.id });
+    for (const reminder of waiting) {
+        const person = people.get(reminder.userId);
+        if (!person?.pushToken) continue;
+        try {
+            const claim = await claimNotificationDelivery(identityOf(reminder));
+            if (!claim.claimed) continue;
+            claimedDeliveries.push({ deliveryKey: claim.deliveryKey, commitmentId: reminder.commitment.id });
+        } catch (err) {
+            // One that cannot be claimed must not hold back the others.
+            console.error('[Push] Could not claim a reminder:', err);
+            continue;
+        }
+        const left = Date.parse(reminder.commitment.due_at) - now;
         messages.push({
-            to: pushToken,
-            sound: 'default' as const,
-            title: `${window.title}: ${c.title}`,
-            body: c.title,
-            data: { commitmentId: c.id },
+            to: person.pushToken,
+            sound: 'default',
+            priority: 'high',
+            // «En 5 minutos» is no use on a phone that turns on after the time.
+            ...(left > 0 ? { ttl: Math.max(60, Math.ceil(left / 1000)) } : {}),
+            ...reminderText(reminder, now, person.timezone, reminder.owedBy ? people.get(reminder.owedBy)?.firstName ?? null : null),
+            data: { commitmentId: reminder.commitment.id },
         });
     }
 
-    if (messages.length === 0) return;
-
-    try {
-        const chunks = expo.chunkPushNotifications(messages);
-        let messageOffset = 0;
-        for (const chunk of chunks) {
-            const tickets = await expo.sendPushNotificationsAsync(chunk);
-            await Promise.all(tickets.map(async (ticket: ExpoPushTicket, ticketOffset: number) => {
-                const delivery = claimedDeliveries[messageOffset + ticketOffset];
-                if (!delivery) return;
-
-                if (ticket.status === 'ok') {
-                    await completeNotificationDelivery(delivery.deliveryKey, 'expo', ticket.id);
+    let messageOffset = 0;
+    for (const chunk of expo.chunkPushNotifications(messages)) {
+        const deliveries = claimedDeliveries.slice(messageOffset, messageOffset + chunk.length);
+        messageOffset += chunk.length;
+        let tickets: ExpoPushTicket[];
+        try {
+            tickets = await expo.sendPushNotificationsAsync(chunk);
+        } catch (err) {
+            // Tried again in 10 minutes, while it is still worth it.
+            await Promise.all(deliveries.map(({ deliveryKey }) =>
+                failNotificationDelivery(deliveryKey, err instanceof Error ? err.message : 'push_send_failed')
+                    .catch((ledgerError) => console.error('[Push] Failed to record delivery failure:', ledgerError))));
+            continue;
+        }
+        await Promise.all(deliveries.map(async ({ deliveryKey, commitmentId }, i) => {
+            const ticket = tickets[i];
+            try {
+                if (ticket?.status === 'ok') {
+                    // Not recorded means sent twice, so it is worth a second try.
+                    await completeNotificationDelivery(deliveryKey, 'expo', ticket.id)
+                        .catch(() => completeNotificationDelivery(deliveryKey, 'expo', ticket.id));
                     return;
                 }
-
-                const providerError = typeof ticket.details?.error === 'string'
+                const providerError = typeof ticket?.details?.error === 'string'
                     ? ticket.details.error
                     : 'provider_rejected_notification';
-                await failNotificationDelivery(
-                    delivery.deliveryKey,
-                    `expo:${providerError} (commitment:${delivery.commitmentId})`
-                );
-            }));
-            messageOffset += chunk.length;
-        }
-    } catch (err) {
-        await Promise.all(claimedDeliveries.map(({ deliveryKey }) =>
-            failNotificationDelivery(deliveryKey, err instanceof Error ? err.message : 'push_send_failed')
-                .catch((ledgerError) => console.error('[Push] Failed to record delivery failure:', ledgerError))));
-        throw err;
+                await failNotificationDelivery(deliveryKey, `expo:${providerError} (commitment:${commitmentId})`);
+            } catch (ledgerError) {
+                console.error('[Push] Failed to record a delivery:', ledgerError);
+            }
+        }));
     }
-};
+    return messages.length;
+}
 
 // Cron job — runs every minute
 export const checkDueCommitments = async () => {
-    const startedAt = Date.now();
-    let totalCommitments = 0;
+    const now = Date.now();
+    let sent = 0;
     try {
-        const now = new Date();
+        const { data, error } = await supabaseAdmin
+            .from('commitments')
+            .select('id, title, type, owner_user_id, assigned_to_user_id, proposal_id, due_at, created_at')
+            .in('status', ['accepted', 'in_progress'])
+            .is('archived_at', null)
+            .gte('due_at', new Date(now - LATE_LIMIT_MS).toISOString())
+            .lte('due_at', new Date(now + FIRST_REMINDER_MS).toISOString());
+        if (error) throw error;
 
-        for (const window of NOTIFICATION_WINDOWS) {
-            // The window target: the moment that is `offsetMinutes` from now
-            const targetTime = new Date(now.getTime() + window.offsetMinutes * 60 * 1000);
-            const startOfMinute = new Date(targetTime);
-            startOfMinute.setSeconds(0, 0);
-            const endOfMinute = new Date(targetTime);
-            endOfMinute.setSeconds(59, 999);
-
-            // Find accepted commitments due in this window
-            const { data: commitments, error } = await supabaseAdmin
-                .from('commitments')
-                .select('id, title, owner_user_id, due_at')
-                .in('status', ['accepted', 'in_progress'])
-                .is('archived_at', null)
-                .gte('due_at', startOfMinute.toISOString())
-                .lte('due_at', endOfMinute.toISOString());
-
-            if (error) throw error;
-            if (!commitments || commitments.length === 0) continue;
-
-            totalCommitments += commitments.length;
-            console.info(`🔔 [${window.label}] Sending ${commitments.length} reminder(s)`);
-            await sendPushBatch(commitments, window);
-
-        }
+        const commitments = (data || []) as DueCommitment[];
+        const participants = await loadParticipants(commitments);
+        const reminders = commitments.flatMap((c) => remindersFor(c, participants.get(c.proposal_id || '') || [], now));
+        if (reminders.length > 0) sent = await sendReminders(reminders, now);
     } catch (err) {
         console.error('[Push] checkDueCommitments error:', err);
     } finally {
-        const durationMs = Date.now() - startedAt;
-        console.info(`[Push] checkDueCommitments finished in ${durationMs}ms (commitments: ${totalCommitments}).`);
+        console.info(`[Push] checkDueCommitments finished in ${Date.now() - now}ms (reminders: ${sent}).`);
     }
 };
 
