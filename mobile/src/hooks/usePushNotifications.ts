@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { StackActions } from '@react-navigation/native';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { apiClient } from '../api/client';
@@ -12,6 +12,7 @@ import { isQuietedByFocus, loadFocus } from '../utils/focusMode';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
 import { rememberPushToken } from '../utils/signOut';
 import { createOnce, noticeAction } from '../utils/callNotice';
+import { keepTrying } from '../utils/keepTrying';
 
 function isExpoGo() {
     return Constants.appOwnership === 'expo';
@@ -271,14 +272,24 @@ export const usePushNotifications = (navigationRef?: any) => {
             if (!active) return;
             if (launch) attend(launch);
 
-            const token = await registerPushToken(Notifications);
-            if (!active || !token) return;
-            void rememberPushToken(token);
-            apiClient.post('/push/token', { token }, {}, { expectedUserId: userId }).catch((error) =>
-                console.warn('[Push] Token save failed', {
-                    message: error instanceof Error ? error.message : 'unknown',
-                })
-            );
+            const enroll = keepTrying(async (first) => {
+                try {
+                    const token = await registerPushToken(Notifications, first);
+                    if (!active || !token) return false;
+                    void rememberPushToken(token);
+                    await apiClient.post('/push/token', { token }, {}, { expectedUserId: userId });
+                    return true;
+                } catch (error) {
+                    console.warn('[Push] Registration failed', {
+                        message: error instanceof Error ? error.message : 'unknown',
+                    });
+                    throw error;
+                }
+            });
+            // Coming back to the app, maybe after allowing the notices in the phone's settings.
+            const back = AppState.addEventListener('change', (state) => { if (state === 'active') void enroll.again(); });
+            subscriptions.current.push(back, { remove: enroll.stop });
+            await enroll.again();
         };
 
         configure().catch((error) => {
@@ -297,7 +308,8 @@ export const usePushNotifications = (navigationRef?: any) => {
 };
 
 async function registerPushToken(
-    Notifications: typeof import('expo-notifications')
+    Notifications: typeof import('expo-notifications'),
+    ask: boolean,
 ): Promise<string | undefined> {
     if (!Device.isDevice) return undefined;
 
@@ -332,7 +344,7 @@ async function registerPushToken(
     const { status: existing } = await Notifications.getPermissionsAsync();
     const finalStatus = existing === 'granted'
         ? existing
-        : (await Notifications.requestPermissionsAsync()).status;
+        : ask ? (await Notifications.requestPermissionsAsync()).status : existing;
 
     if (finalStatus !== 'granted') return undefined;
 

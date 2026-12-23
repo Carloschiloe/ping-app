@@ -330,26 +330,30 @@ export const renderCallPage = (req: Request, res: Response): void => {
 <title>Vorian Call</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
-  body { background:#0f172a; width:100vw; height:100vh; overflow:hidden; font-family:-apple-system,sans-serif; }
-  #stage { position:fixed; inset:0; background:#1e293b; }
+  body { background:#0f1b33; width:100vw; height:100vh; overflow:hidden; font-family:-apple-system,sans-serif; }
+  #stage { position:fixed; inset:0; background:linear-gradient(160deg,#1b2b48,#0f1b33); }
   .person { position:absolute; inset:0; overflow:hidden; }
   .person .media { position:absolute; inset:0; }
   .person video { width:100%; height:100%; object-fit:cover; }
   .person .initial, .person .name { display:none; }
   /* Several people: one frame each, clear of the app's bar and buttons. */
-  .many #stage { display:grid; gap:8px; padding:64px 10px 224px; grid-auto-rows:minmax(0,1fr); background:linear-gradient(160deg,#1b2b48,#0f1b33); }
+  .many #stage { display:grid; gap:8px; padding:88px 10px 300px; grid-auto-rows:minmax(0,1fr); }
   .many .person { position:relative; inset:auto; min-width:0; border-radius:18px; border:1px solid rgba(214,226,245,0.28); background:linear-gradient(150deg,#33507f,#1c2f52); display:flex; align-items:center; justify-content:center; }
   .many .person .initial { display:flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:50%; background:linear-gradient(145deg,#e4ebf6,#8fa6c9); color:#1c2f52; font-size:28px; font-weight:700; }
   .many .person .name { display:block; position:absolute; left:8px; bottom:8px; max-width:calc(100% - 16px); padding:4px 10px; border-radius:12px; background:rgba(15,27,51,0.62); color:#f3f7ff; font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .many #local-video { position:relative; top:auto; right:auto; width:auto; height:auto; min-width:0; border-radius:18px; border:1px solid rgba(214,226,245,0.28); }
-  #local-video  { position:fixed; top:60px; right:16px; width:110px; height:165px; border-radius:14px; overflow:hidden; border:2px solid rgba(255,255,255,0.2); background:#000; z-index:10; display:${withVideo ? 'block' : 'none'}; }
+  #local-video  { position:fixed; top:96px; right:16px; width:110px; height:165px; border-radius:14px; overflow:hidden; border:2px solid rgba(255,255,255,0.2); background:#000; z-index:10; display:${withVideo ? 'block' : 'none'}; }
+  /* Older apps show this page only in the top half, with no buttons on it. */
+  @media (max-height:520px) { .many #stage { padding:48px 10px 12px; } #local-video { top:60px; } }
+  /* Nobody else yet: one sees oneself, whole. */
+  .alone #local-video { inset:0; width:100%; height:100%; border:0; border-radius:0; }
   #local-video video { width:100%; height:100%; object-fit:cover; }
   #status { position:fixed; top:50%; left:24px; right:24px; transform:translateY(-50%); z-index:5; color:white; font-size:18px; font-weight:600; text-align:center; }
 </style>
 </head>
-<body>
+<body class="alone">
 <div id="stage"><div id="local-video"></div></div>
-<div id="status">Conectando...</div>
+<div id="status"></div>
 <script nonce="${scriptNonce}" src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.2.js"></script>
 <script nonce="${scriptNonce}">
 const APP_ID  = ${serializedAppId};
@@ -368,7 +372,7 @@ let names = {};
 
 function arrange() {
   const many = people.size > 1;
-  document.body.className = many ? "many" : "";
+  document.body.className = many ? "many" : people.size === 0 ? "alone" : "";
   const stage = document.getElementById("stage");
   const frames = Array.from(people.values());
   frames.forEach((frame) => { frame.style.gridColumn = ""; });
@@ -405,6 +409,7 @@ function addPerson(uid) {
   }
   people.set(uid, frame);
   label(uid);
+  window.setRinging(false);
   document.getElementById("stage").insertBefore(frame, document.getElementById("local-video"));
   arrange();
   postPeople();
@@ -428,6 +433,35 @@ window.setCallPeople = (value) => {
   for(const uid of people.keys()) label(uid);
 };
 
+// The tone the caller hears while the other phone rings: one second yes, three no.
+let ring = null;
+window.setRinging = (on) => {
+  if(!on) {
+    if(ring) { clearInterval(ring.timer); try { ring.ctx.close(); } catch(e) {} ring = null; }
+    return;
+  }
+  if(ring || people.size > 0) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    const beep = () => {
+      const tone = ctx.createOscillator(), volume = ctx.createGain(), t = ctx.currentTime + 0.05;
+      tone.frequency.value = 425;
+      volume.gain.setValueAtTime(0, t);
+      volume.gain.linearRampToValueAtTime(0.14, t + 0.04);
+      volume.gain.setValueAtTime(0.14, t + 0.96);
+      volume.gain.linearRampToValueAtTime(0, t + 1);
+      tone.connect(volume); volume.connect(ctx.destination);
+      tone.start(t); tone.stop(t + 1.05);
+    };
+    ring = { ctx, timer: setInterval(beep, 4000) };
+    if(ctx.state !== "running") ctx.resume().catch(() => {});
+    beep();
+  } catch(e) {
+    ring = null;
+  }
+};
+
 function postStatus(status) {
   if(window.ReactNativeWebView) {
     window.ReactNativeWebView.postMessage(JSON.stringify({
@@ -437,9 +471,11 @@ function postStatus(status) {
   }
 }
 
-function setStatus(text, status) {
+// Inside the app the same words are already under the name; only what the
+// app does not say ("onlyHere") is written over the picture.
+function setStatus(text, status, onlyHere) {
   const element = document.getElementById("status");
-  element.style.display = "block";
+  element.style.display = window.ReactNativeWebView && !onlyHere ? "none" : "block";
   element.textContent = text;
   postStatus(status);
 }
@@ -492,7 +528,7 @@ client.on("user-unpublished", (user, mediaType) => {
   const frame = people.get(user.uid);
   if(mediaType === "video" && frame) frame.querySelector(".media").replaceChildren();
   if(remoteMedia.size === 0 && people.size === 1) {
-    setStatus("La otra persona pausó su cámara o micrófono", "accepted");
+    setStatus("La otra persona pausó su cámara o micrófono", "accepted", true);
   }
 });
 
