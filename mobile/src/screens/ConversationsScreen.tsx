@@ -26,6 +26,7 @@ import { Swipeable, GestureHandlerRootView } from 'react-native-gesture-handler'
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import type { ConversationsListScreenProps } from '../navigation/types';
@@ -392,7 +393,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
         transform: [{ scale: interpolate(scrollY.value, [0, 90], [1, 0.74], Extrapolation.CLAMP) }],
     }));
     const listPaddingBottom = Math.max(insets.bottom, 12) + TAB_BAR_CLEARANCE;
-    const todayLabel = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
+    const todayLabel = format(new Date(), 'EEEE d MMM', { locale: es }).replace('.', '').toUpperCase();
 
     const emptyStateCopy = EMPTY_STATE_COPY[filter];
 
@@ -406,7 +407,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                     </Reanimated.View>
                     <View style={styles.headerTop}>
                         <View style={styles.headerTitles}>
-                            <Reanimated.Text numberOfLines={1} style={[type.overline, overlineStyle]}>{todayLabel}</Reanimated.Text>
+                            <Reanimated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[type.overline, overlineStyle]}>{todayLabel}</Reanimated.Text>
                             <Reanimated.Text style={[type.display, styles.title, titleStyle]}>Chats</Reanimated.Text>
                         </View>
                         <View style={styles.headerActions}>
