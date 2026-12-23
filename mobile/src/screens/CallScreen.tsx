@@ -8,6 +8,7 @@ import { CommonActions } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
+import { GlassBackdrop } from '../design/Glass';
 import { colors, radius, space } from '../design/tokens';
 import { fonts } from '../design/typography';
 import * as Haptics from 'expo-haptics';
@@ -321,6 +322,7 @@ const CallScreen = ({ route, navigation }: any) => {
 
     if (loading || !callUrl) {
         return (
+            <GlassBackdrop>
             <View style={styles.center}>
                 <ActivityIndicator size="large" color={colors.accentBright} />
                 <Text style={styles.loadingText}>Conectando...</Text>
@@ -331,6 +333,7 @@ const CallScreen = ({ route, navigation }: any) => {
                     <Text style={styles.controlLabel}>Colgar</Text>
                 </View>
             </View>
+            </GlassBackdrop>
         );
     }
 
@@ -459,6 +462,8 @@ const CallScreen = ({ route, navigation }: any) => {
                             <TouchableOpacity
                                 style={[styles.controlBtn, isMuted && styles.controlBtnActive]}
                                 onPress={toggleMute}
+                                accessibilityRole="button"
+                                accessibilityLabel={isMuted ? 'Activar el micrófono' : 'Silenciar el micrófono'}
                             >
                                 <Ionicons name={isMuted ? 'mic-off' : 'mic'} size={24} color={colors.text} />
                             </TouchableOpacity>
@@ -501,7 +506,7 @@ const CallScreen = ({ route, navigation }: any) => {
                         )}
 
                         <View style={styles.controlCol}>
-                            <TouchableOpacity style={[styles.controlBtn, styles.hangupBtn]} onPress={hangup}>
+                            <TouchableOpacity style={[styles.controlBtn, styles.hangupBtn]} onPress={hangup} accessibilityRole="button" accessibilityLabel="Colgar">
                                 <Ionicons name="call" size={28} color={colors.text} style={{ transform: [{ rotate: '135deg' }] }} />
                             </TouchableOpacity>
                             <Text style={styles.controlLabel}>Colgar</Text>
@@ -512,10 +517,12 @@ const CallScreen = ({ route, navigation }: any) => {
                                 <TouchableOpacity
                                     style={[styles.controlBtn, isVideoOff && styles.controlBtnActive]}
                                     onPress={toggleVideo}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={isVideoOff ? 'Encender la cámara' : 'Apagar la cámara'}
                                 >
                                     <Ionicons name={isVideoOff ? 'videocam-off' : 'videocam'} size={24} color={colors.text} />
                                 </TouchableOpacity>
-                                <Text style={styles.controlLabel}>{isVideoOff ? 'Cámara off' : 'Cámara'}</Text>
+                                <Text style={styles.controlLabel}>{isVideoOff ? 'Apagada' : 'Cámara'}</Text>
                             </View>
                         )}
 
@@ -540,7 +547,7 @@ const CallScreen = ({ route, navigation }: any) => {
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.ink },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.ink },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     loadingText: { marginTop: space.lg, fontFamily: fonts.semibold, fontSize: 16, color: colors.textSoft },
     overlay: { flex: 1, justifyContent: 'space-between' },
     header: { paddingTop: space.md, paddingHorizontal: space.xl, alignItems: 'center' },

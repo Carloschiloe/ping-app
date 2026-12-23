@@ -197,14 +197,14 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
                 </View>
 
                 {/* Caller info */}
-                <Text style={styles.callerName}>{callerName}</Text>
+                <Text style={styles.callerName} numberOfLines={2}>{callerName}</Text>
                 <Text style={styles.callerSub}>{isGroup ? `llama al grupo ${groupName || ''}`.trim() : 'te está llamando...'}</Text>
 
                 {/* Action buttons */}
                 <View style={styles.actions}>
                     {/* Decline */}
                     <View style={styles.actionCol}>
-                        <TouchableOpacity style={[styles.actionBtn, styles.declineBtn]} onPress={handleDecline}>
+                        <TouchableOpacity style={[styles.actionBtn, styles.declineBtn]} onPress={handleDecline} accessibilityRole="button" accessibilityLabel="Rechazar la llamada">
                             <Ionicons name="call" size={30} color={colors.text} style={{ transform: [{ rotate: '135deg' }] }} />
                         </TouchableOpacity>
                         <Text style={styles.actionLabel}>Rechazar</Text>
@@ -212,7 +212,7 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
 
                     {/* Accept */}
                     <View style={styles.actionCol}>
-                        <TouchableOpacity style={[styles.actionBtn, styles.acceptBtn]} onPress={handleAccept}>
+                        <TouchableOpacity style={[styles.actionBtn, styles.acceptBtn]} onPress={handleAccept} accessibilityRole="button" accessibilityLabel="Aceptar la llamada">
                             <Ionicons name={isVideo ? 'videocam' : 'call'} size={30} color={colors.text} />
                         </TouchableOpacity>
                         <Text style={styles.actionLabel}>Aceptar</Text>
