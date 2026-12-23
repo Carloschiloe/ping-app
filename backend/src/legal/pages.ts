@@ -5,7 +5,7 @@
 
 export const LEGAL_OWNER = 'Marvex';
 export const LEGAL_CONTACT = 'contacto@marvex.cl';
-const UPDATED = '12 de diciembre de 2026';
+const UPDATED = '23 de diciembre de 2026';
 
 function page(title: string, body: string): string {
     return `<!doctype html>
@@ -84,7 +84,9 @@ export const PRIVACY_PAGE = page('Política de privacidad', `
 
 <h2>6. Cuánto tiempo los guardamos</h2>
 <ul>
-  <li>Mientras tu cuenta esté activa.</li>
+  <li>Mientras tu cuenta esté activa, salvo lo que se indica aquí.</li>
+  <li>Llamadas que todos aceptaron grabar: el audio se borra después de hacer el resumen, y el texto de lo conversado, a los 90 días. El resumen y los acuerdos se conservan.</li>
+  <li>Lo que le pides a Vorian que olvide se borra de su memoria en ese momento. Los mensajes de tu conversación con Vorian donde se habló de eso se mantienen.</li>
   <li>Si eliminas tu cuenta, tus datos personales se borran de inmediato del servicio y de las copias de respaldo en un plazo máximo de 30 días. Los mensajes que enviaste a otras personas siguen visibles para ellas, sin tu nombre ni tu foto, como «Cuenta eliminada».</li>
   <li>Los correos de la lista de espera se borran a más tardar 12 meses después del lanzamiento, o antes si nos lo pides escribiendo a ${mail}.</li>
   <li>Las denuncias y los registros de seguridad se guardan hasta 12 meses, salvo que la ley exija un plazo mayor.</li>

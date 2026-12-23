@@ -2,6 +2,7 @@ import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { AppError } from '../utils/AppError';
 import { assertCanReferenceProfiles, assertConversationParticipant } from '../utils/authz';
 import { forgetVerifiedTokens } from '../middleware/auth';
+import { USER_FACT_PREDICATE } from './memoryFacts.service';
 import { reportCutoff } from '../utils/privacy';
 import { forgetAdminCache } from '../admin/admin.service';
 
@@ -276,7 +277,7 @@ export async function exportAccountData(userId: string) {
             .order('created_at', { ascending: false }).limit(EXPORT_LIMIT), 'commitments'),
         rows(supabaseAdmin.from('memory_records')
             .select('canonical_text, observed_at')
-            .eq('owner_user_id', userId).eq('status', 'active')
+            .eq('owner_user_id', userId).or(`status.eq.active,and(status.eq.superseded,predicate.eq.${USER_FACT_PREDICATE})`)
             .order('observed_at', { ascending: false }).limit(EXPORT_LIMIT), 'memory'),
         rows(supabaseAdmin.from('contacts')
             .select('display_name, phone, email, created_at')

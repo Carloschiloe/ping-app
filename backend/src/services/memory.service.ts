@@ -33,6 +33,7 @@ import type {
 } from '../types/memory';
 import { traceMemory } from '../utils/memoryTrace';
 import { decideMemoryPersistence } from './memoryAutoStorePolicy';
+import { USER_FACT_PREDICATE } from './memoryFacts.service';
 import { defaultMemorySearchProvider } from './memorySearchProvider';
 
 const VALID_MEMORY_TYPES = new Set<MemoryType>(['episodic', 'semantic']);
@@ -381,7 +382,9 @@ export async function ingestMemoryFromEvent(event: MemoryIngestionSourceEvent, t
     // baja confianza) nunca compite por superseder/ser superseded -- eso es
     // exclusivo de la línea de verdad 'active' real, igual que la identidad
     // no resuelta.
-    if (!subject.unresolved && !forcedCandidateByPolicy) {
+    // Each thing the person asked to remember stands on its own: «soy alérgico
+    // al maní» does not replace «mi jefe es Pedro».
+    if (!subject.unresolved && !forcedCandidateByPolicy && predicate !== USER_FACT_PREDICATE) {
         const existingActive = await findActiveSameFact(
             event.ownerUserId, subject.subjectPersonId, subject.subjectContactId, subject.subjectUnresolvedHint, predicate,
         );

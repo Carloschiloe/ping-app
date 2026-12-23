@@ -82,7 +82,7 @@ export function useMeetingRecording(options: {
                 const name = typeof payload?.name === 'string' && payload.name ? payload.name : remoteName;
                 void confirmAction({
                     title: 'Grabar y resumir',
-                    message: `${name} quiere grabar esta llamada para que Vorian les mande un resumen y los compromisos que acuerden. Cada teléfono graba solo su propio micrófono y el audio se borra después de resumir.`,
+                    message: `${name} quiere grabar esta llamada para que Vorian les mande un resumen y los compromisos que acuerden. Cada teléfono graba solo su propio micrófono. El audio se borra después de resumir y el texto de lo conversado, a los 90 días.`,
                     confirmLabel: 'Sí, acepto',
                     cancelLabel: 'No',
                     destructive: false,
@@ -150,7 +150,7 @@ export function useMeetingRecording(options: {
         if (current !== 'idle') return;
         void confirmAction({
             title: 'Grabar y resumir',
-            message: `${isGroup ? 'Les pediremos permiso a todas las personas del grupo. Si todas aceptan,' : `Le pediremos permiso a ${remoteName}. Si acepta,`} cada teléfono graba solo su propio micrófono; al colgar, Vorian les manda un resumen y te ofrece anotar tus compromisos. El audio se borra después de resumir.`,
+            message: `${isGroup ? 'Les pediremos permiso a todas las personas del grupo. Si todas aceptan,' : `Le pediremos permiso a ${remoteName}. Si acepta,`} cada teléfono graba solo su propio micrófono; al colgar, Vorian les manda un resumen y te ofrece anotar tus compromisos. El audio se borra después de resumir y el texto de lo conversado, a los 90 días.`,
             confirmLabel: 'Pedir permiso',
             destructive: false,
             icon: 'sparkles-outline',
