@@ -404,7 +404,10 @@ export default function SettingsScreen() {
                     <Toggle value={openInVoice} onValueChange={handleToggleOpenInVoice} />
                 </Row>
                 <Row divider icon="bulb-outline" title="Lo que Vorian recuerda" subtitle="Ver u olvidar lo que le contaste" onPress={() => setMemoryVisible(true)} />
-                <Row divider icon="calendar-outline" title="Cuentas y calendarios" subtitle={integrationsSub} onPress={() => setCalendarsVisible(true)} />
+                {/* Connecting a calendar is switched off on the server: only someone who already connected one sees it. */}
+                {cloudAccounts.length > 0 && (
+                    <Row divider icon="calendar-outline" title="Cuentas y calendarios" subtitle={integrationsSub} onPress={() => setCalendarsVisible(true)} />
+                )}
             </Section>
 
             <Section order={3} label="TUS DATOS">

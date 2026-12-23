@@ -1,13 +1,11 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView, ActivityIndicator, Switch, Alert, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView, ActivityIndicator, Switch, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // SDK 57: la API funcional clásica (getCalendarsAsync/EntityTypes/Calendar
 // type) se movió al subpath /legacy -- el import raíz ahora expone la
 // "Next API" basada en clases. Sin cambio de comportamiento, sólo de ruta.
 import * as Calendar from 'expo-calendar/legacy';
-import { API_URL } from '../../api/client';
-import { supabase } from '../../lib/supabase';
 import { useUpdateCalendarAccount, useDisconnectCalendarAccount } from '../../api/queries';
 
 import { colors } from '../../design/tokens';
@@ -37,13 +35,6 @@ export function CalendarsSheet({
     const insets = useSafeAreaInsets();
     const { mutate: updateAccount } = useUpdateCalendarAccount();
     const { mutate: disconnectAccount } = useDisconnectCalendarAccount();
-
-    const handleConnectCloud = async (provider: 'google' | 'outlook') => {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return;
-        const url = `${API_URL}/calendar/auth/${provider}?token=${session.access_token}`;
-        Linking.openURL(url);
-    };
 
     const handleDisconnectCloud = (id: string, email: string) => {
         Alert.alert('Desconectar cuenta', `¿Estás seguro de quitar ${email}?`, [
@@ -90,7 +81,7 @@ export function CalendarsSheet({
                     >
                         <Text style={[styles.sectionTitle, { color: colors.textFaint }]}>CUENTAS CLOUD</Text>
                         <Text style={[styles.hint, { color: colors.textSoft }]}>
-                            Conecta tus cuentas para que Vorian sincronice compromisos automáticamente.
+                            Las cuentas que conectaste. Por ahora no se pueden conectar nuevas.
                         </Text>
 
                         {cloudAccounts.length > 0 && (
@@ -130,28 +121,6 @@ export function CalendarsSheet({
                                 ))}
                             </View>
                         )}
-
-                        <View style={styles.cloudActions}>
-                            {!cloudAccounts.find((a: any) => a.provider === 'google') && (
-                                <TouchableOpacity
-                                    style={styles.connectCloudBtn}
-                                    onPress={() => handleConnectCloud('google')}
-                                >
-                                    <Ionicons name="logo-google" size={20} color={colors.brandGoogle} />
-                                    <Text style={styles.connectCloudBtnText}>Conectar Google Calendar</Text>
-                                </TouchableOpacity>
-                            )}
-
-                            {!cloudAccounts.find((a: any) => a.provider === 'outlook') && (
-                                <TouchableOpacity
-                                    style={styles.connectCloudBtn}
-                                    onPress={() => handleConnectCloud('outlook')}
-                                >
-                                    <Ionicons name="logo-microsoft" size={20} color={colors.brandMicrosoft} />
-                                    <Text style={styles.connectCloudBtnText}>Conectar Outlook (365)</Text>
-                                </TouchableOpacity>
-                            )}
-                        </View>
 
                         <View style={[styles.sectionHeader, { marginTop: 32 }]}>
                             <Text style={[styles.sectionTitle, { color: colors.textFaint, marginBottom: 0 }]}>CALENDARIOS DEL DISPOSITIVO</Text>
@@ -296,25 +265,6 @@ const styles = StyleSheet.create({
     },
     autoSyncDesc: { fontFamily: fonts.regular,
         fontSize: 11,
-    },
-    cloudActions: {
-        gap: 10,
-    },
-    connectCloudBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 14,
-        borderRadius: 12,
-        gap: 10,
-        backgroundColor: colors.glassRaised,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.glassBorder,
-    },
-    connectCloudBtnText: {
-        fontFamily: fonts.bold,
-        fontSize: 14,
-        color: colors.text,
     },
     calsContainer: {
         borderRadius: 12,
