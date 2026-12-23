@@ -14,6 +14,7 @@ import {
     Modal,
     Alert,
     Pressable,
+    BackHandler,
 } from 'react-native';
 import { CachedImage } from '../design/CachedImage';
 import Reanimated, { Extrapolation, FadeInDown, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -37,6 +38,7 @@ import { NewConversationSheet } from '../components/NewConversationSheet';
 import { deriveIsSelf } from '../utils/conversationCompat';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
 import { Glass } from '../design/Glass';
+import { conversationDate } from '../utils/conversationDate';
 import { PingOrb } from '../design/PingOrb';
 import { TAB_BAR_CLEARANCE } from '../design/FloatingTabBar';
 import { colors, gradients, radius, space } from '../design/tokens';
@@ -55,14 +57,6 @@ const SWIPE_ACTION_WIDTH = 100;
 // fully-read conversation never shows a fabricated count.
 function isConversationUnread(c: { unreadCount?: number; manuallyUnread?: boolean }) {
     return (c.unreadCount || 0) > 0 || !!c.manuallyUnread;
-}
-
-function formatTime(iso: string) {
-    const d = new Date(iso);
-    const now = new Date();
-    const isToday = d.toDateString() === now.toDateString();
-    if (isToday) return format(d, 'HH:mm');
-    return d.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' });
 }
 
 const EMPTY_STATE_COPY: Record<'all' | 'unread' | 'groups' | 'private' | 'archived', string> = {
@@ -344,7 +338,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                     item={item}
                     userId={user?.id}
                     typingUsers={typingUsers}
-                    formatTime={formatTime}
+                    formatTime={conversationDate}
                     isOnline={isOnline}
                     pinned={deriveIsSelf(item)}
                     onAvatarPress={setProfileViewerUrl}
@@ -387,6 +381,14 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const [headerHeight, setHeaderHeight] = React.useState(0);
     const scrollY = useSharedValue(0);
     const onScroll = useAnimatedScrollHandler((event) => { scrollY.value = event.contentOffset.y; });
+    const showingArchived = filter === 'archived';
+    React.useEffect(() => { scrollY.value = 0; }, [showingArchived, scrollY]);
+    // Archivados reads as its own page, so the phone's back button leaves it.
+    React.useEffect(() => {
+        if (!showingArchived || !isFocused) return;
+        const sub = BackHandler.addEventListener('hardwareBackPress', () => { setFilter('all'); return true; });
+        return () => sub.remove();
+    }, [showingArchived, isFocused]);
     const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [0, 36], [0, 1], Extrapolation.CLAMP) }));
     const overlineStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [0, 28], [1, 0], Extrapolation.CLAMP) }));
     const titleStyle = useAnimatedStyle(() => ({
@@ -501,6 +503,8 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                     />
                 ) : (
                     <Reanimated.FlatList
+                        // Archivados opens at its own top, not where the list was.
+                        key={filter === 'archived' ? 'archived' : 'chats'}
                         data={restConversations}
                         onScroll={onScroll}
                         scrollEventThrottle={16}
@@ -514,6 +518,17 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                         contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: listPaddingBottom }}
                         ListHeaderComponent={() => (
                             <View>
+                                {filter === 'archived' ? (
+                                    <Pressable
+                                        style={styles.archivedHeader}
+                                        onPress={() => setFilter('all')}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Volver a todos los chats"
+                                    >
+                                        <Ionicons name="chevron-back" size={20} color={colors.accentBright} />
+                                        <Text style={styles.archivedTitle}>Archivados</Text>
+                                    </Pressable>
+                                ) : (
                                 <ScrollView
                                     horizontal
                                     showsHorizontalScrollIndicator={false}
@@ -522,10 +537,8 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                                     <FilterChip label="Todos" active={filter === 'all'} onPress={() => setFilter('all')} />
                                     <FilterChip label="No leídos" active={filter === 'unread'} onPress={() => setFilter('unread')} />
                                     <FilterChip label="Grupos" active={filter === 'groups'} onPress={() => setFilter('groups')} />
-                                    {archivedCount > 0 && (
-                                        <FilterChip label={`Archivados ${archivedCount}`} active={filter === 'archived'} onPress={() => setFilter('archived')} />
-                                    )}
                                 </ScrollView>
+                                )}
                                 {pinnedSelf && (
                                     (pinnedSelf as any).isPlaceholder ? (
                                         <RowCard first last={restConversations.length === 0}>
@@ -533,7 +546,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                                             item={pinnedSelf}
                                             userId={user?.id}
                                             typingUsers={typingUsers}
-                                            formatTime={formatTime}
+                                            formatTime={conversationDate}
                                             isOnline={isOnline}
                                             pinned
                                             previewOverride={SELF_CHAT_PLACEHOLDER_SUBTITLE}
@@ -546,6 +559,18 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                                 )}
                             </View>
                         )}
+                        ListFooterComponent={filter === 'all' && archivedCount > 0 ? (
+                            <Pressable
+                                style={styles.archivedRow}
+                                onPress={() => setFilter('archived')}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Ver archivados, ${archivedCount}`}
+                            >
+                                <Ionicons name="archive-outline" size={18} color={colors.textFaint} />
+                                <Text style={styles.archivedText}>{`Archivados · ${archivedCount}`}</Text>
+                                <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
+                            </Pressable>
+                        ) : null}
                         ListEmptyComponent={() => (
                             <View style={styles.empty}>
                                 <Ionicons name={filter === 'archived' ? 'archive-outline' : 'chatbubbles-outline'} size={56} color={colors.textFaint} />
@@ -676,6 +701,10 @@ const styles = StyleSheet.create({
     orbButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.md, paddingHorizontal: 14, height: 46, gap: 10 },
     searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text },
+    archivedHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: space.lg, marginBottom: space.xs },
+    archivedTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
+    archivedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52 },
+    archivedText: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.textFaint },
     filterBar: { flexDirection: 'row', paddingHorizontal: space.xl, paddingTop: space.xs, paddingBottom: space.md, gap: space.sm },
     chip: { paddingHorizontal: 13, height: 30, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
     chipIdle: { backgroundColor: colors.glassDim, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },

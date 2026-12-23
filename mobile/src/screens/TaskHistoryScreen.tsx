@@ -204,7 +204,7 @@ export default function TaskHistoryScreen() {
         const remindable = remindableIn(section);
         return (
             <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, section.key === 'overdue' && { color: colors.danger }, section.key === 'answer' && { color: colors.accentBright }]} accessibilityRole="header">
+                <Text style={[styles.sectionTitle, section.key === 'overdue' && { color: colors.danger }]} accessibilityRole="header">
                     {section.title}  <Text style={styles.sectionCount}>{section.data.length}</Text>
                 </Text>
                 {remindable.length > 1 && (

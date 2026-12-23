@@ -222,7 +222,7 @@ export function CommitmentRow({
             : isFinished ? 'close-circle-outline'
                 : isArchived ? 'archive-outline'
                     : primaryAction === 'accept' ? 'help-circle-outline' : 'hourglass-outline';
-        const color = status === 'resolved' ? colors.success : canAct && primaryAction === 'accept' ? colors.accentBright : colors.textFaint;
+        const color = status === 'resolved' ? colors.success : canAct && primaryAction === 'accept' ? colors.silver : colors.textFaint;
         return <View style={styles.lead}><Ionicons name={icon} size={icon === 'hourglass-outline' ? 20 : 26} color={color} /></View>;
     };
 

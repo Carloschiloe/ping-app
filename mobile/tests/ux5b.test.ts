@@ -354,43 +354,32 @@ describe('UX-5B: Filtros', () => {
     });
 });
 
-// ─── Archivados — UX-5B.2: chip, not a standalone row/banner ────────────────
-// Correction: Archivados moved into the same chip row as Todos/No leídos/
-// Grupos (same FilterChip component/style), instead of a separate pill row
-// or a "viewing archived" banner underneath. No standalone row is rendered
-// anywhere anymore.
+// ─── Archivados: one quiet line at the end of the list ──────────────────────
+
+const CHATS_SRC = fs.readFileSync(path.join(__dirname, '../src/screens/ConversationsScreen.tsx'), 'utf8').replace(/\r\n/g, '\n');
 
 function computeArchivedCount(rawConversations: any[]) {
     return rawConversations.filter((c: any) => c.archived).length;
 }
 
-function getFilterChips(archivedCount: number) {
-    const chips = ['Todos', 'No leídos', 'Grupos'];
-    if (archivedCount > 0) chips.push(`Archivados ${archivedCount}`);
-    return chips;
-}
-
-describe('UX-5B.2: Archivados como chip', () => {
+describe('Archivados al final de la lista', () => {
     it('counts archived conversations client-side', () => {
         const data = [{ archived: true }, { archived: false }, { archived: true }];
         expect(computeArchivedCount(data)).toBe(2);
     });
 
-    it('appears as a 4th chip, same component/style as the others, with a count', () => {
-        expect(getFilterChips(1)).toEqual(['Todos', 'No leídos', 'Grupos', 'Archivados 1']);
+    it('is not a filter: only Todos, No leídos and Grupos are', () => {
+        expect([...CHATS_SRC.matchAll(/<FilterChip label="([^"]+)"/g)].map((m) => m[1])).toEqual(['Todos', 'No leídos', 'Grupos']);
+        expect(CHATS_SRC).not.toContain('<FilterChip label={');
     });
 
-    it('is hidden entirely when there are zero archived conversations', () => {
-        expect(getFilterChips(0)).toEqual(['Todos', 'No leídos', 'Grupos']);
+    it('closes the full list, and only when something is archived', () => {
+        expect(CHATS_SRC).toContain("ListFooterComponent={filter === 'all' && archivedCount > 0 ? (");
     });
 
-    it('is never rendered as an extra row or banner below the chips (no duplicate UI)', () => {
-        // UX-5B had a standalone pill row + a "viewing archived" banner; both
-        // are gone — Archivados now only exists as one chip among the others.
-        const rendersStandaloneArchivedRow = false;
-        const rendersArchivedBanner = false;
-        expect(rendersStandaloneArchivedRow).toBe(false);
-        expect(rendersArchivedBanner).toBe(false);
+    it('opens as its own page, left with its arrow or the back button of the phone', () => {
+        expect(CHATS_SRC).toContain('accessibilityLabel="Volver a todos los chats"');
+        expect(CHATS_SRC).toMatch(/hardwareBackPress', \(\) => \{ setFilter\('all'\); return true; \}/);
     });
 
     it('its own filtering logic (filter === "archived") still works, unchanged', () => {
@@ -399,12 +388,6 @@ describe('UX-5B.2: Archivados como chip', () => {
             { id: '2', otherUser: { full_name: 'Beto' }, archived: false },
         ];
         expect(filterConversations(data, '', 'archived').map(c => c.id)).toEqual(['1']);
-    });
-
-    it('the Archivados chip is selected while filter === "archived"', () => {
-        const isChipActive = (chipFilter: string, currentFilter: string) => chipFilter === currentFilter;
-        expect(isChipActive('archived', 'archived')).toBe(true);
-        expect(isChipActive('archived', 'all')).toBe(false);
     });
 
     it('tapping Todos returns from the archived view to the active list', () => {
@@ -552,29 +535,6 @@ describe('UX-5B: Estados vacíos', () => {
         expect(EMPTY_STATE_COPY.unread).toBe('No tienes conversaciones sin leer.');
         expect(EMPTY_STATE_COPY.groups).toBe('No tienes grupos todavía.');
         expect(EMPTY_STATE_COPY.archived).toBe('No tienes conversaciones archivadas.');
-    });
-});
-
-describe('UX-5B.2: Estado vacío — solo Para mí + 1 archivado', () => {
-    // Now that Archivados is a chip (not a standalone row/banner), the header
-    // for the "all" view only ever contains: hint, filterChips, pinnedSelf.
-    // Nothing extra gets inserted just because an archived conversation exists.
-    function getHeaderSections() {
-        return ['hint', 'filterChips', 'pinnedSelf'];
-    }
-
-    it('renders chips, then Para mí, then the empty state — no extra Archivados row in between', () => {
-        const sections = getHeaderSections();
-        expect(sections).toEqual(['hint', 'filterChips', 'pinnedSelf']);
-        expect(sections).not.toContain('archivedRow');
-        expect(sections).not.toContain('archivedBanner');
-    });
-
-    it('the archived conversation only surfaces via the Archivados chip, not extra layout', () => {
-        const chips = getFilterChips(1);
-        expect(chips).toContain('Archivados 1');
-        // and nothing else changes in the header layout because of it
-        expect(getHeaderSections()).toHaveLength(3);
     });
 });
 

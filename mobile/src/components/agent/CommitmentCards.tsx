@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
     dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.silver },
     dotLate: { backgroundColor: colors.danger },
-    dotAnswer: { backgroundColor: colors.accentBright },
+    dotAnswer: { backgroundColor: colors.silver },
     copy: { flex: 1, gap: 2 },
     title: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     meta: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSoft },

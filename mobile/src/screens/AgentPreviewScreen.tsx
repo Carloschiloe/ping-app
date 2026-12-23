@@ -405,7 +405,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                         : {})}
                 >
                     {isUser && !item.error && (
-                        <LinearGradient pointerEvents="none" colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                        <LinearGradient pointerEvents="none" colors={gradients.bubbleMe} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
                     )}
                     {statusLabel && <Text style={styles.turnLabel}>{statusLabel}</Text>}
                     <Text style={[styles.messageText, isUser && styles.userMessageText]}>{item.text}</Text>
@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
 
     messageText: { fontFamily: fonts.regular, fontSize: 15, color: colors.text, lineHeight: 21 },
     userMessageText: { color: colors.onAccent },
-    turnLabel: { ...type.overline, color: colors.accentBright, marginBottom: 5 },
+    turnLabel: { ...type.overline, color: colors.silver, marginBottom: 5 },
 
     optionsRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.sm, gap: 6 },
     optionChip: {

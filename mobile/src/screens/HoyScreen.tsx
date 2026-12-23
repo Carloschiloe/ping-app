@@ -613,8 +613,7 @@ export default function HoyScreen() {
     }, [view, mineData, theirsData, historialData, showAll, query, selectedDay, pendingItems]);
 
     const toneColor = (tone: SectionTone) => tone === 'danger' ? colors.danger
-        : tone === 'accent' ? colors.accentBright
-            : colors.text;
+        : colors.text;
 
     // Short enough to stay on one line next to the buttons: "MIÉRCOLES 4 NOV".
     const todayLabel = capitalize(format(new Date(), 'EEEE d MMM', { locale: es }).replace('.', ''));
