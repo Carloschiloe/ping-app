@@ -49,7 +49,7 @@ export function Row({ icon, title, subtitle, divider, onPress, accessibilityLabe
     );
     if (!onPress) return <View style={kit.row}>{body}</View>;
     return (
-        <TouchableOpacity style={kit.row} onPress={onPress} accessibilityLabel={accessibilityLabel ?? title}>
+        <TouchableOpacity style={kit.row} onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title}>
             {body}
         </TouchableOpacity>
     );

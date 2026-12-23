@@ -47,7 +47,7 @@ export function MemorySheet({ visible, onClose }: MemorySheetProps) {
                     <View style={styles.handle} />
                     <View style={styles.header}>
                         <Text style={[styles.title, { color: colors.text }]}>Lo que Vorian recuerda</Text>
-                        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                             <Ionicons name="close-circle" size={24} color={colors.textFaint} />
                         </TouchableOpacity>
                     </View>

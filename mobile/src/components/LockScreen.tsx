@@ -68,7 +68,7 @@ export default function LockScreen({ onUnlock }: LockScreenProps) {
                         </View>
                     </View>
                     <Text style={styles.title}>Vorian está bloqueado</Text>
-                    <Text style={styles.subtitle}>Usa FaceID o tu huella dactilar para acceder a tus chats y recordatorios.</Text>
+                    <Text style={styles.subtitle}>Usa tu huella o tu rostro para ver tus chats y compromisos.</Text>
 
                     <TouchableOpacity style={styles.button} onPress={handleAuth} activeOpacity={0.85}>
                         <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />

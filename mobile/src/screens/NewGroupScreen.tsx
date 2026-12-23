@@ -193,7 +193,7 @@ export default function NewGroupScreen({ navigation }: any) {
                             <>
                                 <Ionicons name="people" size={20} color={canCreate ? colors.onAccent : colors.textFaint} />
                                 <Text style={[styles.createBtnText, !canCreate && styles.createBtnTextDisabled]}>
-                                    Crear Grupo ({selectedIds.length + 1})
+                                    {selectedIds.length ? `Crear grupo (${selectedIds.length + 1})` : 'Crear grupo'}
                                 </Text>
                             </>
                         )}
