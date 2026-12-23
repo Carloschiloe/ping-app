@@ -153,6 +153,8 @@ export const nightGradients = {
     fieldSheen: ['rgba(255,255,255,0.11)', 'rgba(255,255,255,0.05)'] as Pair,
     // Over a cover photo: light at the top, darker where the name sits.
     coverShade: ['rgba(8,9,11,0.15)', 'rgba(8,9,11,0.80)'] as Pair,
+    // Under the buttons of a call: starts from nothing, so no edge shows.
+    callShade: ['rgba(10,18,36,0)', 'rgba(10,18,36,0.78)'] as Pair,
     // Avatars without a photo: clear, cool tones.
     avatar: [
         ['#4A6FC4', '#3856A6'],
@@ -173,6 +175,8 @@ export const dayGradients: typeof nightGradients = {
     cardSheen: ['rgba(255,255,255,0.80)', 'rgba(255,255,255,0.48)'],
     fieldSheen: ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.72)'],
     coverShade: ['rgba(8,9,11,0.15)', 'rgba(8,9,11,0.80)'],
+    // Under the buttons of a call: starts from nothing, so no edge shows.
+    callShade: ['rgba(10,18,36,0)', 'rgba(10,18,36,0.78)'],
     avatar: [
         ['#5C86E6', '#4169CB'],
         ['#8078DC', '#625AC0'],

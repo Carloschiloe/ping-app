@@ -61,10 +61,18 @@ async function openPage(video = 'false', uid?: string) {
     const on: Record<string, (...args: any[]) => any> = {};
     const track = () => ({ play: () => undefined, close: () => undefined });
     const join = vi.fn(async () => 1);
-    const window: any = { ReactNativeWebView: { postMessage: (m: string) => posted.push(m) } };
+    const sound = { beeps: 0, closed: 0 };
+    const knob = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} });
+    class AudioContext {
+        state = 'running'; currentTime = 0; destination = {};
+        createOscillator() { return { frequency: knob(), connect() {}, start() { sound.beeps += 1; }, stop() {} }; }
+        createGain() { return { gain: knob(), connect() {} }; }
+        close() { sound.closed += 1; }
+    }
+    const window: any = { ReactNativeWebView: { postMessage: (m: string) => posted.push(m) }, AudioContext };
     const body = new Element();
     vm.runInNewContext(script, {
-        window, console: { log() {}, warn() {}, error() {} },
+        window, setInterval, clearInterval, console: { log() {}, warn() {}, error() {} },
         document: { body, getElementById: (id: string) => ids[id], createElement: () => new Element() },
         AgoraRTC: {
             createClient: () => ({
@@ -79,8 +87,46 @@ async function openPage(video = 'false', uid?: string) {
         uid: id, audioTrack: { play: vi.fn() }, videoTrack: { play: vi.fn((e: Element) => { e.appendChild(new Element()); }) },
     });
     const frames = () => ids.stage.children.filter((c) => c.className === 'person');
-    return { window, posted, on, ids, body, join, person, frames, ended: () => posted.includes('hangup') };
+    return { window, sound, posted, on, ids, body, join, person, frames, ended: () => posted.includes('hangup') };
 }
+
+describe('Waiting for an answer', () => {
+    it('the tone sounds once at a time, and stops when somebody answers', async () => {
+        const page = await openPage();
+        page.window.setRinging(true);
+        page.window.setRinging(true);
+        expect(page.sound).toEqual({ beeps: 1, closed: 0 });
+        page.on['user-joined'](page.person(1));
+        expect(page.sound.closed).toBe(1);
+        page.window.setRinging(true); // a late request does not ring over the talk
+        expect(page.sound.beeps).toBe(1);
+    });
+
+    it('stops when it is told to, also twice', async () => {
+        const page = await openPage();
+        page.window.setRinging(true);
+        page.window.setRinging(false);
+        page.window.setRinging(false);
+        expect(page.sound).toEqual({ beeps: 1, closed: 1 });
+    });
+
+    it('without sound on the phone the call goes on', async () => {
+        const page = await openPage();
+        page.window.AudioContext = undefined;
+        expect(() => page.window.setRinging(true)).not.toThrow();
+        page.on['user-joined'](page.person(1));
+        expect(page.frames()).toHaveLength(1);
+    });
+
+    it('one sees oneself whole until the other gets in, with no words over the picture', async () => {
+        const page = await openPage('true');
+        expect(page.ids.status.style.display).toBe('none');
+        page.on['user-joined'](page.person(1));
+        expect(page.body.className).toBe('');
+        page.on['user-left'](page.person(1));
+        expect(page.body.className).toBe('alone');
+    });
+});
 
 describe('Group call page', () => {
     it('goes on when one of three leaves, and ends when nobody is left', async () => {

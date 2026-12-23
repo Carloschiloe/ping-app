@@ -8,8 +8,12 @@ import { CommonActions } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { CachedImage } from '../design/CachedImage';
 import { GlassBackdrop } from '../design/Glass';
-import { night as colors, radius, space } from '../design/tokens';
+import { avatarGradient } from '../design/ScreenHeader';
+import { groupInitialsOf, initialsOf } from '../utils/initials';
+import { night as colors, nightGradients, radius, space } from '../design/tokens';
 import { fonts } from '../design/typography';
 import * as Haptics from 'expo-haptics';
 // SDK 57 hotfix: expo-av retirado de Expo Go -- sólo se usaba aquí para el
@@ -70,6 +74,9 @@ const CallScreen = ({ route, navigation }: any) => {
     // Told to the caller while nobody is on the other side.
     const [callProblem, setCallProblem] = useState<string | null>(null);
     const everConnected = useRef(false);
+    // The waiting tone the caller hears until somebody answers.
+    const [ringing, setRinging] = useState(false);
+    const accepted = useRef(false);
     // Voice calls start on the earpiece, like a normal phone call; video
     // calls start on the speaker. The person can switch at any time.
     const [isSpeaker, setIsSpeaker] = useState(isVideo);
@@ -108,6 +115,8 @@ const CallScreen = ({ route, navigation }: any) => {
 
         channel
             .on('broadcast', { event: 'accepted' }, () => {
+                accepted.current = true;
+                setRinging(false);
                 if (othersInCallRef.current > 0) return;
                 setCallProblem(null);
                 setConnectionLabel('Llamada aceptada · conectando audio...');
@@ -167,10 +176,16 @@ const CallScreen = ({ route, navigation }: any) => {
             // Notify the other user(s) via push + realtime ONLY IF we are the ones starting the call
             if (!isIncoming) {
                 try {
-                    await apiClient.post(`/agora/call/notify`, {
+                    const notice = await apiClient.post(`/agora/call/notify`, {
                         conversationId,
                         callType: isVideo ? 'video' : 'voice'
                     });
+                    // No phone to notify: it only rings where Vorian is open.
+                    if (notice?.notified === 0 && !accepted.current && !everConnected.current) {
+                        setCallProblem(isGroupRef.current
+                            ? 'Sus teléfonos no están recibiendo avisos. Solo sonará a quien tenga Vorian abierta.'
+                            : 'Su teléfono no está recibiendo avisos. Solo le sonará si tiene Vorian abierta.');
+                    }
                 } catch (notifyErr) {
                     const status = notifyErr instanceof ApiError ? notifyErr.status : null;
                     console.warn('[notifyCall] failed', { status });
@@ -212,10 +227,15 @@ const CallScreen = ({ route, navigation }: any) => {
     useEffect(() => {
         if (isIncoming || loading) return;
         const timer = setTimeout(() => {
-            if (!everConnected.current) setCallProblem('No contesta. Puedes colgar y escribirle.');
+            if (everConnected.current) return;
+            setRinging(false);
+            setCallProblem('No contesta. Puedes colgar y escribirle.');
         }, NO_ANSWER_MS);
         return () => clearTimeout(timer);
     }, [isIncoming, loading]);
+
+    // The tone sounds inside the call page, so it comes out where the voice will.
+    useEffect(() => { inject(`window.setRinging && window.setRinging(${ringing}); true;`); }, [inject, ringing]);
 
     // The call audio plays inside a web view, and Android sends it to the
     // speaker unless told otherwise. Apply the chosen route, again once the
@@ -281,6 +301,7 @@ const CallScreen = ({ route, navigation }: any) => {
     const leave = async () => {
         if (isHangingUp.current) return;
         isHangingUp.current = true;
+        setRinging(false);
 
         // Signal to the other party via Supabase Realtime
         if (channelRef.current && hangupEndsMyCall(isGroupRef.current, othersInCallRef.current)) {
@@ -326,11 +347,11 @@ const CallScreen = ({ route, navigation }: any) => {
             <View style={styles.center}>
                 <ActivityIndicator size="large" color={colors.accentBright} />
                 <Text style={styles.loadingText}>Conectando...</Text>
-                <View style={[styles.controlCol, styles.loadingHangup]}>
+                <View style={[styles.hangupCol, styles.loadingHangup]}>
                     <TouchableOpacity style={[styles.controlBtn, styles.hangupBtn]} onPress={hangup} accessibilityLabel="Colgar">
                         <Ionicons name="call" size={28} color={colors.text} style={{ transform: [{ rotate: '135deg' }] }} />
                     </TouchableOpacity>
-                    <Text style={styles.controlLabel}>Colgar</Text>
+                    <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>Colgar</Text>
                 </View>
             </View>
             </GlassBackdrop>
@@ -341,6 +362,9 @@ const CallScreen = ({ route, navigation }: any) => {
 
     return (
         <View style={styles.container}>
+            {/* The web view shares the space with its neighbours, whatever its own
+                style says: only a frame around it makes it fill the screen. */}
+            <View style={StyleSheet.absoluteFill}>
             <WebView
                 ref={webviewRef}
                 source={{ uri: callUrl }}
@@ -400,7 +424,7 @@ const CallScreen = ({ route, navigation }: any) => {
                     const others = parseCallPeople(event.nativeEvent.data);
                     if (others !== null) {
                         othersInCallRef.current = others;
-                        if (others > 0) { everConnected.current = true; setCallProblem(null); }
+                        if (others > 0) { everConnected.current = true; setRinging(false); setCallProblem(null); }
                         setOthersInCall(others);
                         return;
                     }
@@ -416,9 +440,12 @@ const CallScreen = ({ route, navigation }: any) => {
                         setConnectionLabel(isIncoming
                             ? 'Conectando con la otra persona...'
                             : 'Esperando respuesta...');
+                        if (!isIncoming && !accepted.current && !everConnected.current) setRinging(true);
                     } else if (message.status === 'accepted') {
+                        setRinging(false);
                         setConnectionLabel('Llamada aceptada · conectando audio...');
                     } else if (message.status === 'connected') {
+                        setRinging(false);
                         setConnectionLabel('Conectada');
                         everConnected.current = true;
                         setCallProblem(null);
@@ -430,6 +457,9 @@ const CallScreen = ({ route, navigation }: any) => {
                 originWhitelist={buildCallPageOriginWhitelist(API_URL)}
                 onShouldStartLoadWithRequest={(request) => isCallPageUrl(API_URL, request.url)}
             />
+            </View>
+            {/* With several people the frames already leave the buttons clear. */}
+            {othersInCall <= 1 && <LinearGradient pointerEvents="none" colors={nightGradients.callShade} style={styles.shade} />}
 
             {/* Controls overlay */}
             <SafeAreaView style={styles.overlay} pointerEvents="box-none">
@@ -450,6 +480,17 @@ const CallScreen = ({ route, navigation }: any) => {
                     )}
                 </View>
 
+                {/* A voice call has no picture: who it is with. */}
+                {!isVideo && othersInCall <= 1 && (
+                    <View style={styles.face} pointerEvents="none">
+                        <LinearGradient colors={avatarGradient(displayName)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
+                            {!isGroup && remoteUser?.avatar_url
+                                ? <CachedImage uri={remoteUser.avatar_url} style={styles.avatarImage} />
+                                : <Text style={styles.initials}>{isGroup ? groupInitialsOf(displayName) : initialsOf(displayName)}</Text>}
+                        </LinearGradient>
+                    </View>
+                )}
+
                 {/* Bottom controls */}
                 <View style={styles.footer}>
                     <Text style={styles.callerName} numberOfLines={1}>{displayName}</Text>
@@ -467,7 +508,7 @@ const CallScreen = ({ route, navigation }: any) => {
                             >
                                 <Ionicons name={isMuted ? 'mic-off' : 'mic'} size={24} color={colors.text} />
                             </TouchableOpacity>
-                            <Text style={styles.controlLabel}>{isMuted ? 'Silenciado' : 'Micrófono'}</Text>
+                            <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>{isMuted ? 'Silenciado' : 'Micrófono'}</Text>
                         </View>
 
                         {canSwitchSpeaker && (
@@ -479,7 +520,36 @@ const CallScreen = ({ route, navigation }: any) => {
                                 >
                                     <Ionicons name={isSpeaker ? 'volume-high' : 'ear'} size={24} color={colors.text} />
                                 </TouchableOpacity>
-                                <Text style={styles.controlLabel}>{isSpeaker ? 'Altavoz' : 'Auricular'}</Text>
+                                <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>{isSpeaker ? 'Altavoz' : 'Auricular'}</Text>
+                            </View>
+                        )}
+
+                        {isVideo && (
+                            <View style={styles.controlCol}>
+                                <TouchableOpacity
+                                    style={[styles.controlBtn, isVideoOff && styles.controlBtnActive]}
+                                    onPress={toggleVideo}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={isVideoOff ? 'Encender la cámara' : 'Apagar la cámara'}
+                                >
+                                    <Ionicons name={isVideoOff ? 'videocam-off' : 'videocam'} size={24} color={colors.text} />
+                                </TouchableOpacity>
+                                <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>{isVideoOff ? 'Apagada' : 'Cámara'}</Text>
+                            </View>
+                        )}
+
+                        {isVideo && (
+                            <View style={styles.controlCol}>
+                                <TouchableOpacity
+                                    style={[styles.controlBtn, isVideoOff && styles.controlBtnDisabled]}
+                                    onPress={switchCamera}
+                                    disabled={isVideoOff}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Cambiar de cámara"
+                                >
+                                    <Ionicons name="camera-reverse" size={25} color={colors.text} />
+                                </TouchableOpacity>
+                                <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>Voltear</Text>
                             </View>
                         )}
 
@@ -499,45 +569,18 @@ const CallScreen = ({ route, navigation }: any) => {
                                         ? <ActivityIndicator size="small" color={colors.text} />
                                         : <Ionicons name={meeting.state === 'recording' ? 'stop' : 'sparkles'} size={22} color={colors.text} />}
                                 </TouchableOpacity>
-                                <Text style={styles.controlLabel}>
+                                <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>
                                     {meeting.state === 'recording' ? 'Grabando' : meeting.state === 'waiting' ? 'Esperando' : meeting.state === 'saving' ? 'Guardando' : 'Resumir'}
                                 </Text>
                             </View>
                         )}
+                    </View>
 
-                        <View style={styles.controlCol}>
-                            <TouchableOpacity style={[styles.controlBtn, styles.hangupBtn]} onPress={hangup} accessibilityRole="button" accessibilityLabel="Colgar">
-                                <Ionicons name="call" size={28} color={colors.text} style={{ transform: [{ rotate: '135deg' }] }} />
-                            </TouchableOpacity>
-                            <Text style={styles.controlLabel}>Colgar</Text>
-                        </View>
-
-                        {isVideo && (
-                            <View style={styles.controlCol}>
-                                <TouchableOpacity
-                                    style={[styles.controlBtn, isVideoOff && styles.controlBtnActive]}
-                                    onPress={toggleVideo}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={isVideoOff ? 'Encender la cámara' : 'Apagar la cámara'}
-                                >
-                                    <Ionicons name={isVideoOff ? 'videocam-off' : 'videocam'} size={24} color={colors.text} />
-                                </TouchableOpacity>
-                                <Text style={styles.controlLabel}>{isVideoOff ? 'Apagada' : 'Cámara'}</Text>
-                            </View>
-                        )}
-
-                        {isVideo && (
-                            <View style={styles.controlCol}>
-                                <TouchableOpacity
-                                    style={[styles.controlBtn, isVideoOff && styles.controlBtnDisabled]}
-                                    onPress={switchCamera}
-                                    disabled={isVideoOff}
-                                >
-                                    <Ionicons name="camera-reverse" size={25} color={colors.text} />
-                                </TouchableOpacity>
-                                <Text style={styles.controlLabel}>Voltear</Text>
-                            </View>
-                        )}
+                    <View style={styles.hangupCol}>
+                        <TouchableOpacity style={[styles.controlBtn, styles.hangupBtn]} onPress={hangup} accessibilityRole="button" accessibilityLabel="Colgar">
+                            <Ionicons name="call" size={28} color={colors.text} style={{ transform: [{ rotate: '135deg' }] }} />
+                        </TouchableOpacity>
+                        <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>Colgar</Text>
                     </View>
                 </View>
             </SafeAreaView>
@@ -561,7 +604,12 @@ const styles = StyleSheet.create({
         fontFamily: fonts.bold, color: colors.textSoft, fontSize: 10,
         letterSpacing: 0.5, textTransform: 'uppercase',
     },
-    footer: { paddingBottom: 48, alignItems: 'center', gap: space.lg },
+    shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 380 },
+    face: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    avatar: { width: 132, height: 132, borderRadius: 66, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+    avatarImage: { width: '100%', height: '100%' },
+    initials: { fontFamily: fonts.bold, fontSize: 44, color: colors.onAccent },
+    footer: { paddingBottom: space.xl, paddingHorizontal: space.md, alignItems: 'center', gap: space.lg },
     callerName: {
         fontFamily: fonts.bold, color: colors.text, fontSize: 22,
         textShadowColor: colors.scrim, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
@@ -571,12 +619,16 @@ const styles = StyleSheet.create({
         color: colors.textSoft,
         fontSize: 13,
         marginTop: -10,
+        paddingHorizontal: space.lg,
+        textAlign: 'center',
     },
-    controlsRow: { flexDirection: 'row', alignItems: 'center', gap: space.xl },
-    controlCol: { alignItems: 'center', gap: space.sm },
+    // Every button gets the same share of the width: five fit on any phone.
+    controlsRow: { flexDirection: 'row', alignSelf: 'stretch', justifyContent: 'center' },
+    controlCol: { flexGrow: 1, flexShrink: 1, flexBasis: 0, maxWidth: 96, alignItems: 'center', gap: 6 },
+    hangupCol: { alignItems: 'center', gap: 6 },
     loadingHangup: { marginTop: space.xxl },
     controlBtn: {
-        width: 58, height: 58, borderRadius: 29,
+        width: 54, height: 54, borderRadius: 27,
         backgroundColor: colors.glassRaised,
         borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder,
         alignItems: 'center', justifyContent: 'center',
@@ -586,7 +638,7 @@ const styles = StyleSheet.create({
     controlBtnRecording: { backgroundColor: colors.dangerTint, borderColor: colors.danger },
     recordingHeader: { borderColor: colors.danger },
     recordingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.danger },
-    hangupBtn: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.danger, borderColor: colors.danger },
+    hangupBtn: { width: 68, height: 68, borderRadius: 34, backgroundColor: colors.danger, borderColor: colors.danger },
     controlLabel: { fontFamily: fonts.semibold, color: colors.textSoft, fontSize: 11 },
 });
 
