@@ -33,6 +33,7 @@ import { SharedContentThumbnail } from '../components/shared-content/SharedConte
 import { EMPTY_SHARED_CONTENT_SUMMARY, sharedContentCount } from '../utils/sharedContent';
 import { colors, gradients, radius, space } from '../design/tokens';
 import { fonts, type } from '../design/typography';
+import { groupInitialsOf, initialsOf } from '../utils/initials';
 import { Glass } from '../design/Glass';
 import { ScreenHeader } from '../design/ScreenHeader';
 import { confirmAction } from '../design/ConfirmDialog';
@@ -64,7 +65,7 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
     const avatarUrl = isGroup
         ? currentConv?.groupMetadata?.avatar_url || groupMetadata?.avatar_url
         : otherUser?.avatar_url;
-    const initials = isSelf ? 'PM' : name.slice(0, 2).toUpperCase();
+    const initials = isSelf ? 'PM' : isGroup ? groupInitialsOf(name) : initialsOf(name);
 
     const toggleBlock = () => {
         if (!otherUser?.id) return;

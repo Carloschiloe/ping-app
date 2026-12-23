@@ -25,6 +25,7 @@ import { releaseChannel, takeChannel } from '../lib/realtimeChannels';
 import { Swipeable, GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
+import { format } from 'date-fns';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import type { ConversationsListScreenProps } from '../navigation/types';
@@ -59,7 +60,7 @@ function formatTime(iso: string) {
     const d = new Date(iso);
     const now = new Date();
     const isToday = d.toDateString() === now.toDateString();
-    if (isToday) return d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+    if (isToday) return format(d, 'HH:mm');
     return d.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' });
 }
 
@@ -282,7 +283,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
             ...(searchData.conversations || []).map((c: any) => ({ ...c, type: 'group' })),
             ...(searchData.profiles || []).map((p: any) => ({ ...p, type: 'person' }))
         ];
-        if (peopleAndGroups.length > 0) result.push({ title: 'Contactos y Grupos', data: peopleAndGroups, type: 'people' });
+        if (peopleAndGroups.length > 0) result.push({ title: 'Contactos y grupos', data: peopleAndGroups, type: 'people' });
         if ((searchData.commitments || []).length > 0) result.push({ title: 'Tareas', data: searchData.commitments, type: 'tasks' });
         if ((searchData.messages || []).length > 0) result.push({ title: 'Mensajes', data: searchData.messages, type: 'messages' });
         return result;
@@ -404,8 +405,8 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                         <Glass style={[StyleSheet.absoluteFill, styles.headerGlass]} intensity={55} />
                     </Reanimated.View>
                     <View style={styles.headerTop}>
-                        <View>
-                            <Reanimated.Text style={[type.overline, overlineStyle]}>{todayLabel}</Reanimated.Text>
+                        <View style={styles.headerTitles}>
+                            <Reanimated.Text numberOfLines={1} style={[type.overline, overlineStyle]}>{todayLabel}</Reanimated.Text>
                             <Reanimated.Text style={[type.display, styles.title, titleStyle]}>Chats</Reanimated.Text>
                         </View>
                         <View style={styles.headerActions}>
@@ -453,6 +454,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                                 onPress={() => setSearchQuery('')}
                                 accessibilityRole="button"
                                 accessibilityLabel="Limpiar búsqueda"
+                                hitSlop={14}
                             >
                                 <Ionicons name="close-circle" size={18} color={colors.textFaint} />
                             </TouchableOpacity>
@@ -468,7 +470,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                     <View style={[styles.empty, { paddingTop: headerHeight + 60 }]}>
                         <Ionicons name="cloud-offline-outline" size={52} color={colors.textFaint} />
                         <Text style={styles.emptyTitle}>No se pudieron cargar tus conversaciones</Text>
-                        <Text style={styles.emptySubtitle}>Conservamos tus datos locales y reintentamos al recuperar la conexión.</Text>
+                        <Text style={styles.emptySubtitle}>Tus chats están a salvo. Los mostraremos en cuanto vuelva la conexión.</Text>
                         <View style={styles.emptyActions}>
                             <AccentButton label="Reintentar" onPress={() => void refetch()} />
                         </View>
@@ -611,6 +613,7 @@ function FilterChip({ label, active, onPress }: { label: string; active: boolean
             accessibilityRole="button"
             accessibilityLabel={label}
             accessibilityState={{ selected: active }}
+            hitSlop={{ top: 8, bottom: 8 }}
         >
             {active ? (
                 <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.chip, styles.chipActive]}>
@@ -665,7 +668,9 @@ const styles = StyleSheet.create({
     headerGlass: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth },
     headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: space.lg },
     title: { marginTop: 2, transformOrigin: 'left bottom' },
-    headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingBottom: 4 },
+    // With large text the title gives way, never the buttons.
+    headerTitles: { flexShrink: 1, marginRight: space.sm },
+    headerActions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingBottom: 4 },
     iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
     orbButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.md, paddingHorizontal: 14, height: 46, gap: 10 },

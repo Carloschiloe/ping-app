@@ -20,6 +20,7 @@ import * as Haptics from 'expo-haptics';
 import AudioPlayer from './AudioPlayer';
 import GroupTaskCard from './GroupTaskCard';
 import { DeliveryTicks } from './chat/DeliveryTicks';
+import { initialsOf } from '../utils/initials';
 import { isMessageTombstoned, resolvableAttachmentId, resolveDeletedMessageLabel, resolveMessageAttachmentPresentation, resolveReactionEmoji } from '../utils/messageCompat';
 import {
     isRetryablePrivateFileReadError,
@@ -438,14 +439,7 @@ const MessageItemComponent = ({
                             const email = p?.email || '';
                             const fullName = p?.full_name;
 
-                            let initialsString = '?';
-                            if (fullName) {
-                                const parts = fullName.trim().split(/\s+/);
-                                if (parts.length >= 2) initialsString = (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-                                else initialsString = parts[0].substring(0, 2).toUpperCase();
-                            } else {
-                                initialsString = email.substring(0, 2).toUpperCase();
-                            }
+                            const initialsString = initialsOf(fullName, email);
 
                             const color = avatarColor(email || 'user');
 

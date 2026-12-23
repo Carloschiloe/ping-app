@@ -7,12 +7,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { PingOrb } from '../design/PingOrb';
 import { Glass } from '../design/Glass';
-import { colors, gradients, space } from '../design/tokens';
+import { avatarGradient } from '../design/ScreenHeader';
+import { groupInitialsOf, initialsOf } from '../utils/initials';
+import { colors, space } from '../design/tokens';
 import { fonts } from '../design/typography';
 import {
     getFreshProfileAvatarUrl,
     useProfileAvatarUrl,
 } from '../hooks/useProfileAvatarUrl';
+
+// The round buttons stay small next to the name; the finger gets more room.
+const CALL_SLOP = { top: 8, bottom: 8, left: 3, right: 3 };
 
 interface ChatHeaderProps {
     chatTitle: string;
@@ -87,14 +92,22 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 </TouchableOpacity>
             ) : (
                 <View style={styles.avatarWrap}>
-                    <LinearGradient colors={gradients.avatar[0]} style={styles.avatar}>
-                        <Ionicons name={isSelf ? 'bookmark' : isGroup ? 'people' : 'person'} size={18} color={colors.silver} />
+                    <LinearGradient colors={avatarGradient(chatTitle || 'chat')} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
+                        {isSelf
+                            ? <Ionicons name="bookmark" size={18} color={colors.accentBright} />
+                            : <Text style={styles.avatarText}>{isGroup ? groupInitialsOf(chatTitle) : initialsOf(chatTitle)}</Text>}
                     </LinearGradient>
                     {online && <View style={styles.onlineDot} />}
                 </View>
             )}
 
-            <TouchableOpacity style={styles.titleWrap} onPress={onInfo} activeOpacity={0.7}>
+            <TouchableOpacity
+                style={styles.titleWrap}
+                onPress={onInfo}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={[chatTitle, subtitle, 'ver información'].filter(Boolean).join(', ')}
+            >
                 <Text style={styles.title} numberOfLines={1}>{chatTitle}</Text>
                 {subtitle ? (
                     <Text style={[styles.subtitle, online && styles.subtitleOnline]} numberOfLines={1}>{subtitle}</Text>
@@ -106,6 +119,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     <TouchableOpacity
                         onPress={onVoiceCall}
                         style={styles.iconBtn}
+                        hitSlop={CALL_SLOP}
                         accessibilityRole="button"
                         accessibilityLabel="Llamar"
                     >
@@ -116,6 +130,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                     <TouchableOpacity
                         onPress={onVideoCall}
                         style={styles.iconBtn}
+                        hitSlop={CALL_SLOP}
                         accessibilityRole="button"
                         accessibilityLabel="Videollamada"
                     >
@@ -168,7 +183,8 @@ const styles = StyleSheet.create({
         borderWidth: 2.5,
         borderColor: colors.ink,
     },
-    titleWrap: { flex: 1, justifyContent: 'center', marginLeft: 2 },
+    avatarText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.silver },
+    titleWrap: { flex: 1, minHeight: 40, justifyContent: 'center', marginLeft: 2 },
     title: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: -0.2, color: colors.text },
     subtitle: { fontFamily: fonts.medium, fontSize: 12, color: colors.textFaint, marginTop: 1 },
     subtitleOnline: { color: colors.online },

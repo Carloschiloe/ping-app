@@ -56,6 +56,7 @@ import { ForwardMessagesModal } from '../components/ForwardMessagesModal';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
+import { format } from 'date-fns';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatCompositeNavigationProp, ChatScreenProps } from '../navigation/types';
 import { useChatOperation } from '../hooks/useChatOperation';
@@ -96,7 +97,7 @@ import { isNewIncomingMessage, playAppSound } from '../utils/appSounds';
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 function formatTime(iso: string) {
-    return new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+    return format(new Date(iso), 'HH:mm');
 }
 
 function formatDateDivider(iso: string) {
