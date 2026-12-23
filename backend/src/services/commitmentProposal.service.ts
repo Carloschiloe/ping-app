@@ -9,6 +9,7 @@ import {
 import { readLegacyAssignedToUserId, readLegacyConversationId, readLegacyDueAt } from '../utils/commitmentCompat';
 import { buildCommitmentProposalVisibilityFilter, getParticipantProposalIds } from '../utils/commitmentVisibility';
 import { dispatchCommitmentStatusMemoryEvent } from './canonicalMemoryEvents.service';
+import { notifyAnswered, notifyAssigned, notifyProposed, notifyWithdrawn } from './agreementNotice.service';
 import { getProposalParticipationState, type ProposalResponseRow } from '../utils/proposalParticipation';
 
 // COMMITMENT UX + ACTOR-AWARE SUGGESTIONS — cierre de idempotencia real
@@ -179,6 +180,7 @@ export async function createSharedProposal(userId: string, input: any) {
         }
     );
     if (error) throw error;
+    void notifyProposed(userId, data);
     return data;
 }
 
@@ -224,6 +226,7 @@ export async function respondToSharedProposal(
             conversationId: data.commitment.conversation_id ?? null,
         });
     }
+    void notifyAnswered(userId, decision, data ?? {}, options.reason);
 
     return data;
 }
@@ -438,6 +441,7 @@ export async function confirmProposal(userId: string, proposalId: string) {
         ownerUserId: data.owner_user_id, sourceType: 'commitment', sourceId: data.id,
         title: data.title, newStatus: data.status, conversationId: data.conversation_id ?? null,
     });
+    void notifyAssigned(userId, data);
 
     return data;
 }
@@ -456,6 +460,7 @@ export async function rejectProposal(userId: string, proposalId: string, reason?
         ownerUserId: data.proposed_by_user_id, sourceType: 'commitment_proposal', sourceId: data.id,
         title: data.title, newStatus: data.status, conversationId: data.conversation_id ?? null,
     });
+    void notifyWithdrawn(userId, data);
 
     return data;
 }

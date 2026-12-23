@@ -1,8 +1,7 @@
 import OpenAI from 'openai';
 import { createMeteredOpenAI } from './aiUsage.service';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
-import { withoutPeopleInFocus } from './focusMode.service';
-import { NotificationService } from './notification.service';
+import { notifyCommitment } from './agreementNotice.service';
 import { assertCommitmentConversationParticipant, assertCommitmentOwner, assertCommitmentOwnerOrResponsible, assertConversationParticipant, assertOwnContact } from '../utils/authz';
 import { normalizeCommitmentStatus } from '../utils/commitmentStatus';
 import { AppError } from '../utils/AppError';
@@ -137,36 +136,6 @@ export const extractCommitment = async (
 // commitment.service.createCommitment. It no longer owns a direct INSERT:
 // every callable path persists a Proposal and then confirms it explicitly.
 export const createCommitment = createConfirmedCommitment;
-async function getUserName(userId: string) {
-    const { data } = await supabaseAdmin.from('profiles').select('full_name').eq('id', userId).single();
-    return data?.full_name || 'Alguien';
-}
-
-async function getPushProfile(userId?: string | null) {
-    if (!userId) return null;
-
-    const { data } = await supabaseAdmin
-        .from('profiles')
-        .select('full_name, expo_push_token')
-        .eq('id', userId)
-        .maybeSingle();
-
-    return data || null;
-}
-
-async function notifyUser(userId: string | null | undefined, title: string, body: string, data: any = {}) {
-    const profile = await getPushProfile(userId);
-    if (!profile?.expo_push_token) return;
-    if (!(await withoutPeopleInFocus([userId!])).has(userId!)) return;
-
-    await NotificationService.sendPushNotifications({
-        to: profile.expo_push_token,
-        title,
-        body,
-        data,
-        sound: 'default',
-    });
-}
 
 // ---------------------------------------------------------------------------
 // Ciclo de vida: todas las transiciones de status pasan por
@@ -264,16 +233,10 @@ export const acceptCommitment = async (userId: string, id: string) => {
     const data = await applyCommitmentTransition(userId, id, 'accept');
 
     console.log(`[Commitment Service] Commitment updated to accepted: ${data.id}`);
-    const recipient = otherParty(data, userId);
-    if (recipient) {
-        const userName = await getUserName(userId);
-        await notifyUser(
-            recipient,
-            'Tarea aceptada',
-            `${userName} aceptó "${data.title}"`,
-            { type: 'commitment_accepted', commitmentId: data.id, conversationId: data.conversation_id }
-        );
-    }
+    void notifyCommitment(userId, data, (name) => ({
+        title: 'Tarea aceptada',
+        body: `${name} aceptó "${data.title}"`,
+    }), { type: 'commitment_accepted', conversationId: data.conversation_id });
 
     return data;
 };
@@ -281,16 +244,11 @@ export const acceptCommitment = async (userId: string, id: string) => {
 export const rejectCommitment = async (userId: string, id: string, reason?: string | null) => {
     const data = await applyCommitmentTransition(userId, id, 'reject', { reason: reason ?? null });
 
-    const recipient = otherParty(data, userId);
-    if (recipient) {
-        const userName = await getUserName(userId);
-        await notifyUser(
-            recipient,
-            'Tarea rechazada',
-            `${userName} rechazó "${data.title}"`,
-            { type: 'commitment_rejected', commitmentId: data.id, conversationId: data.conversation_id }
-        );
-    }
+    const why = reason?.trim();
+    void notifyCommitment(userId, data, (name) => ({
+        title: 'Tarea rechazada',
+        body: `${name} rechazó "${data.title}"${why ? `: ${why}` : ''}`,
+    }), { type: 'commitment_rejected', conversationId: data.conversation_id });
 
     return data;
 };
@@ -303,16 +261,10 @@ export const counterProposeCommitment = async (userId: string, id: string, propo
 
     // Nothing moves until the other person says yes, so they have to know.
     // No chat id: the notice opens Hoy, where the answer button is.
-    const recipient = otherParty(data, userId);
-    if (recipient) {
-        const userName = await getUserName(userId);
-        await notifyUser(
-            recipient,
-            'Nueva fecha propuesta',
-            `${userName} propone otra fecha para "${data.title}". Ábrelo para responder.`,
-            { type: 'commitment_counter_proposed', commitmentId: data.id }
-        );
-    }
+    void notifyCommitment(userId, data, (name, when) => ({
+        title: `${name} propone otra fecha`,
+        body: `"${data.title}": ${when(proposedDueAt) ?? 'nueva fecha'}. Ábrelo para responder.`,
+    }), { type: 'commitment_counter_proposed' });
 
     return data;
 };
@@ -329,40 +281,23 @@ export const markActionCompleted = async (userId: string, id: string) => {
     return data;
 };
 
-// The other side of a commitment hears that it was closed and how it went.
-function otherParty(data: { owner_user_id?: string | null; assigned_to_user_id?: string | null }, userId: string) {
-    const other = data.owner_user_id === userId ? data.assigned_to_user_id : data.owner_user_id;
-    return other && other !== userId ? other : null;
-}
-
+// The others in a commitment hear that it was closed and how it went.
 export const resolveCommitment = async (userId: string, id: string, resolutionResult: string) => {
     const data = await applyCommitmentTransition(userId, id, 'resolve', { resolutionResult });
-    const recipient = otherParty(data, userId);
-    if (recipient) {
-        const userName = await getUserName(userId);
-        await notifyUser(
-            recipient,
-            data.type === 'meeting' ? 'Reunión realizada' : 'Compromiso cerrado',
-            `${userName} cerró "${data.title}": ${resolutionResult.trim()}`,
-            { type: 'commitment_resolved', commitmentId: data.id, conversationId: data.conversation_id }
-        );
-    }
+    void notifyCommitment(userId, data, (name) => ({
+        title: data.type === 'meeting' ? 'Reunión realizada' : 'Compromiso cerrado',
+        body: `${name} cerró "${data.title}": ${resolutionResult.trim()}`,
+    }), { type: 'commitment_resolved', conversationId: data.conversation_id });
     return data;
 };
 
 export const cancelCommitment = async (userId: string, id: string, reason?: string | null) => {
     const normalizedReason = reason?.trim() || null;
     const data = await applyCommitmentTransition(userId, id, 'cancel', { reason: normalizedReason });
-    const userName = await getUserName(userId);
-    const recipient = otherParty(data, userId);
-    if (recipient) {
-        await notifyUser(
-            recipient,
-            data.type === 'meeting' ? 'Reunión cancelada' : 'Compromiso cancelado',
-            `${userName} canceló "${data.title}"${normalizedReason ? `: ${normalizedReason}` : ''}`,
-            { type: 'commitment_cancelled', commitmentId: data.id, conversationId: data.conversation_id }
-        );
-    }
+    void notifyCommitment(userId, data, (name) => ({
+        title: data.type === 'meeting' ? 'Reunión cancelada' : 'Compromiso cancelado',
+        body: `${name} canceló "${data.title}"${normalizedReason ? `: ${normalizedReason}` : ''}`,
+    }), { type: 'commitment_cancelled', conversationId: data.conversation_id });
     return data;
 };
 
@@ -433,6 +368,9 @@ export const editCommitment = async (
         throw new AppError('Commitment edit cannot be empty', 400);
     }
 
+    // The app sends the whole form, date included: only a date that really moved is news.
+    const previousDueAt = patch.due_at ? await currentDueAt(id) : undefined;
+
     const { data, error } = await supabaseAdmin.rpc('edit_commitment_with_evidence', {
         p_commitment_id: id,
         p_actor_user_id: userId,
@@ -440,8 +378,22 @@ export const editCommitment = async (
     });
     if (error) throw error;
 
+    if (data?.due_at && previousDueAt !== undefined
+        && (!previousDueAt || Date.parse(previousDueAt) !== Date.parse(data.due_at))) {
+        void notifyCommitment(userId, data, (name, when) => ({
+            title: `${name} cambió la fecha`,
+            body: `"${data.title}": ahora es ${when(data.due_at)}.`,
+        }), { type: 'commitment_rescheduled' });
+    }
+
     return data;
 };
+
+/** `undefined` when it cannot be known: then nobody is told of a change that may not be one. */
+async function currentDueAt(id: string): Promise<string | null | undefined> {
+    const { data, error } = await supabaseAdmin.from('commitments').select('due_at').eq('id', id).maybeSingle();
+    return error || !data ? undefined : data.due_at;
+}
 
 // Read helper for the application compatibility adapter. It is authorized
 // before returning state and never mutates the aggregate.
