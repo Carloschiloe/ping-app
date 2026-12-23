@@ -20,6 +20,7 @@ import {
     useConversations,
     useDeleteGroup,
     useGroupParticipants,
+    useRemoveGroupParticipant,
     useSharedContentSummary,
     useUpdateGroup,
     useUpdateGroupParticipantRole,
@@ -29,6 +30,7 @@ import {
 import { ReportSheet, type ReportTarget } from '../components/safety/ReportSheet';
 import { uploadToSupabase } from '../lib/upload';
 import { GroupMembersSection } from '../components/chat-info/GroupMembersSection';
+import { GroupMemberSheet } from '../components/chat-info/GroupMemberSheet';
 import { SharedContentThumbnail } from '../components/shared-content/SharedContentThumbnail';
 import { EMPTY_SHARED_CONTENT_SUMMARY, sharedContentCount } from '../utils/sharedContent';
 import { colors, gradients, radius, space, themed } from '../design/tokens';
@@ -49,6 +51,8 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
     const { mutate: updateParticipantRole, isPending: isUpdatingParticipantRole } = useUpdateGroupParticipantRole(conversationId);
     const { mutate: updateGroup } = useUpdateGroup(conversationId);
     const { mutate: deleteGroup, isPending: isDeleting } = useDeleteGroup();
+    const { mutate: removeParticipant, isPending: isRemoving } = useRemoveGroupParticipant(conversationId);
+    const [managedMember, setManagedMember] = useState<any>(null);
     const [isEditingName, setIsEditingName] = useState(false);
     const [tempName, setTempName] = useState('');
     const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
@@ -147,7 +151,38 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
             confirmLabel: 'Confirmar',
             destructive: false,
         });
-        if (ok) updateParticipantRole({ userId: member.id, role: makeAdmin ? 'admin' : 'member' });
+        if (!ok) return;
+        updateParticipantRole({ userId: member.id, role: makeAdmin ? 'admin' : 'member' }, {
+            onError: () => Alert.alert('No se pudo cambiar', 'Inténtalo de nuevo en un momento.'),
+        });
+    };
+
+    const removeMember = async (member: any) => {
+        const ok = await confirmAction({
+            title: `¿Sacar a ${member.full_name || member.email}?`,
+            message: 'Ya no verá este chat ni recibirá sus mensajes. Lo que escribió y los compromisos que tenga se mantienen.',
+            confirmLabel: 'Sacar',
+            icon: 'person-remove-outline',
+        });
+        if (!ok) return;
+        removeParticipant(member.id, {
+            onError: () => Alert.alert('No se pudo sacar del grupo', 'Inténtalo de nuevo en un momento.'),
+        });
+    };
+
+    const leaveGroup = async () => {
+        if (!user?.id) return;
+        const others = members.filter((member: any) => member.id !== user.id);
+        const message = others.length === 0
+            ? 'No queda nadie más, así que el grupo se cerrará.'
+            : `Dejarás de ver este chat y de recibir sus mensajes. Tus compromisos se mantienen.${isAdmin && !others.some((member: any) => member.role === 'admin')
+                ? ' Quedará a cargo la persona que lleva más tiempo en el grupo.' : ''}`;
+        const ok = await confirmAction({ title: '¿Salir del grupo?', message, confirmLabel: 'Salir', icon: 'exit-outline' });
+        if (!ok) return;
+        removeParticipant(user.id, {
+            onSuccess: () => navigation.popTo('ConversationsList'),
+            onError: () => Alert.alert('No se pudo salir del grupo', 'Inténtalo de nuevo en un momento.'),
+        });
     };
 
     const confirmDeleteGroup = async () => {
@@ -244,8 +279,8 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
                         members={members}
                         isAdmin={isAdmin}
                         currentUserId={user?.id}
-                        isUpdatingParticipantRole={isUpdatingParticipantRole}
-                        onToggleAdmin={toggleAdmin}
+                        busy={isUpdatingParticipantRole || isRemoving}
+                        onManage={setManagedMember}
                     />
                 )}
 
@@ -264,16 +299,26 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
                     </View>
                 )}
 
-                {isAdmin && (
+                {!!currentMembership && (
                     <View style={[styles.card, styles.deleteWrap]}>
                         <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} intensity={22} tint={colors.glassTintLight} />
-                        <TouchableOpacity style={styles.deleteButton} onPress={confirmDeleteGroup} disabled={isDeleting}>
-                            <Ionicons name="trash-outline" size={19} color={colors.danger} />
-                            <Text style={styles.deleteText}>{isDeleting ? 'Eliminando…' : 'Eliminar grupo'}</Text>
+                        <TouchableOpacity style={styles.deleteButton} onPress={leaveGroup} disabled={isRemoving || isDeleting} accessibilityRole="button">
+                            <Ionicons name="exit-outline" size={19} color={colors.danger} />
+                            <Text style={styles.deleteText}>Salir del grupo</Text>
                         </TouchableOpacity>
+                        {isAdmin && (
+                            <>
+                                <View pointerEvents="none" style={styles.fullDivider} />
+                                <TouchableOpacity style={styles.deleteButton} onPress={confirmDeleteGroup} disabled={isRemoving || isDeleting} accessibilityRole="button">
+                                    <Ionicons name="trash-outline" size={19} color={colors.danger} />
+                                    <Text style={styles.deleteText}>{isDeleting ? 'Eliminando…' : 'Eliminar grupo para todos'}</Text>
+                                </TouchableOpacity>
+                            </>
+                        )}
                     </View>
                 )}
             </ScrollView>
+            <GroupMemberSheet member={managedMember} onClose={() => setManagedMember(null)} onToggleAdmin={toggleAdmin} onRemove={removeMember} />
             <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
         </View>
     );

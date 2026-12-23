@@ -17,7 +17,7 @@ import { ApiError } from '../api/client';
 import { hasConfirmedClientMessage } from '../utils/messageReconciliation';
 import { needsDeliveryReceipt, needsReadReceipt } from '../utils/messageReceipts';
 import { getDeviceTimeZone } from '../utils/timeZone';
-import { resolveMessageMetadata } from '../utils/messageCompat';
+import { isGroupNotice, resolveMessageMetadata } from '../utils/messageCompat';
 
 export function useChatMessages(conversationId: string, user: any, isFocused: boolean, scrollToMessageId?: string) {
     const queryClient = useQueryClient();
@@ -46,9 +46,9 @@ export function useChatMessages(conversationId: string, user: any, isFocused: bo
 
     const messages = useMemo(() => {
         // System notices (old task updates) are not shown: the task card in
-        // the chat already tells its current state.
+        // the chat already tells its current state. Who left a group is.
         const serverMessages = (infiniteData?.pages.flatMap(page => page.messages) || [])
-            .filter((message: any) => !resolveMessageMetadata(message)?.isSystem);
+            .filter((message: any) => !resolveMessageMetadata(message)?.isSystem || isGroupNotice(message));
 
         // Filter queue messages for THIS conversation
         const pendingForThisConv = queue

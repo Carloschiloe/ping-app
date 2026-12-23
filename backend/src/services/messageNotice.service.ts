@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { withoutPeopleInFocus } from './focusMode.service';
+import { groupOf } from './groupName.service';
 import { NotificationService } from './notification.service';
 
 /**
@@ -33,10 +34,11 @@ export async function notifyNewMessage(senderId: string, conversationId: string,
         else if (text.startsWith('[imagen]')) pushBody = '📷 Imagen';
         else if (text.startsWith('[document=')) pushBody = '📁 Documento';
 
+        const group = await groupOf(conversationId);
         await NotificationService.sendPushNotifications({
             to: pushTokens,
-            title: senderName,
-            body: pushBody,
+            title: group ? group.name : senderName,
+            body: group ? `${senderName}: ${pushBody}` : pushBody,
             data: { conversationId },
             sound: 'default',
         });

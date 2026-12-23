@@ -49,6 +49,18 @@ export const useUpdateGroupParticipantRole = (conversationId: string) => {
     });
 };
 
+/** Take somebody out of the group, or leave it oneself. */
+export const useRemoveGroupParticipant = (conversationId: string) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (userId: string) => apiClient.delete(`/groups/${conversationId}/participants/${userId}`),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['conversations'] });
+            queryClient.invalidateQueries({ queryKey: ['group-participants', conversationId] });
+        },
+    });
+};
+
 export const useDeleteGroup = () => {
     const queryClient = useQueryClient();
     return useMutation({

@@ -2,6 +2,7 @@ import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { describeLocal } from './assistant/assistantTime';
 import { resolveTimeZone } from './date-parser.service';
 import { withoutPeopleInFocus } from './focusMode.service';
+import { groupOf } from './groupName.service';
 import { NotificationService } from './notification.service';
 
 // The phone notices of an agreement: someone proposes it, answers it, moves
@@ -16,6 +17,7 @@ type Agreement = {
     title: string;
     type?: string | null;
     due_at?: string | null;
+    conversation_id?: string | null;
 };
 
 export type AgreedCommitment = Agreement & {
@@ -31,12 +33,16 @@ type Proposal = Agreement & {
 
 type ProposalAnswer = { participant_user_id: string; status: string };
 
-/** `text` receives who did it and how to write a date for the person who reads it. */
+/**
+ * `text` receives who did it and how to write a date for the person who reads it.
+ * `chatId` is where it was agreed: when that is a group, the notice names it.
+ */
 export async function notifyPeople(
     actorUserId: string,
     userIds: Array<string | null | undefined>,
     text: (actorName: string, when: (iso?: string | null) => string | null, userId: string) => NoticeText,
     data: NoticeData,
+    chatId?: string | null,
 ): Promise<void> {
     try {
         const others = [...new Set(userIds.filter((id): id is string => !!id && id !== actorUserId))];
@@ -51,12 +57,17 @@ export async function notifyPeople(
         if (error) throw error;
 
         const actorName = profiles?.find((p: any) => p.id === actorUserId)?.full_name?.trim() || 'Alguien';
+        const group = chatId ? await groupOf(chatId) : null;
         const messages = (profiles || [])
             .filter((p: any) => reachable.has(p.id) && p.expo_push_token)
             .map((p: any) => {
                 const when = (iso?: string | null) =>
                     iso && !Number.isNaN(Date.parse(iso)) ? describeLocal(iso, resolveTimeZone(p.timezone)) : null;
-                return { to: p.expo_push_token, ...text(actorName, when, p.id), data, sound: 'default' as const };
+                const { title, body } = text(actorName, when, p.id);
+                return {
+                    to: p.expo_push_token, title, body: group ? `${body}\nGrupo: ${group.name}` : body,
+                    data, sound: 'default' as const,
+                };
             });
         if (messages.length > 0) await NotificationService.sendPushNotifications(messages);
     } catch (err) {
@@ -88,7 +99,7 @@ export async function notifyCommitment(
     text: Parameters<typeof notifyPeople>[2],
     data: { type: string; conversationId?: string | null },
 ): Promise<void> {
-    await notifyPeople(actorUserId, await peopleIn(commitment), text, { ...data, commitmentId: commitment.id });
+    await notifyPeople(actorUserId, await peopleIn(commitment), text, { ...data, commitmentId: commitment.id }, commitment.conversation_id);
 }
 
 // The notices below carry no chat: touching them opens Pendientes, where the
@@ -114,6 +125,7 @@ export async function notifyProposed(actorUserId: string, proposal: Proposal): P
                 };
             },
             { type: 'commitment_proposed', commitmentId: proposal.id },
+            proposal.conversation_id,
         );
     } catch {
         console.warn('[Agreement notice] Could not read who has to answer');
@@ -138,14 +150,14 @@ export async function notifyAnswered(
                 title: `${name} propone otra fecha`,
                 body: `"${proposal.title}"${date ? `: ${date}` : ''}. Ábrelo para responder.`,
             };
-        }, { type: 'commitment_counter_proposed', commitmentId: proposal.id });
+        }, { type: 'commitment_counter_proposed', commitmentId: proposal.id }, proposal.conversation_id);
     }
     if (decision === 'reject') {
         const why = reason?.trim();
         return notifyPeople(actorUserId, everyone, (name) => ({
             title: `${name} no aceptó`,
             body: `"${proposal.title}"${why ? `: ${why}` : ''}`,
-        }), { type: 'commitment_rejected', commitmentId: proposal.id });
+        }), { type: 'commitment_rejected', commitmentId: proposal.id }, proposal.conversation_id);
     }
     if (commitment) {
         return notifyPeople(actorUserId, everyone, (name, when) => {
@@ -154,7 +166,7 @@ export async function notifyAnswered(
                 title: `${name} aceptó`,
                 body: `Quedó acordado: "${commitment.title}"${date ? `, ${date}` : ''}.`,
             };
-        }, { type: 'commitment_accepted', commitmentId: commitment.id });
+        }, { type: 'commitment_accepted', commitmentId: commitment.id }, proposal.conversation_id);
     }
     // Answers still missing: only whoever is waiting for them wants each one.
     const missing = answers.filter((a) => a.status === 'pending').length;
@@ -162,7 +174,7 @@ export async function notifyAnswered(
     return notifyPeople(actorUserId, waiting, (name) => ({
         title: `${name} aceptó`,
         body: `"${proposal.title}".${missing > 0 ? ` ${missing === 1 ? 'Falta 1 respuesta' : `Faltan ${missing} respuestas`}.` : ''}`,
-    }), { type: 'commitment_accepted', commitmentId: proposal.id });
+    }), { type: 'commitment_accepted', commitmentId: proposal.id }, proposal.conversation_id);
 }
 
 /** Whoever proposed it takes it back before everybody answered. */
@@ -171,7 +183,7 @@ export async function notifyWithdrawn(actorUserId: string, proposal: Proposal): 
     await notifyPeople(actorUserId, people, (name) => ({
         title: `${name} retiró su propuesta`,
         body: `"${proposal.title}". Ya no hay que responder.`,
-    }), { type: 'commitment_withdrawn', commitmentId: proposal.id });
+    }), { type: 'commitment_withdrawn', commitmentId: proposal.id }, proposal.conversation_id);
 }
 
 /** Written down directly for someone else, without asking first. */
@@ -179,5 +191,5 @@ export async function notifyAssigned(actorUserId: string, commitment: AgreedComm
     await notifyPeople(actorUserId, [commitment.assigned_to_user_id], (name, when) => {
         const date = when(commitment.due_at);
         return { title: `${name} te encargó algo`, body: `"${commitment.title}"${date ? `, ${date}` : ''}.` };
-    }, { type: 'commitment_assigned', commitmentId: commitment.id });
+    }, { type: 'commitment_assigned', commitmentId: commitment.id }, commitment.conversation_id);
 }

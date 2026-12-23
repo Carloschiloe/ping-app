@@ -74,6 +74,7 @@ import {
     isConfirmedMessageId,
 } from '../utils/messageActions';
 import {
+    isGroupNotice,
     resolveMessageAttachmentPresentation,
     resolveMessageContent,
     resolveMessageMetadata,
@@ -740,7 +741,11 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                         <Text style={styles.dateDividerText}>{formatDateDivider(item.created_at)}</Text>
                     </View>
                 )}
-                <MessageItemCard
+                {isGroupNotice(item) ? (
+                    <View style={styles.dateDivider}>
+                        <Text style={[styles.dateDividerText, styles.groupNotice]}>{resolveMessageContent(item)}</Text>
+                    </View>
+                ) : <MessageItemCard
                     item={item}
                     user={user}
                     isGroup={!!isGroup}
@@ -815,7 +820,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     swipeableRowRefs={swipeableRowRefs}
                     conversationMode={conversationMode}
                     activeCommitmentId={activeOperationCommitment?.id || null}
-                />
+                />}
             </View>
         );
     }, [activeOperationCommitment?.id, conversationMode, discardPendingMessage, groupParticipants, groupTasks, highlightedMsgId, isGroup, isMultiSelecting, menuAnim, messages, retryPendingMessage, selectedMessageIds, swipeableRowRefs, toggleSelect, user]);
@@ -1332,6 +1337,7 @@ const styles = themed(() => StyleSheet.create({
         borderRadius: radius.sm,
         overflow: 'hidden',
     },
+    groupNotice: { marginHorizontal: space.xl, textAlign: 'center' },
     viewerBackdrop: { flex: 1, backgroundColor: night.ink, justifyContent: 'center', alignItems: 'center' },
     viewerImage: { width: '100%', height: '100%' },
     viewerClose: { position: 'absolute', top: 50, right: 20 },

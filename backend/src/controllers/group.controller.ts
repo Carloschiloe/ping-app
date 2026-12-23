@@ -6,6 +6,8 @@ import {
     createConversationWithParticipants,
     tombstoneConversation,
 } from '../services/conversationApplication.service';
+import { removeFromGroup } from '../services/groupMembership.service';
+import { forgetConversationList } from './conversation.controller';
 
 // POST /groups
 export const createGroup = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -72,6 +74,18 @@ export const addParticipants = async (req: Request, res: Response, next: NextFun
         if (partError) throw new AppError(partError.message, 500);
 
         res.status(200).json({ success: true });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// DELETE /groups/:id/participants/:userId — oneself (leave) or somebody else (admins only)
+export const removeParticipant = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const userId = req.params.userId as string;
+        const result = await removeFromGroup(req.user!.id, req.params.id as string, userId);
+        forgetConversationList(userId);
+        res.status(200).json({ success: true, ...result });
     } catch (error) {
         next(error);
     }
