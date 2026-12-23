@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors } from '../design/tokens';
+import { colors, themed } from '../design/tokens';
 
 // A drawn map behind the pin, in Ping's own colors. It needs no map
 // provider, so it never breaks or asks for a key; tapping the card still
@@ -74,9 +74,9 @@ export function LocationArt({ latitude, longitude, pinSize = 32 }: { latitude: n
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     street: { position: 'absolute', left: '-10%', right: '-10%', borderRadius: 3, backgroundColor: colors.glassBorder },
     avenue: { position: 'absolute', top: '-20%', bottom: '-20%', borderRadius: 3, backgroundColor: colors.glassBorder },
     center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
     halo: { position: 'absolute', backgroundColor: colors.danger },
-});
+}));

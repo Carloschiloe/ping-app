@@ -20,7 +20,7 @@ import { awaitingMyAnswer } from '../utils/commitmentPrimaryAction';
 import { CommitmentRow } from '../components/compromisos/CommitmentRow';
 import { ConfirmCommitmentModal } from '../components/compromisos/ConfirmCommitmentModal';
 import { outcomeOf, summarize } from '../utils/commitmentOutcome';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { ScreenHeader } from '../design/ScreenHeader';
@@ -307,7 +307,7 @@ export default function TaskHistoryScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     filterRow: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', paddingTop: space.lg },
     chip: {
@@ -346,4 +346,4 @@ const styles = StyleSheet.create({
     emptyText: { ...type.headline, marginTop: space.md },
     retry: { fontFamily: fonts.semibold, fontSize: 15, color: colors.accentBright, marginTop: space.md },
     emptySubtext: { ...type.caption, color: colors.textFaint, marginTop: 4, textAlign: 'center' },
-});
+}));

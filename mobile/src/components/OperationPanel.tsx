@@ -19,7 +19,7 @@ import { es } from 'date-fns/locale';
 import { normalizeCommitmentStatus } from '../utils/commitmentStatus';
 import { useAuth } from '../context/AuthContext';
 import { getAgreementParticipantName, getAgreementResponseLabel } from '../utils/agreement';
-import { colors } from '../design/tokens';
+import { colors, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { SheetFill, sheetSurface } from '../design/Sheet';
 
@@ -498,7 +498,7 @@ export function OperationPanel({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     panel: {
         paddingHorizontal: 12,
         paddingTop: 8,
@@ -910,4 +910,4 @@ const styles = StyleSheet.create({
         color: colors.onAccent,
         fontFamily: fonts.bold,
     },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, TouchableOpacity, View, Text, StyleSheet, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../design/tokens';
+import { colors, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 import { QUICK_COUNT, useReactionOrder } from '../utils/reactionUsage';
@@ -145,7 +145,7 @@ export function MessageActionsModal({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
     sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, ...sheetSurface },
     emojiRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
@@ -162,4 +162,4 @@ const styles = StyleSheet.create({
     deleteLabel: { color: colors.danger },
     cancel: { alignItems: 'center', padding: 16 },
     cancelText: { fontSize: 16, fontFamily: fonts.semibold, color: colors.accentBright },
-});
+}));

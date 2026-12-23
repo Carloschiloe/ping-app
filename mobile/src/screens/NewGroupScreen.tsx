@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useUserSearch, useCreateGroup, useConversations } from '../api/queries';
 import { uploadToSupabase } from '../lib/upload';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { useAuth } from '../context/AuthContext';
@@ -227,7 +227,7 @@ export default function NewGroupScreen({ navigation }: any) {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     headerSection: { padding: space.xl, paddingBottom: space.lg },
     label: { ...type.overline, marginBottom: space.sm },
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginRight: 14,
     },
-    avatarText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.silver },
+    avatarText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarInk },
     userName: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text },
     checkbox: {
         width: 24,
@@ -301,4 +301,4 @@ const styles = StyleSheet.create({
     },
     createBtnText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.onAccent },
     createBtnTextDisabled: { color: colors.textFaint },
-});
+}));

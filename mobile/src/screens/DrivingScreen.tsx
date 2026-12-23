@@ -7,8 +7,8 @@ import * as Haptics from 'expo-haptics';
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
 import { GlassBackdrop, Glass } from '../design/Glass';
 import { PingOrb } from '../design/PingOrb';
-import { colors, gradients, radius, space } from '../design/tokens';
-import { fonts, type } from '../design/typography';
+import { night as colors, nightGradients as gradients, radius, space } from '../design/tokens';
+import { fonts, nightType as type } from '../design/typography';
 import { useAuth } from '../context/AuthContext';
 import {
     drivingModeAvailable, getDrivingState, onDrivingState, simulateIncoming, startDriving, stopDriving, type DrivingState,
@@ -70,7 +70,7 @@ export default function DrivingScreen({ navigation }: any) {
     const orbState = state.phase === 'listening' ? 'listening' : state.phase === 'thinking' ? 'thinking' : 'idle';
 
     return (
-        <GlassBackdrop moving={on}>
+        <GlassBackdrop night moving={on}>
             <ScrollView contentContainerStyle={[styles.page, { paddingTop: insets.top + space.lg, paddingBottom: Math.max(insets.bottom, 48) + space.xxl }]}>
                 <View style={styles.top}>
                     <Text style={type.overline}>VORIAN</Text>

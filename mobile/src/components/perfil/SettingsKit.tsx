@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { FadeInDown } from 'react-native-reanimated';
-import { colors, radius, space } from '../../design/tokens';
+import { colors, radius, space, themed } from '../../design/tokens';
 import { fonts, type } from '../../design/typography';
 import { Glass } from '../../design/Glass';
 
@@ -61,14 +61,14 @@ export function Toggle({ value, onValueChange }: { value: boolean; onValueChange
             value={value}
             onValueChange={onValueChange}
             trackColor={{ false: colors.switchOff, true: colors.accent }}
-            thumbColor={value ? colors.onAccent : colors.silver}
+            thumbColor={value ? colors.onAccent : colors.switchThumb}
         />
     );
 }
 
 export const ICON_INSET = space.lg + 34 + space.md;
 
-export const kit = StyleSheet.create({
+export const kit = themed(() => StyleSheet.create({
     section: { marginTop: space.lg, paddingHorizontal: space.lg },
     sectionLabel: { ...type.overline, marginLeft: space.sm, marginBottom: space.sm },
     card: { borderRadius: radius.lg, overflow: 'hidden' },
@@ -104,4 +104,4 @@ export const kit = StyleSheet.create({
     rowStatus: { fontFamily: fonts.medium, fontSize: 13, color: colors.textFaint },
     rowStatusActive: { color: colors.accentBright },
     chevron: { marginLeft: space.xs },
-});
+}));

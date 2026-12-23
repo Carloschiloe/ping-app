@@ -14,7 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
 import * as Haptics from 'expo-haptics';
 import { createClientMessageId } from '../utils/synchronization';
-import { colors, radius, space } from '../design/tokens';
+import { colors, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { ScreenHeader } from '../design/ScreenHeader';
@@ -244,7 +244,7 @@ export default function SharedContentScreen({ route, navigation }: SharedContent
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     list: { paddingTop: space.lg, paddingBottom: space.xxl },
@@ -280,4 +280,4 @@ const styles = StyleSheet.create({
     openText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.accentBright },
     audioPlayer: { marginVertical: space.sm, paddingHorizontal: 10, borderRadius: radius.sm, backgroundColor: colors.glassRaised },
     audioLoading: { marginVertical: space.lg },
-});
+}));

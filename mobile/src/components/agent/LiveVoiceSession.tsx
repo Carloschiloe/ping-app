@@ -14,8 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
-import { colors, gradients, radius, space } from '../../design/tokens';
-import { fonts, type } from '../../design/typography';
+import { night as colors, nightGradients as gradients, radius, space } from '../../design/tokens';
+import { fonts, nightType as type } from '../../design/typography';
 import { GlassBackdrop } from '../../design/Glass';
 import { CommitmentCards } from './CommitmentCards';
 
@@ -230,7 +230,7 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
     if (!visible) return null;
     // Drawn over the screen instead of in a separate window, so Android's own buttons keep the app's look.
     return <Reanimated.View entering={instant ? undefined : FadeIn.duration(180)} style={styles.overlay}>
-        <GlassBackdrop>
+        <GlassBackdrop night>
             <View style={[styles.topbar, { paddingTop: insets.top + space.sm }]}>
                 <TouchableOpacity onPress={requestClose} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Cerrar Vorian Voz" hitSlop={8}>
                     <Ionicons name="chevron-back" size={26} color={colors.text} />
@@ -266,7 +266,7 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
             /> : <ActivityIndicator style={styles.loading} color={colors.accentBright} />}
             {!error && !!important?.length && (
                 <View style={[styles.important, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-                    <CommitmentCards items={important} userId={user?.id} onOpen={openPending} onSeeAll={() => openPending()} />
+                    <CommitmentCards night items={important} userId={user?.id} onOpen={openPending} onSeeAll={() => openPending()} />
                 </View>
             )}
         </GlassBackdrop>

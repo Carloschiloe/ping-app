@@ -2,23 +2,31 @@ import React, { createContext, useContext, useRef } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { NavigationBar } from 'expo-navigation-bar';
+import { StatusBar } from 'expo-status-bar';
 import { Silk } from './Silk';
-import { colors } from './tokens';
+import { colors, currentLook, night as nightColors, themed } from './tokens';
 
 // On Android a blur needs to know which view it blurs. The silk background
 // is that view; every Glass under it reads it from here.
 const BlurTargetContext = createContext<React.RefObject<View | null> | null>(null);
 
-export function GlassBackdrop({ children, moving = false, calm = false }: { children: React.ReactNode; moving?: boolean; calm?: boolean }) {
+// Glass inside a place that is always dark (voice, calls, driving) stays dark.
+const NightContext = createContext(false);
+
+export function GlassBackdrop({ children, moving = false, calm = false, night = false }: { children: React.ReactNode; moving?: boolean; calm?: boolean; night?: boolean }) {
+    const dark = night || currentLook() === 'dark';
     const target = useRef<View | null>(null);
     return (
-        <View style={styles.root}>
-            {/* Light buttons: the app is dark, so Android adds no pale strip behind them. */}
-            <NavigationBar style="light" />
+        <View style={[styles.root, night && styles.rootNight]}>
+            {/* The phone's own buttons and clock contrast with what is behind them. */}
+            <NavigationBar style={dark ? 'light' : 'dark'} />
+            <StatusBar style={dark ? 'light' : 'dark'} />
             <BlurTargetView ref={target} style={StyleSheet.absoluteFill}>
-                <Silk moving={moving} calm={calm} />
+                <Silk moving={moving} calm={calm} dark={dark} />
             </BlurTargetView>
-            <BlurTargetContext.Provider value={target}>{children}</BlurTargetContext.Provider>
+            <NightContext.Provider value={night}>
+                <BlurTargetContext.Provider value={target}>{children}</BlurTargetContext.Provider>
+            </NightContext.Provider>
         </View>
     );
 }
@@ -31,31 +39,36 @@ type GlassProps = {
 };
 
 // Frosted glass with a thin bright edge.
-export function Glass({ children, style, intensity = 45, tint = colors.glassTint }: GlassProps) {
+export function Glass({ children, style, intensity = 45, tint }: GlassProps) {
+    const night = useContext(NightContext);
+    const palette = night ? nightColors : colors;
+    const dark = night || currentLook() === 'dark';
     const target = useContext(BlurTargetContext);
     const canBlur = Platform.OS === 'ios' || !!target;
     return (
-        <View style={[styles.shell, style]}>
+        <View style={[styles.shell, night && styles.shellNight, style]}>
             {canBlur ? (
                 <BlurView
-                    tint="dark"
+                    tint={dark ? 'dark' : 'light'}
                     intensity={intensity}
                     blurTarget={target ?? undefined}
                     blurMethod="dimezisBlurViewSdk31Plus"
                     style={StyleSheet.absoluteFill}
                 />
             ) : null}
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: canBlur ? tint : colors.glassFallback }]} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: canBlur ? tint ?? palette.glassTint : palette.glassFallback }]} />
             {children}
         </View>
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.ink },
+    rootNight: { backgroundColor: nightColors.ink },
+    shellNight: { borderColor: nightColors.glassBorder },
     shell: {
         overflow: 'hidden',
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: colors.glassBorder,
     },
-});
+}));

@@ -28,7 +28,7 @@ import {
     resolvePrivateFileUrl,
 } from '../lib/privateFiles';
 import { getQuotedMessagePalette } from '../utils/messagePresentation';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { LocationArt } from './LocationArt';
 import {
@@ -786,7 +786,7 @@ export const MessageItem = memo(MessageItemComponent, (prev, next) => {
 
 export default MessageItem;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     dateDivider: { alignItems: 'center', marginVertical: space.sm + 2 },
     dateDividerText: {
         fontFamily: fonts.medium,
@@ -829,7 +829,7 @@ const styles = StyleSheet.create({
     bubbleVisual: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, overflow: 'hidden' },
     metaOverlay: {
         position: 'absolute', right: 6, bottom: 6, marginTop: 0,
-        backgroundColor: colors.glassTint, borderRadius: radius.sm, paddingHorizontal: 7, paddingVertical: 2,
+        backgroundColor: colors.mediaVeil, borderRadius: radius.sm, paddingHorizontal: 7, paddingVertical: 2,
     },
     metaInline: { paddingHorizontal: 8, paddingBottom: 4 },
     privateMediaLoading: {
@@ -847,7 +847,7 @@ const styles = StyleSheet.create({
     pendingMediaLabel: {
         position: 'absolute', left: 0, right: 0, top: 0,
         flexDirection: 'row', alignItems: 'center', gap: 6,
-        paddingHorizontal: 10, paddingVertical: 6, backgroundColor: colors.glassTint,
+        paddingHorizontal: 10, paddingVertical: 6, backgroundColor: colors.mediaVeil,
     },
     pendingMediaText: { fontFamily: fonts.semibold, color: colors.onAccent, fontSize: 12 },
     privateMediaLoadingText: { fontFamily: fonts.medium, color: colors.textSoft, fontSize: 12 },
@@ -869,7 +869,7 @@ const styles = StyleSheet.create({
     videoLoadingText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.textSoft },
     videoPlayOverlay: {
         position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-        backgroundColor: colors.glassTintLight,
+        backgroundColor: colors.mediaVeil,
         justifyContent: 'center', alignItems: 'center',
     },
     documentBubble: { flexDirection: 'row', alignItems: 'center', minWidth: 200, maxWidth: 260, paddingVertical: 4, paddingRight: 8 },
@@ -928,4 +928,4 @@ const styles = StyleSheet.create({
     },
     suggestionIcon: { marginRight: 5 },
     suggestionText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.accentBright },
-});
+}));

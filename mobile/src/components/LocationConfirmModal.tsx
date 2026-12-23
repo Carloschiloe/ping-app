@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LocationArt } from './LocationArt';
-import { colors } from '../design/tokens';
+import { colors, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 
@@ -175,7 +175,7 @@ export default function LocationConfirmModal({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     overlay: {
         flex: 1,
         backgroundColor: colors.scrim,
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
         borderRadius: 20,
         gap: 6,
-        shadowColor: colors.ink,
+        shadowColor: colors.shadow,
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
@@ -274,4 +274,4 @@ const styles = StyleSheet.create({
     },
     btnCancel: { borderWidth: 1 },
     btnConfirm: {},
-});
+}));

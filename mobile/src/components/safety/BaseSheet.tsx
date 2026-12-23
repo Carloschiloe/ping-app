@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Modal, KeyboardAvoidingView, 
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, gradients, radius } from '../../design/tokens';
+import { colors, gradients, radius, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { SheetFill, sheetSurface } from '../../design/Sheet';
 
@@ -83,7 +83,7 @@ export function ChoiceChips<T extends string>({ options, value, onChange }: { op
     );
 }
 
-export const sheetStyles = StyleSheet.create({
+export const sheetStyles = themed(() => StyleSheet.create({
     input: {
         fontFamily: fonts.regular, fontSize: 15, color: colors.text,
         backgroundColor: colors.glassRaised, borderColor: colors.glassBorder, borderWidth: 1,
@@ -92,9 +92,9 @@ export const sheetStyles = StyleSheet.create({
     multiline: { minHeight: 110, textAlignVertical: 'top' },
     label: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.textSoft, marginTop: 14, marginBottom: 8 },
     hint: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textFaint, marginTop: 6 },
-});
+}));
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
     sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 20, paddingTop: 12, maxHeight: '88%', ...sheetSurface },
     handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.glassRaised, marginBottom: 16 },
@@ -114,4 +114,4 @@ const styles = StyleSheet.create({
     chipActive: { borderColor: 'transparent' },
     chipText: { fontFamily: fonts.medium, fontSize: 14, color: colors.textSoft },
     chipTextActive: { color: colors.onAccent, fontFamily: fonts.semibold },
-});
+}));

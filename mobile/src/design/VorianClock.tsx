@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, gradients } from './tokens';
+import { colors, gradients, themed } from './tokens';
 import { fonts } from './typography';
 import { SheetFill, sheetSurface } from './Sheet';
 import {
@@ -220,7 +220,7 @@ export function VorianClock({ visible, mode = 'datetime', title, subtitle, value
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
     sheet: { borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 12, ...sheetSurface },
     handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.glassRaised, marginBottom: 14 },
@@ -262,4 +262,4 @@ const styles = StyleSheet.create({
     buttonGhost: { backgroundColor: colors.glassRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },
     buttonText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.onAccent },
     buttonGhostText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text },
-});
+}));

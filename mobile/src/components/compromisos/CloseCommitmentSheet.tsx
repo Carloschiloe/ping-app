@@ -9,18 +9,18 @@ import { VorianClock } from '../../design/VorianClock';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, gradients, radius, space } from '../../design/tokens';
+import { colors, gradients, radius, space, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { SheetFill, sheetSurface } from '../../design/Sheet';
 import { remainingDueOptions, type CloseOutcome } from '../../utils/commitmentClosing';
 
 export { closingResult, type CloseOutcome } from '../../utils/commitmentClosing';
 
-const OPTIONS: { outcome: CloseOutcome; icon: keyof typeof Ionicons.glyphMap; color: string; task: string; meeting: string }[] = [
+const OPTIONS: { outcome: CloseOutcome; icon: keyof typeof Ionicons.glyphMap; color: string; task: string; meeting: string }[] = themed(() => [
     { outcome: 'done', icon: 'checkmark-circle-outline', color: colors.accentBright, task: 'Hecho', meeting: 'Se hizo' },
     { outcome: 'partial', icon: 'ellipsis-horizontal-circle-outline', color: colors.warning, task: 'Hecho a medias, falta algo', meeting: 'Quedó algo pendiente' },
     { outcome: 'not_done', icon: 'close-circle-outline', color: colors.danger, task: 'No se hizo', meeting: 'No se hizo' },
-];
+]);
 
 interface CloseCommitmentSheetProps {
     item: any | null;
@@ -197,7 +197,7 @@ export function CloseCommitmentSheet({
         : <View style={styles.screen}>{sheet}</View>;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     screen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 30, elevation: 30 },
     overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim },
     dock: { flex: 1, justifyContent: 'flex-end' },
@@ -269,4 +269,4 @@ const styles = StyleSheet.create({
     saving: { opacity: 0.6 },
     saveText: { fontSize: 16, fontFamily: fonts.bold, color: colors.onAccent },
     reviewRow: { flexDirection: 'row', justifyContent: 'space-around' },
-});
+}));

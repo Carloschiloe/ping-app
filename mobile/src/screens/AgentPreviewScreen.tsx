@@ -37,7 +37,7 @@ import {
     restoreAgentConversationMessages, type AgentChatMessage,
 } from '../utils/agentChat';
 import { getChatKeyboardBehavior, getChatKeyboardOffset } from '../utils/chatKeyboard';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, currentLook, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { SheetFill, sheetSurface } from '../design/Sheet';
@@ -482,7 +482,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" />
+            <StatusBar barStyle={currentLook() === 'dark' ? 'light-content' : 'dark-content'} />
             {/* Darkens the waves behind the messages so the bubbles lead. */}
             <View pointerEvents="none" style={styles.veil} />
 
@@ -729,7 +729,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
 
 const FIELD_HEIGHT = 46;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.chatVeil },
     header: {
@@ -927,4 +927,4 @@ const styles = StyleSheet.create({
     sheetRowKind: { ...type.caption, color: colors.textFaint, marginTop: 1 },
     sheetCloseBtn: { marginTop: space.md, alignItems: 'center', paddingVertical: 14 },
     sheetCloseText: { fontFamily: fonts.semibold, color: colors.textSoft, fontSize: 15 },
-});
+}));

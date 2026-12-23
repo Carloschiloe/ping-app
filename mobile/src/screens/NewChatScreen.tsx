@@ -17,7 +17,7 @@ import { apiClient } from '../api/client';
 import { mapDeviceContacts, type DeviceContact } from '../utils/deviceContacts';
 import { PING_PUBLIC_INVITE_URL, inviteMessage } from '../utils/pingInvitation';
 import { openLegal } from '../utils/legalLinks';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { ScreenHeader, HeaderButton, avatarGradient } from '../design/ScreenHeader';
@@ -390,7 +390,7 @@ function SecondaryButton({ label, onPress }: { label: string; onPress: () => voi
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     searchBar: {
         flexDirection: 'row',
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         marginRight: 14,
     },
-    avatarText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.silver },
+    avatarText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.avatarInk },
     info: { flex: 1, minWidth: 0 },
     name: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     sub: { ...type.subhead, fontSize: 13, marginTop: 2 },
@@ -490,4 +490,4 @@ const styles = StyleSheet.create({
         borderColor: colors.glassBorder,
     },
     secondaryButtonText: { fontFamily: fonts.bold, fontSize: 14, color: colors.accentBright },
-});
+}));

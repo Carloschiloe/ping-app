@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useForgetFact, useRememberedFacts, type RememberedFact } from '../../api/queries';
 
-import { colors } from '../../design/tokens';
+import { colors, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { SheetFill, sheetSurface } from '../../design/Sheet';
 interface MemorySheetProps {
@@ -91,7 +91,7 @@ export function MemorySheet({ visible, onClose }: MemorySheetProps) {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     overlay: {
         flex: 1,
         backgroundColor: colors.scrim,
@@ -150,4 +150,4 @@ const styles = StyleSheet.create({
         fontSize: 15,
         lineHeight: 21,
     },
-});
+}));

@@ -30,7 +30,7 @@ describe('calm places to read', () => {
     it('lists and chats sit on the soft waves; voice keeps the bright ones', () => {
         expect(read('navigation/index.tsx')).toMatch(/<GlassBackdrop calm>\s*<Tab\.Navigator/);
         expect(read('screens/ChatScreen.tsx')).toContain('<GlassBackdrop calm>');
-        expect(read('components/agent/LiveVoiceSession.tsx')).toContain('<GlassBackdrop>');
+        expect(read('components/agent/LiveVoiceSession.tsx')).toContain('<GlassBackdrop night>');
     });
 
     it('nothing shows through the tab bar', () => {

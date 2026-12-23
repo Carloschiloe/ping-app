@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassBackdrop } from '../design/Glass';
 import { PingOrb } from '../design/PingOrb';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 
 interface LockScreenProps {
@@ -81,7 +81,7 @@ export default function LockScreen({ onUnlock }: LockScreenProps) {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     // Above everything, so nothing of the app shows until it unlocks.
     container: { ...StyleSheet.absoluteFill, zIndex: 9999 },
     content: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space.xxl },
@@ -112,4 +112,4 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     buttonText: { fontFamily: fonts.semibold, color: colors.onAccent, fontSize: 17 },
-});
+}));

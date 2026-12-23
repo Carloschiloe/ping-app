@@ -12,7 +12,7 @@ import { AgreementParticipantsList } from '../AgreementParticipantsList';
 import { useNavigation } from '@react-navigation/native';
 import type { ChatsTabNavigationProp } from '../../navigation/types';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, gradients, radius } from '../../design/tokens';
+import { colors, gradients, radius, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { SheetFill, sheetSurface, useSheetBottom } from '../../design/Sheet';
 
@@ -294,7 +294,7 @@ export function CommitmentDetailSheet({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     overlay: {
         flex: 1,
         backgroundColor: colors.scrim,
@@ -364,4 +364,4 @@ const styles = StyleSheet.create({
     quietText: { flexShrink: 1, fontSize: 14, fontFamily: fonts.semibold },
     moreBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     moreText: { fontSize: 14, fontFamily: fonts.semibold, color: colors.textSoft },
-});
+}));

@@ -4,7 +4,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { normalizeCommitmentStatus } from '../../utils/commitmentStatus';
 import { isCommitmentOverdue, isProposalDatePassed } from '../../utils/commitmentDisplay';
-import { colors } from '../../design/tokens';
+import { colors, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { SheetFill, sheetSurface } from '../../design/Sheet';
 
@@ -91,7 +91,7 @@ export function ConfirmCommitmentModal({ commitment, isPending, onCancel, onConf
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', alignItems: 'center', padding: 24 },
     card: { width: '100%', maxWidth: 340, borderRadius: 16, padding: 20, ...sheetSurface },
     title: { fontSize: 16, fontFamily: fonts.bold, color: colors.text, marginBottom: 8 },
@@ -104,4 +104,4 @@ const styles = StyleSheet.create({
     confirmButton: {},
     buttonDisabled: { opacity: 0.6 },
     buttonText: { fontSize: 14, fontFamily: fonts.bold },
-});
+}));

@@ -9,7 +9,7 @@ import {
     View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../design/tokens';
+import { colors, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 
@@ -106,7 +106,7 @@ export function ForwardMessagesModal({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     backdrop: {
         flex: 1,
         justifyContent: 'flex-end',
@@ -175,4 +175,4 @@ const styles = StyleSheet.create({
         fontSize: 15,
         textAlign: 'center',
     },
-});
+}));

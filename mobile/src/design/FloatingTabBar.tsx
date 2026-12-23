@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Glass } from './Glass';
-import { colors, gradients, radius } from './tokens';
+import { colors, gradients, radius, themed } from './tokens';
 import { fonts } from './typography';
 
 const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
@@ -88,7 +88,7 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
     wrap: { position: 'absolute', left: 16, right: 16 },
     bar: { flexDirection: 'row', height: 66, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'space-around' },
@@ -97,4 +97,4 @@ const styles = StyleSheet.create({
     pill: { flex: 1, borderRadius: radius.md, shadowColor: colors.accent, shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
     label: { fontFamily: fonts.semibold, fontSize: 11.5, color: colors.textFaint },
     labelActive: { color: colors.text },
-});
+}));

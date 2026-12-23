@@ -7,7 +7,7 @@ import { useUserSearch, useConversations, useAddGroupParticipants } from '../api
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import type { AddParticipantsScreenProps } from '../navigation/types';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { ScreenHeader, avatarGradient } from '../design/ScreenHeader';
@@ -133,7 +133,7 @@ export default function AddParticipantsScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     searchBox: {
         flexDirection: 'row',
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     bandSeparator: { position: 'absolute', left: 78, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator },
     userRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingVertical: space.md },
     avatar: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
-    avatarText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.silver },
+    avatarText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarInk },
     userIdentity: { flex: 1, minWidth: 0 },
     nameText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     emailText: { ...type.caption, color: colors.textFaint, marginTop: 2 },
@@ -172,4 +172,4 @@ const styles = StyleSheet.create({
     btn: { height: 52, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     btnBusy: { opacity: 0.6 },
     btnText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.onAccent },
-});
+}));

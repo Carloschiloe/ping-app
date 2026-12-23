@@ -18,7 +18,7 @@ import {
     useProfileAvatarUrl,
 } from '../hooks/useProfileAvatarUrl';
 import { DeliveryTicks } from './chat/DeliveryTicks';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { avatarGradient } from '../design/ScreenHeader';
 import { groupInitialsOf, initialsOf } from '../utils/initials';
@@ -99,9 +99,11 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
     ].filter(Boolean).join(', ');
 
     const press = useSharedValue(0);
+    // Read here: an animation keeps its own frozen copy of whatever it uses.
+    const pressed = colors.glassPressed;
     const pressStyle = useAnimatedStyle(() => ({
         transform: [{ scale: 1 - press.value * 0.02 }],
-        backgroundColor: interpolateColor(press.value, [0, 1], ['rgba(255,255,255,0)', colors.glassPressed]),
+        backgroundColor: interpolateColor(press.value, [0, 1], ['rgba(255,255,255,0)', pressed]),
     }));
 
     const ticks = (() => {
@@ -109,7 +111,7 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
         if (lastMsg.status === 'pending_offline') return <Ionicons name="time-outline" size={15} color={colors.textFaint} style={styles.tickGap} />;
         const state = lastMsg.status === 'read' ? 'read'
             : (lastMsg.status === 'delivered' || lastMsg.status === 'received') ? 'delivered' : 'sent';
-        return <View style={styles.tickGap}><DeliveryTicks state={state} /></View>;
+        return <View style={styles.tickGap}><DeliveryTicks state={state} onList /></View>;
     })();
 
     return (
@@ -140,7 +142,7 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
                         ) : (
                             <LinearGradient colors={avatarGradient(colorStr)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatarFill}>
                                 {isSelf
-                                    ? <Ionicons name="bookmark" size={20} color={colors.accentBright} />
+                                    ? <Ionicons name="bookmark" size={20} color={colors.avatarIcon} />
                                     : <Text style={styles.avatarText}>{initials}</Text>}
                             </LinearGradient>
                         )}
@@ -172,7 +174,7 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
     );
 });
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     row: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -185,7 +187,7 @@ const styles = StyleSheet.create({
     avatarOperation: { borderWidth: 1.5, borderColor: colors.accent },
     avatarFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     avatarImage: { width: '100%', height: '100%' },
-    avatarText: { fontFamily: fonts.bold, fontSize: 17, color: colors.silver, letterSpacing: 0.5 },
+    avatarText: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarInk, letterSpacing: 0.5 },
     onlineDot: {
         position: 'absolute', right: -2, bottom: -2,
         width: 14, height: 14, borderRadius: 7,
@@ -210,4 +212,4 @@ const styles = StyleSheet.create({
     badge: { minWidth: 22, height: 22, borderRadius: radius.full, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center' },
     badgeText: { fontFamily: fonts.extrabold, fontSize: 11.5, color: colors.onAccent },
     unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
-});
+}));

@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Calendar from 'expo-calendar/legacy';
 import { useUpdateCalendarAccount, useDisconnectCalendarAccount } from '../../api/queries';
 
-import { colors } from '../../design/tokens';
+import { colors, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { SheetFill, sheetSurface } from '../../design/Sheet';
 interface CalendarsSheetProps {
@@ -177,7 +177,7 @@ export function CalendarsSheet({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     overlay: {
         flex: 1,
         backgroundColor: colors.scrim,
@@ -300,4 +300,4 @@ const styles = StyleSheet.create({
         fontFamily: fonts.bold,
         fontSize: 14,
     },
-});
+}));

@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassBackdrop } from '../design/Glass';
-import { colors, radius, space } from '../design/tokens';
+import { night as colors, radius, space } from '../design/tokens';
 import { fonts } from '../design/typography';
 import * as Haptics from 'expo-haptics';
 // SDK 57 hotfix: expo-av retirado de Expo Go -- sólo se usaba aquí para el
@@ -322,7 +322,7 @@ const CallScreen = ({ route, navigation }: any) => {
 
     if (loading || !callUrl) {
         return (
-            <GlassBackdrop>
+            <GlassBackdrop night>
             <View style={styles.center}>
                 <ActivityIndicator size="large" color={colors.accentBright} />
                 <Text style={styles.loadingText}>Conectando...</Text>

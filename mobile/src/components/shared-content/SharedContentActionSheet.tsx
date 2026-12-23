@@ -5,7 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import type { SharedContentItem } from '../../types/sharedContent';
 import { useSharedContentUrl } from '../../hooks/useSharedContentUrl';
-import { colors, radius, space } from '../../design/tokens';
+import { colors, radius, space, themed } from '../../design/tokens';
 import { fonts, type } from '../../design/typography';
 import { SheetFill, sheetSurface, useSheetBottom } from '../../design/Sheet';
 import {
@@ -134,7 +134,7 @@ export function SharedContentActionSheet({
     return <Modal visible transparent animationType="slide" onRequestClose={onClose}><View style={styles.modalRoot}>{sheet}</View></Modal>;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     modalRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
     inlineRoot: { ...StyleSheet.absoluteFill, zIndex: 30, justifyContent: 'flex-end' },
     inlineBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
@@ -172,4 +172,4 @@ const styles = StyleSheet.create({
         marginTop: space.sm,
     },
     cancelLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.textSoft },
-});
+}));

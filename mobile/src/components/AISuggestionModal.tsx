@@ -6,7 +6,7 @@ import { VorianClock } from '../design/VorianClock';
 import { apiClient } from '../api/client';
 import { useContacts, useCreateContact } from '../api/queries';
 import { formatSuggestionDueAt } from '../utils/timeZone';
-import { colors, gradients } from '../design/tokens';
+import { colors, gradients, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { SheetFill, sheetSurface } from '../design/Sheet';
 
@@ -250,7 +250,7 @@ export const AISuggestionModal: React.FC<AISuggestionModalProps> = ({
                                             onPress={() => onUpdateData({ ...suggestionData, assignedToUserId: null, counterpartyContactId: null })}
                                         >
                                             <View style={[styles.assigneeAvatar, { backgroundColor: colors.successTint }]}>
-                                                <Ionicons name="people" size={24} color={colors.onAccent} />
+                                                <Ionicons name="people" size={24} color={colors.onTint} />
                                             </View>
                                             <Text style={[styles.assigneeOptionText, suggestionData.assignedToUserId === null && !suggestionData.counterpartyContactId && styles.assigneeTextActive]}>Todos</Text>
                                         </TouchableOpacity>
@@ -291,7 +291,7 @@ export const AISuggestionModal: React.FC<AISuggestionModalProps> = ({
                                             onPress={() => onUpdateData({ ...suggestionData, counterpartyContactId: c.id, assignedToUserId: null })}
                                         >
                                             <View style={[styles.assigneeAvatar, { backgroundColor: colors.warningTint }]}>
-                                                <Text style={styles.assigneeAvatarText}>{c.display_name?.substring(0, 1).toUpperCase() || '?'}</Text>
+                                                <Text style={[styles.assigneeAvatarText, { color: colors.onTint }]}>{c.display_name?.substring(0, 1).toUpperCase() || '?'}</Text>
                                             </View>
                                             <Text style={[styles.assigneeOptionText, suggestionData.counterpartyContactId === c.id && styles.assigneeTextActive]} numberOfLines={1}>
                                                 {c.display_name}
@@ -405,7 +405,7 @@ export const AISuggestionModal: React.FC<AISuggestionModalProps> = ({
     );
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     modalOverlay: {
         flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', alignItems: 'center', padding: 20,
     },
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
         borderRadius: 24, 
         width: '100%', 
         padding: 24, 
-        shadowColor: colors.ink, 
+        shadowColor: colors.shadow, 
         shadowOpacity: 0.2, 
         shadowRadius: 10, 
         elevation: 5,
@@ -581,4 +581,4 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontFamily: fonts.extrabold,
     },
-});
+}));

@@ -41,7 +41,7 @@ import { Glass } from '../design/Glass';
 import { conversationDate } from '../utils/conversationDate';
 import { PingOrb } from '../design/PingOrb';
 import { TAB_BAR_CLEARANCE } from '../design/FloatingTabBar';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, currentLook, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 
 // Fixed reveal width for swipe actions — the row must stay mostly visible
@@ -402,7 +402,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>
             <View style={styles.container}>
-                <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+                <StatusBar barStyle={currentLook() === 'dark' ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
                 <View style={[styles.header, { paddingTop: contentPaddingTop }]} onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
                     <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, barStyle]}>
                         <Glass style={[StyleSheet.absoluteFill, styles.headerGlass]} intensity={55} />
@@ -684,7 +684,7 @@ function ConversationSkeleton() {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1 },
     bandGlass: { borderWidth: 0 },
     bandFirst: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder },
@@ -741,4 +741,4 @@ const styles = StyleSheet.create({
     resultText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     resultTextHighlight: { fontFamily: fonts.extrabold, color: colors.accentBright },
     resultSubtext: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint, marginTop: 2 },
-});
+}));

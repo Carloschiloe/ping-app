@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, space } from '../../design/tokens';
+import { colors, radius, space, night as nightColors, themed, type Palette } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { isCommitmentOverdue } from '../../utils/commitmentDisplay';
 import { getCommitmentPrimaryAction } from '../../utils/commitmentPrimaryAction';
@@ -9,12 +9,16 @@ import { dueText, newDateText, otherPersonText } from '../../utils/commitmentWhe
 
 // Commitments inside Vorian: each on its own line, what and when, instead of
 // lost inside a paragraph. Touching one opens it in Pendientes.
-export function CommitmentCards({ items, userId, onOpen, onSeeAll }: {
+export function CommitmentCards({ items, userId, onOpen, onSeeAll, night = false }: {
     items: any[];
     userId?: string | null;
     onOpen: (item: any) => void;
     onSeeAll?: () => void;
+    /** Over the voice screen, which is always dark. */
+    night?: boolean;
 }) {
+    const styles = night ? nightStyles : lookStyles;
+    const palette = night ? nightColors : colors;
     return (
         <View style={styles.card}>
             {items.map((c, index) => {
@@ -40,7 +44,7 @@ export function CommitmentCards({ items, userId, onOpen, onSeeAll }: {
                                 {who ? ` · ${who}` : ''}{answer ? <Text style={styles.answer}> · Responder</Text> : null}
                             </Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={15} color={colors.textFaint} />
+                        <Ionicons name="chevron-forward" size={15} color={palette.textFaint} />
                     </TouchableOpacity>
                 );
             })}
@@ -53,7 +57,7 @@ export function CommitmentCards({ items, userId, onOpen, onSeeAll }: {
     );
 }
 
-const styles = StyleSheet.create({
+const build = (colors: Palette) => StyleSheet.create({
     card: {
         alignSelf: 'stretch', borderRadius: radius.lg, overflow: 'hidden',
         backgroundColor: colors.glassDim, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder,
@@ -71,3 +75,5 @@ const styles = StyleSheet.create({
     all: { minHeight: 46, alignItems: 'center', justifyContent: 'center' },
     allText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.accentBright },
 });
+const lookStyles = themed(() => build(colors));
+const nightStyles = build(nightColors);

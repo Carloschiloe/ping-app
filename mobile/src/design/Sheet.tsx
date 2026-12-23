@@ -2,18 +2,18 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, gradients, space } from './tokens';
+import { colors, gradients, space, themed } from './tokens';
 
 // Sheets and menus open in their own window, where the screen behind can't
 // be blurred. They are lit glass instead: lighter at the top, a faint blue
 // glow under the top edge and a bright hairline along it.
-export const sheetSurface = {
+export const sheetSurface = themed(() => ({
     backgroundColor: colors.surfaceSolid,
     overflow: 'hidden' as const,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.glassBorder,
     borderTopColor: colors.glassEdge,
-};
+}));
 
 // Sheets reach the very bottom of the phone, under its navigation buttons.
 // Their last button keeps clear of them, and never less than `base`.

@@ -6,7 +6,7 @@ import { supabase } from '../../lib/supabase';
 import { useDeleteAccount } from '../../api/queries';
 import { useAuth } from '../../context/AuthContext';
 import { clearDeletionReminder, readDeletionReminder, REMINDER_TTL_MS, saveDeletionReminder } from '../../utils/deletionReminder';
-import { colors } from '../../design/tokens';
+import { colors, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { BaseSheet, sheetStyles } from '../safety/BaseSheet';
 
@@ -136,8 +136,8 @@ export function DeleteAccountSheet({ visible, onClose }: { visible: boolean; onC
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     line: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 6 },
     dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.danger, marginTop: 8 },
     lineText: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.text },
-});
+}));

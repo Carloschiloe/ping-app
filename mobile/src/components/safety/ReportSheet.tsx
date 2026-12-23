@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Switch, Alert, StyleSheet } from 'react-native';
 import { useReport, type ReportReason } from '../../api/queries';
-import { colors } from '../../design/tokens';
+import { colors, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { BaseSheet, ChoiceChips, sheetStyles } from './BaseSheet';
 
@@ -102,7 +102,7 @@ export function ReportSheet({ target, onClose }: { target: ReportTarget | null; 
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     blockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
     blockText: { fontFamily: fonts.medium, fontSize: 15, color: colors.text, flex: 1 },
-});
+}));

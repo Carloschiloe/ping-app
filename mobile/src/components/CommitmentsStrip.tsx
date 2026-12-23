@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Glass } from '../design/Glass';
-import { colors, space } from '../design/tokens';
+import { colors, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { awaitingMyAnswer } from '../utils/commitmentPrimaryAction';
 import { summarize } from '../utils/commitmentOutcome';
@@ -61,7 +61,7 @@ export function CommitmentsStrip({ items, onPress, userId }: { items: any[]; onP
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     strip: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -78,4 +78,4 @@ const styles = StyleSheet.create({
     late: { fontFamily: fonts.semibold, fontSize: 13, color: colors.warning },
     more: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     moreText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.accentBright },
-});
+}));

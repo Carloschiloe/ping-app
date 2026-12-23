@@ -14,7 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { createRequestGate } from '../utils/authRegistration';
 import { getDisplayNameValidationError, normalizeDisplayName } from '../utils/profile';
 import { signOutHere } from '../utils/signOut';
-import { colors } from '../design/tokens';
+import { night as colors } from '../design/tokens';
 import { fonts } from '../design/typography';
 
 export default function CompleteProfileScreen() {

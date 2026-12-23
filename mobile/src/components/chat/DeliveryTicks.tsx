@@ -8,12 +8,15 @@ interface DeliveryTicksProps {
     state: DeliveryState;
     // On top of a photo the ticks are white so they read over any picture.
     onMedia?: boolean;
+    // In the chat list, outside any bubble.
+    onList?: boolean;
 }
 
 // One tick = sent, two ticks = delivered, two bright ticks = read. Each tick is
 // a short thick "L" turned 45 degrees, so the marks stay crisp at any size.
-export function DeliveryTicks({ state, onMedia = false }: DeliveryTicksProps) {
-    const color = state === 'read' ? colors.readTick : onMedia ? colors.onAccent : colors.onAccentSoft;
+export function DeliveryTicks({ state, onMedia = false, onList = false }: DeliveryTicksProps) {
+    const color = onList ? (state === 'read' ? colors.listTickRead : colors.listTick)
+        : state === 'read' ? colors.readTick : onMedia ? colors.onAccent : colors.onAccentSoft;
     const tick = <View style={[styles.tick, { borderColor: color }]} />;
     return (
         <View

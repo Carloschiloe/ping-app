@@ -4,7 +4,7 @@ import { CachedImage } from '../../design/CachedImage';
 import { Ionicons } from '@expo/vector-icons';
 import type { SharedContentItem } from '../../types/sharedContent';
 import { useSharedContentUrl } from '../../hooks/useSharedContentUrl';
-import { colors, radius } from '../../design/tokens';
+import { colors, radius, themed } from '../../design/tokens';
 
 export function SharedContentThumbnail({ item, size = 58 }: { item: SharedContentItem; size?: number }) {
     const { url, state } = useSharedContentUrl(item, item.type === 'image');
@@ -28,7 +28,7 @@ export function SharedContentThumbnail({ item, size = 58 }: { item: SharedConten
     return <CachedImage uri={url} style={style} />;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     placeholder: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.glassRaised },
     play: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.scrim },
-});
+}));
