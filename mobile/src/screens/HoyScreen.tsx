@@ -692,8 +692,7 @@ export default function HoyScreen() {
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
         >
-            {active && <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
-            <Text style={[styles.filterChipText, { color: active ? colors.onAccent : colors.textSoft }]}>{label}</Text>
+            <Text style={[styles.filterChipText, { color: active ? colors.accentBright : colors.textSoft }]}>{label}</Text>
         </TouchableOpacity>
     );
 
@@ -873,7 +872,7 @@ export default function HoyScreen() {
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.quickFilters}>
                         {selectedPerson ? (
                             <TouchableOpacity style={[styles.filterChip, styles.filterChipActive, styles.personChip]} onPress={() => setSelectedPersonId(null)} hitSlop={CHIP_SLOP} accessibilityRole="button" accessibilityLabel={`Quitar filtro ${selectedPerson.name}`}>
-                                <Text style={[styles.filterChipText, { color: colors.onAccent }]} numberOfLines={1}>{selectedPerson.name}</Text>
+                                <Text style={[styles.filterChipText, { color: colors.accentBright }]} numberOfLines={1}>{selectedPerson.name}</Text>
                                 <Ionicons name="close" size={14} color={colors.onAccent} />
                             </TouchableOpacity>
                         ) : people.length > 0 && (
@@ -1052,9 +1051,9 @@ const styles = themed(() => StyleSheet.create({
     filterSheetTitle: { fontSize: 17, fontFamily: fonts.bold, marginBottom: 6 },
     filterChip: {
         paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.full, overflow: 'hidden',
-        backgroundColor: colors.glassRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder,
+        backgroundColor: colors.glassDim,
     },
-    filterChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+    filterChipActive: { backgroundColor: colors.accentTint },
     filterChipText: { fontSize: 13, fontFamily: fonts.semibold },
     quickFilters: { flexDirection: 'row', gap: 8, paddingTop: space.md, paddingHorizontal: space.xl },
     personChip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: 180 },

@@ -455,7 +455,7 @@ const MessageItemComponent = ({
 
                             const initialsString = initialsOf(fullName, email);
 
-                            const color = avatarColor(email || 'user');
+                            const color = avatarColor(fullName || email.split('@')[0] || 'Usuario');
 
                             return avatarUrl ? (
                                 <CachedImage uri={avatarUrl} style={styles.senderAvatar} />

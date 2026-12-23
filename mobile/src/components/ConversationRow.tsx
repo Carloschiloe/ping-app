@@ -57,22 +57,18 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
 
     let displayName = 'Chat';
     let initials = '?';
-    let colorStr = 'chat';
     let avatarUrl: string | null = null;
     let online = false;
 
     if (isSelf) {
         displayName = 'Para mí';
         initials = 'PM';
-        colorStr = 'para-mi';
     } else if (isGroup && groupMeta) {
         displayName = groupMeta.name;
-        colorStr = groupMeta.name;
         avatarUrl = groupMeta.avatar_url;
         initials = groupInitialsOf(groupMeta.name);
     } else if (otherUser) {
         displayName = otherUser.full_name || otherUser.email?.split('@')[0] || 'Usuario';
-        colorStr = otherUser.email || 'user';
         avatarUrl = otherUser.avatar_url;
         online = isOnline(otherUser.last_seen);
         initials = initialsOf(otherUser.full_name, otherUser.email);
@@ -140,7 +136,7 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
                         {resolvedAvatarUrl ? (
                             <CachedImage uri={resolvedAvatarUrl} style={styles.avatarImage} />
                         ) : (
-                            <LinearGradient colors={avatarGradient(colorStr)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatarFill}>
+                            <LinearGradient colors={avatarGradient(displayName)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatarFill}>
                                 {isSelf
                                     ? <Ionicons name="bookmark" size={20} color={colors.avatarIcon} />
                                     : <Text style={styles.avatarText}>{initials}</Text>}

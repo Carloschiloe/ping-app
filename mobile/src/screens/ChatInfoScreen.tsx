@@ -35,7 +35,7 @@ import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { groupInitialsOf, initialsOf } from '../utils/initials';
 import { Glass } from '../design/Glass';
-import { ScreenHeader } from '../design/ScreenHeader';
+import { avatarGradient, ScreenHeader } from '../design/ScreenHeader';
 import { confirmAction } from '../design/ConfirmDialog';
 
 export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProps) {
@@ -169,7 +169,7 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
                 <View style={styles.heroWrap}>
                     <Glass style={styles.hero} intensity={30} tint={colors.glassTintLight}>
                         <TouchableOpacity onPress={handlePickGroupImage} disabled={!isAdmin || isUpdatingAvatar} style={styles.avatarRing} accessibilityLabel={isAdmin ? 'Cambiar imagen del grupo' : undefined}>
-                            <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
+                            <LinearGradient colors={avatarGradient(name)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
                                 {isUpdatingAvatar ? <ActivityIndicator color={colors.onAccent} /> : avatarUrl
                                     ? <CachedImage uri={avatarUrl} style={styles.avatarImage} />
                                     : <Text style={styles.initials}>{initials}</Text>}

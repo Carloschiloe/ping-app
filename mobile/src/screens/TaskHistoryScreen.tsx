@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, TouchableOpacity, SectionList, ActivityIndicato
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { LinearGradient } from 'expo-linear-gradient';
 import {
     useConversationGroupTasks, useSendConversationMessage, useUpdateCommitment, useCancelCommitment,
     useReopenCommitment, useRespondToCommitmentProposal, useAcceptCommitment, useConfirmCommitmentProposal,
@@ -20,7 +19,7 @@ import { awaitingMyAnswer } from '../utils/commitmentPrimaryAction';
 import { CommitmentRow } from '../components/compromisos/CommitmentRow';
 import { ConfirmCommitmentModal } from '../components/compromisos/ConfirmCommitmentModal';
 import { outcomeOf, summarize } from '../utils/commitmentOutcome';
-import { colors, gradients, radius, space, themed } from '../design/tokens';
+import { colors, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { ScreenHeader } from '../design/ScreenHeader';
@@ -187,8 +186,7 @@ export default function TaskHistoryScreen() {
         : []);
 
     const chip = (active: boolean, label: string, onPress: () => void, key: string) => (
-        <TouchableOpacity key={key} style={[styles.chip, !active && styles.chipIdle]} onPress={onPress} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityState={{ selected: active }}>
-            {active && <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+        <TouchableOpacity key={key} style={[styles.chip, active ? styles.chipOn : styles.chipIdle]} onPress={onPress} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button" accessibilityState={{ selected: active }}>
             <Text style={[styles.chipText, active && styles.chipTextActive]} numberOfLines={1}>{label}</Text>
         </TouchableOpacity>
     );
@@ -319,9 +317,10 @@ const styles = themed(() => StyleSheet.create({
         overflow: 'hidden',
         maxWidth: 140,
     },
-    chipIdle: { backgroundColor: colors.glassDim, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },
+    chipIdle: { backgroundColor: colors.glassDim },
+    chipOn: { backgroundColor: colors.accentTint },
     chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSoft },
-    chipTextActive: { color: colors.onAccent },
+    chipTextActive: { color: colors.accentBright },
     listContent: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xs, paddingTop: space.xl, paddingBottom: space.sm + 2 },
     sectionTitle: { fontFamily: fonts.bold, fontSize: 17, letterSpacing: -0.2, color: colors.text },

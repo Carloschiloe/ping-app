@@ -346,8 +346,6 @@ const styles = themed(() => StyleSheet.create({
     sectionTitle: {
         fontSize: 12,
         fontFamily: fonts.bold,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
     },
     bodyText: { fontFamily: fonts.regular,
         fontSize: 14,

@@ -3,7 +3,6 @@ import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TouchableOpacity,
 import { useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useConversations, useDeleteMessage, useSharedContent } from '../api/queries';
 import type { SharedVisualContentScreenProps } from '../navigation/types';
 import type { SharedContentItem, SharedVisualKind } from '../types/sharedContent';
@@ -15,7 +14,7 @@ import { apiClient } from '../api/client';
 import { ForwardMessagesModal } from '../components/ForwardMessagesModal';
 import * as Haptics from 'expo-haptics';
 import { createClientMessageId } from '../utils/synchronization';
-import { colors, gradients, radius, space, themed } from '../design/tokens';
+import { colors, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { ScreenHeader } from '../design/ScreenHeader';
 import { confirmAction } from '../design/ConfirmDialog';
@@ -111,12 +110,11 @@ export default function SharedVisualContentScreen({ route, navigation }: SharedV
                             <TouchableOpacity
                                 key={filter}
                                 onPress={() => setKind(filter === 'all' ? undefined : filter)}
-                                style={[styles.filter, !active && styles.filterIdle]}
+                                style={[styles.filter, active ? styles.filterOn : styles.filterIdle]}
                                 hitSlop={{ top: 8, bottom: 8 }}
                                 accessibilityRole="button"
                                 accessibilityState={{ selected: active }}
                             >
-                                {active && <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
                                 <Text style={[styles.filterText, active && styles.filterTextActive]}>
                                     {filter === 'all' ? 'Todos' : filter === 'image' ? 'Fotos' : 'Videos'}
                                 </Text>
@@ -172,9 +170,10 @@ const styles = themed(() => StyleSheet.create({
     retry: { fontFamily: fonts.semibold, fontSize: 14, color: colors.accentBright, marginTop: 10 },
     filters: { flexDirection: 'row', paddingHorizontal: space.xl, paddingVertical: space.md, gap: space.sm },
     filter: { paddingHorizontal: 15, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-    filterIdle: { backgroundColor: colors.glassDim, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },
+    filterIdle: { backgroundColor: colors.glassDim },
+    filterOn: { backgroundColor: colors.accentTint },
     filterText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSoft },
-    filterTextActive: { color: colors.onAccent },
+    filterTextActive: { color: colors.accentBright },
     grid: { paddingTop: 2 },
     tile: { margin: 1, overflow: 'hidden', backgroundColor: colors.glassRaised },
     empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },

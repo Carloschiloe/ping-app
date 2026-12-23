@@ -36,7 +36,7 @@ export function BaseSheet({ visible, onClose, title, description, children, acti
                         <View style={styles.header}>
                             <Text style={styles.title}>{title}</Text>
                             <TouchableOpacity onPress={onClose} hitSlop={10} accessibilityLabel="Cerrar">
-                                <Ionicons name="close-circle" size={24} color={colors.textFaint} />
+                                <Ionicons name="close" size={24} color={colors.text} />
                             </TouchableOpacity>
                         </View>
                         {!!description && <Text style={styles.description}>{description}</Text>}

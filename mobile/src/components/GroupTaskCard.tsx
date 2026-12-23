@@ -958,7 +958,7 @@ const styles = themed(() => StyleSheet.create({
     nudgeSent: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
     nudgeText: { fontFamily: fonts.semibold, fontSize: 12 },
     statusBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
-    statusBadgeText: { fontSize: 10, fontFamily: fonts.extrabold, textTransform: 'uppercase' },
+    statusBadgeText: { fontSize: 11.5, fontFamily: fonts.semibold },
     timelineCard: {
         marginLeft: 0, 
     },
@@ -1053,8 +1053,6 @@ const styles = themed(() => StyleSheet.create({
         fontSize: 12,
         fontFamily: fonts.bold,
         color: colors.textFaint,
-        textTransform: 'uppercase',
-        letterSpacing: 0.3,
     },
     detailValue: {
         fontSize: 13,
