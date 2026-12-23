@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { CachedImage } from '../../design/CachedImage';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radius, space, themed } from '../../design/tokens';
 import { fonts, type } from '../../design/typography';
@@ -12,16 +13,16 @@ interface GroupMembersSectionProps {
     members: any[];
     isAdmin: boolean;
     currentUserId?: string;
-    isUpdatingParticipantRole?: boolean;
-    onToggleAdmin: (member: any) => void;
+    busy?: boolean;
+    onManage: (member: any) => void;
 }
 
 export function GroupMembersSection({
     members,
     isAdmin,
     currentUserId,
-    isUpdatingParticipantRole,
-    onToggleAdmin,
+    busy,
+    onManage,
 }: GroupMembersSectionProps) {
     if (!members.length) return null;
 
@@ -54,11 +55,14 @@ export function GroupMembersSection({
                             </View>
                             {isAdmin && member.id !== currentUserId && (
                                 <TouchableOpacity
-                                    style={[styles.memberRoleBtn, isUpdatingParticipantRole && styles.memberRoleBtnBusy]}
-                                    onPress={() => onToggleAdmin(member)}
-                                    disabled={isUpdatingParticipantRole}
+                                    style={[styles.manageBtn, busy && styles.manageBtnBusy]}
+                                    onPress={() => onManage(member)}
+                                    disabled={busy}
+                                    hitSlop={6}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Opciones de ${label}`}
                                 >
-                                    <Text style={styles.memberRoleBtnText}>{member.role === 'admin' ? 'Quitar admin' : 'Hacer admin'}</Text>
+                                    <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSoft} />
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -107,14 +111,16 @@ const styles = themed(() => StyleSheet.create({
         borderRadius: radius.full,
         overflow: 'hidden',
     },
-    memberRoleBtn: {
-        paddingHorizontal: space.md,
-        paddingVertical: 7,
+    manageBtn: {
+        width: 36,
+        height: 36,
+        marginLeft: space.sm,
+        alignItems: 'center',
+        justifyContent: 'center',
         borderRadius: radius.full,
         backgroundColor: colors.glassRaised,
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: colors.glassBorder,
     },
-    memberRoleBtnBusy: { opacity: 0.6 },
-    memberRoleBtnText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.accentBright },
+    manageBtnBusy: { opacity: 0.6 },
 }));

@@ -8,20 +8,9 @@ import { NotificationService } from '../services/notification.service';
 import { processCallRecording } from '../services/ai.service';
 import { AppError } from '../utils/AppError';
 import { assertCallConversationParticipant, assertCallInConversation, assertConversationParticipant } from '../utils/authz';
-import { toLegacyIsGroup } from '../utils/conversationCompat';
+import { groupOf } from '../services/groupName.service';
 import { serializeForInlineScript } from '../utils/inlineScript';
 import { sendRealtimeBroadcast } from '../utils/realtimeBroadcast';
-
-/** The group this call belongs to; null for a call between two people. */
-async function callGroup(conversationId: string): Promise<{ name: string } | null> {
-    const { data, error } = await supabaseAdmin
-        .from('conversations').select('conversation_type, name').eq('id', conversationId).maybeSingle();
-    if (error) {
-        console.warn('[Agora Controller] Could not read the conversation type', { code: error.code });
-        return null;
-    }
-    return data && toLegacyIsGroup(data.conversation_type) ? { name: data.name || 'Grupo' } : null;
-}
 
 /** Names by call number. Without them the call still works, only unlabelled. */
 async function callPeople(conversationId: string): Promise<Record<string, string>> {
@@ -49,7 +38,7 @@ export const getToken = async (req: Request, res: Response): Promise<void> => {
         await assertConversationParticipant(userId, channelName);
 
         const token = agoraService.generateRtcToken(channelName, userId);
-        const group = await callGroup(channelName);
+        const group = await groupOf(channelName);
         if (!group) {
             res.status(200).json({ token, appId: process.env.AGORA_APP_ID });
             return;
@@ -233,7 +222,7 @@ export const notifyCall = async (req: Request, res: Response): Promise<void> => 
         }
 
         const otherUserIds = members.map((m: any) => m.user_id);
-        const group = await callGroup(conversationId);
+        const group = await groupOf(conversationId);
         const groupData = group ? { isGroup: true, groupName: group.name } : {};
 
         // 3. Get push tokens from profiles (correct column: expo_push_token)

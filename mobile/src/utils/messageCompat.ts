@@ -11,6 +11,12 @@ export function resolveMessageMetadata(message: any): Record<string, any> {
     return message?.metadata ?? message?.meta ?? {};
 }
 
+/** «Ana salió del grupo»: a line of the chat, not something somebody wrote. */
+export function isGroupNotice(message: any): boolean {
+    const metadata = resolveMessageMetadata(message);
+    return !!metadata.isSystem && !!metadata.groupNotice;
+}
+
 export type MessageAttachmentKind = 'image' | 'video' | 'audio' | 'document';
 
 export type MessageAttachmentPresentation = {

@@ -3,6 +3,7 @@ import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { processUserMessage } from '../services/message.service';
 import { withoutPeopleInFocus } from '../services/focusMode.service';
 import { NotificationService } from '../services/notification.service';
+import { groupOf } from '../services/groupName.service';
 import { notifyNewMessage } from '../services/messageNotice.service';
 import { AppError } from '../utils/AppError';
 import { assertCanReferenceProfiles, assertConversationParticipant } from '../utils/authz';
@@ -29,6 +30,9 @@ import { assertDirectChatNotBlocked } from '../services/accountSafety.service';
 
 const conversationListCache = new TtlCache<{ conversations: any[] }>(3_000, 512);
 const conversationListCacheEnabled = process.env.NODE_ENV !== 'test';
+
+/** Their next list of chats is read again, not the one kept for a few seconds. */
+export const forgetConversationList = (userId: string) => conversationListCache.delete(userId);
 
 /** «Última vez en línea» turned off in Ajustes: nobody else receives it. If it cannot be known, it is not sent. */
 async function hidePrivateLastSeen(participants: any[], userId: string): Promise<void> {
@@ -735,10 +739,11 @@ export const pingConversation = async (req: Request, res: Response): Promise<voi
             .filter((t: string | null) => !!t);
 
         if (tokens.length > 0) {
+            const group = await groupOf(conversationId);
             await NotificationService.sendPushNotifications({
                 to: tokens,
                 title: '🚨 ¿Sigues ahí?',
-                body: `${senderName} te está esperando.`,
+                body: group ? `${senderName} te está esperando en ${group.name}.` : `${senderName} te está esperando.`,
                 data: { conversationId },
                 sound: 'default'
             });
