@@ -3,7 +3,7 @@ import { Modal, TouchableOpacity, View, Text, StyleSheet, Animated } from 'react
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../design/tokens';
 import { fonts } from '../design/typography';
-import { SheetFill, sheetSurface } from '../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 import { QUICK_COUNT, useReactionOrder } from '../utils/reactionUsage';
 
 type MessageActionsModalProps = {
@@ -47,6 +47,7 @@ export function MessageActionsModal({
     onDelete,
     onReport,
 }: MessageActionsModalProps) {
+    const paddingBottom = useSheetBottom(20);
     const { ordered, recordReaction } = useReactionOrder();
     const [showAll, setShowAll] = useState(false);
     useEffect(() => { if (!visible) setShowAll(false); }, [visible]);
@@ -59,7 +60,7 @@ export function MessageActionsModal({
     return (
         <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
             <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose}>
-                <Animated.View style={[styles.sheet, { transform: [{ translateY: menuAnim }] }]}>
+                <Animated.View style={[styles.sheet, { paddingBottom, transform: [{ translateY: menuAnim }] }]}>
                     <SheetFill />
                     {/* The ones used most come first; + opens every reaction. */}
                     <View style={styles.emojiRow}>

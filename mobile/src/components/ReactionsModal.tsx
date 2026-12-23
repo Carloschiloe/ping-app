@@ -3,7 +3,7 @@ import { Modal, TouchableOpacity, View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../design/tokens';
 import { fonts } from '../design/typography';
-import { SheetFill, sheetSurface } from '../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 
 type ReactionGroup = {
     emoji: string;
@@ -17,14 +17,15 @@ type ReactionsModalProps = {
 };
 
 export function ReactionsModal({ visible, reactions, onClose }: ReactionsModalProps) {
+    const paddingBottom = useSheetBottom(20);
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
             <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose}>
-                <View style={styles.sheet}>
+                <View style={[styles.sheet, { paddingBottom }]}>
                     <SheetFill />
                     <View style={styles.header}>
                         <Text style={styles.title}>Reacciones</Text>
-                        <TouchableOpacity onPress={onClose}>
+                        <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar">
                             <Ionicons name="close" size={22} color={colors.textSoft} />
                         </TouchableOpacity>
                     </View>
