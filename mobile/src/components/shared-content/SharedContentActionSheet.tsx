@@ -7,7 +7,7 @@ import type { SharedContentItem } from '../../types/sharedContent';
 import { useSharedContentUrl } from '../../hooks/useSharedContentUrl';
 import { colors, radius, space } from '../../design/tokens';
 import { fonts, type } from '../../design/typography';
-import { SheetFill, sheetSurface } from '../../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../../design/Sheet';
 import {
     copySharedContentImageAsync,
     saveSharedContentItemAsync,
@@ -40,6 +40,8 @@ export function SharedContentActionSheet({
     const resolved = useSharedContentUrl(item, visible && !signedUrl);
     const url = signedUrl || resolved.url;
     const isLink = item?.type === 'link';
+
+    const paddingBottom = useSheetBottom(space.xxl);
 
     if (!visible || !item) return null;
 
@@ -86,7 +88,7 @@ export function SharedContentActionSheet({
         ];
 
     const sheet = (
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom }]}>
             <SheetFill />
             <View style={styles.sheetHeader}>
                 <View style={styles.titleWrap}>

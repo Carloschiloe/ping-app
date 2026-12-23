@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, gradients, radius, space } from '../design/tokens';
 import { fonts, type } from '../design/typography';
-import { SheetFill, sheetSurface } from '../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 import { PingOrb } from '../design/PingOrb';
 import { summaryCommitments, type SummaryCommitment } from '../utils/chatSummaryCommitments';
 
@@ -78,6 +78,7 @@ const Bullet = ({ text }: { text: string }) => (
 );
 
 export function SummaryModal({ summary, loading = false, onClose, onAskPing, commitments, currentUserId, onOpenCommitments, onReport }: SummaryModalProps) {
+    const paddingBottom = useSheetBottom(space.xl);
     const sections = summary?.sections;
     // A chat with commitments shows them as they really are; only a chat with
     // none falls back to what Ping read in the messages.
@@ -85,7 +86,7 @@ export function SummaryModal({ summary, loading = false, onClose, onAskPing, com
     return (
         <Modal visible={!!summary || loading} transparent animationType="slide" onRequestClose={onClose}>
             <View style={styles.backdrop}>
-                <View style={styles.sheet}>
+                <View style={[styles.sheet, { paddingBottom }]}>
                     <SheetFill />
                     <View style={styles.header}>
                         <PingOrb size={30} state={loading && !summary ? 'thinking' : 'idle'} />
@@ -95,7 +96,7 @@ export function SummaryModal({ summary, loading = false, onClose, onAskPing, com
                                 ? <Text style={styles.subtitle}>Vorian está leyendo la conversación…</Text>
                                 : !!summary?.messageCount && <Text style={styles.subtitle}>Últimos {summary.messageCount} mensajes</Text>}
                         </View>
-                        <TouchableOpacity onPress={onClose} accessibilityLabel="Cerrar" hitSlop={8}>
+                        <TouchableOpacity onPress={onClose} accessibilityLabel="Cerrar" hitSlop={12}>
                             <Ionicons name="close" size={22} color={colors.textSoft} />
                         </TouchableOpacity>
                     </View>

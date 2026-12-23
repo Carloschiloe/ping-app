@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
     eyebrow: {
         fontSize: 11,
         fontFamily: fonts.extrabold,
-        color: colors.accent,
+        color: colors.accentBright,
         textTransform: 'uppercase',
         letterSpacing: 0.4,
         backgroundColor: colors.accentTint,
@@ -549,7 +549,7 @@ const styles = StyleSheet.create({
     expandButtonText: {
         fontSize: 12,
         fontFamily: fonts.bold,
-        color: colors.accent,
+        color: colors.accentBright,
     },
     headerAction: {
         padding: 2,
@@ -696,7 +696,7 @@ const styles = StyleSheet.create({
     pinnedAction: {
         fontSize: 12,
         fontFamily: fonts.bold,
-        color: colors.accent,
+        color: colors.accentBright,
     },
     quickActionsRow: {
         flexDirection: 'row',
@@ -832,7 +832,7 @@ const styles = StyleSheet.create({
     sheetLink: {
         fontSize: 12,
         fontFamily: fonts.bold,
-        color: colors.accent,
+        color: colors.accentBright,
     },
     sheetCheckCard: {
         backgroundColor: colors.glassRaised,

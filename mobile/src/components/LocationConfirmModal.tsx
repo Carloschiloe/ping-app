@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LocationArt } from './LocationArt';
 import { colors } from '../design/tokens';
 import { fonts } from '../design/typography';
-import { SheetFill, sheetSurface } from '../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 
 export interface LocationPreview {
     latitude: number;
@@ -60,6 +60,7 @@ export default function LocationConfirmModal({
     onConfirm,
     onCancel,
 }: LocationConfirmModalProps) {
+    const paddingBottom = useSheetBottom(32);
     return (
         <Modal
             visible={visible}
@@ -68,7 +69,7 @@ export default function LocationConfirmModal({
             onRequestClose={onCancel}
         >
             <View style={styles.overlay}>
-                <View style={[styles.sheet]}>
+                <View style={[styles.sheet, { paddingBottom }]}>
                     <SheetFill />
                     {/* Header */}
                     <View style={styles.header}>
@@ -104,8 +105,8 @@ export default function LocationConfirmModal({
                                         style={[styles.mapActionBtn, { backgroundColor: colors.surfaceSolid }]}
                                         onPress={() => openDirections(location.latitude, location.longitude)}
                                     >
-                                        <Ionicons name="navigate-outline" size={16} color={colors.accent} />
-                                        <Text style={[styles.mapActionText, { color: colors.accent }]}>Cómo llegar</Text>
+                                        <Ionicons name="navigate-outline" size={16} color={colors.accentBright} />
+                                        <Text style={[styles.mapActionText, { color: colors.accentBright }]}>Cómo llegar</Text>
                                     </TouchableOpacity>
                                 </View>
                             </>
@@ -122,7 +123,7 @@ export default function LocationConfirmModal({
                     {/* Location info */}
                     {location && (
                         <View style={styles.info}>
-                            <Ionicons name="location" size={18} color={colors.accent} />
+                            <Ionicons name="location" size={18} color={colors.accentBright} />
                             <View style={{ flex: 1 }}>
                                 <Text
                                     style={[styles.locationLabel, { color: colors.text }]}

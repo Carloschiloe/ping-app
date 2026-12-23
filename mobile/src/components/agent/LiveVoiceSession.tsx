@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext';
 import { colors, gradients, radius, space } from '../../design/tokens';
 import { fonts, type } from '../../design/typography';
 import { GlassBackdrop } from '../../design/Glass';
+import { CommitmentCards } from './CommitmentCards';
 
 // The voice page draws over the app's own glass background, keeping only its blue glow.
 const SEE_THROUGH_PAGE = `(function(){var add=function(){var s=document.createElement('style');s.textContent='html,body{background:radial-gradient(120% 60% at 50% 46%,${colors.accentTint},transparent 60%) transparent!important}';document.head.appendChild(s)};if(document.head)add();else document.addEventListener('DOMContentLoaded',add);})();`;
@@ -28,11 +29,15 @@ interface LiveVoiceSessionProps {
     instant?: boolean;
     /** The day's summary, said out loud instead of the usual hello. */
     briefing?: string;
-    /** `write` when the user chose to keep going by text, `farewell` when they said goodbye, `leave` otherwise. */
+    /** `write` when the user chose to keep going by text, `farewell` when they said goodbye, `pending` to see their commitments, `leave` otherwise. */
     onClose: (reason: LiveVoiceCloseReason) => void;
+    /** What matters most now, in view while talking. Left out over a locked phone. */
+    important?: any[];
+    /** Which one was touched, or none for the whole list; the session then closes with `pending`. */
+    onOpenPending?: (item?: any) => void;
 }
 
-export type LiveVoiceCloseReason = 'leave' | 'write' | 'farewell';
+export type LiveVoiceCloseReason = 'leave' | 'write' | 'farewell' | 'pending';
 
 type LiveConfig = {
     apiUrl: string;
@@ -69,9 +74,9 @@ function voiceLocale(): string {
 
 const KEEP_AWAKE_TAG = 'vorian-live-voice';
 
-export function LiveVoiceSession({ visible, conversationId, instant = false, briefing, onClose }: LiveVoiceSessionProps) {
+export function LiveVoiceSession({ visible, conversationId, instant = false, briefing, onClose, important, onOpenPending }: LiveVoiceSessionProps) {
     const insets = useSafeAreaInsets();
-    const { profile } = useAuth();
+    const { profile, user } = useAuth();
     const [authorization, setAuthorization] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [microphoneCanAskAgain, setMicrophoneCanAskAgain] = useState(true);
@@ -150,19 +155,24 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
             onClose(closeReasonRef.current);
         }, 400);
     }, [onClose]);
-    const requestClose = useCallback(() => {
-        closeReasonRef.current = 'leave';
+    const endWith = useCallback((reason: LiveVoiceCloseReason) => {
+        closeReasonRef.current = reason;
         if (!webViewRef.current) {
-            onClose('leave');
+            onClose(reason);
             return;
         }
         scheduleClose();
         try {
             webViewRef.current.injectJavaScript("document.getElementById('stop')?.click();true;");
         } catch {
-            onClose('leave');
+            onClose(reason);
         }
     }, [onClose, scheduleClose]);
+    const requestClose = useCallback(() => endWith('leave'), [endWith]);
+    const openPending = useCallback((item?: any) => {
+        onOpenPending?.(item);
+        endWith('pending');
+    }, [endWith, onOpenPending]);
     const androidWebViewProps = useMemo(() => Platform.OS === 'android'
         ? ({
             onPermissionRequest: (request: any) => {
@@ -182,11 +192,8 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
             if (message.type === 'retry') retry();
             if (message.type === 'error') setError('No se pudo iniciar la conversación de voz.');
             if (message.type === 'm8_diagnostic_error') {
-                const stage = typeof message.stage === 'string' && message.stage.trim() ? message.stage.trim() : 'conexión';
-                const code = typeof message.details?.errorCode === 'string' && message.details.errorCode.trim()
-                    ? ` (${message.details.errorCode.trim()})`
-                    : '';
-                setError(`No se pudo iniciar la conversación de voz en la etapa ${stage}${code}.`);
+                // The step and its code are already in the voice log.
+                setError('No se pudo iniciar la conversación. Revisa tu conexión e inténtalo de nuevo.');
             }
         } catch { /* WebView telemetry is handled by the voice client. */ }
     }, [injectConfig, retry, scheduleClose]);
@@ -257,6 +264,11 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
                 onShouldStartLoadWithRequest={(request) => isCallPageUrl(API_URL, request.url)}
                 style={styles.webview}
             /> : <ActivityIndicator style={styles.loading} color={colors.accentBright} />}
+            {!error && !!important?.length && (
+                <View style={[styles.important, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+                    <CommitmentCards items={important} userId={user?.id} onOpen={openPending} onSeeAll={() => openPending()} />
+                </View>
+            )}
         </GlassBackdrop>
     </Reanimated.View>;
 }
@@ -278,6 +290,7 @@ const styles = StyleSheet.create({
     // Transparent, so the page never flashes a different color while it loads.
     webview: { backgroundColor: 'transparent' },
     loading: { flex: 1 },
+    important: { paddingHorizontal: space.lg, paddingTop: space.sm },
     error: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space.xxl },
     errorIcon: {
         width: 64,

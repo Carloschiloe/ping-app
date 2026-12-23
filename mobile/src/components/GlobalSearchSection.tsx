@@ -40,6 +40,7 @@ export function GlobalSearchSection({ section, searchQuery, styles, onPress }: G
                     key={item.id}
                     style={styles.resultCard}
                     onPress={() => onPress(item, item.type || section.type)}
+                    accessibilityRole="button"
                 >
                     <View style={styles.resultIcon}>
                         {item.avatar_url ? (
@@ -63,7 +64,7 @@ export function GlobalSearchSection({ section, searchQuery, styles, onPress }: G
                             numberOfLines={1}
                         />
                         <Text style={styles.resultSubtext}>
-                            {item.type === 'person' ? item.email : (item.type === 'group' ? 'Grupo' : (section.type === 'tasks' ? 'Tarea' : `De ${item.sender?.full_name || 'Enviado'}`))}
+                            {item.type === 'person' ? item.email : (item.type === 'group' ? 'Grupo' : (section.type === 'tasks' ? 'Tarea' : (item.sender?.full_name ? `De ${item.sender.full_name}` : 'Mensaje')))}
                         </Text>
                     </View>
                     <Ionicons name="chevron-forward" size={14} color={colors.textFaint} />

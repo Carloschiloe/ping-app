@@ -11,7 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../design/tokens';
 import { fonts } from '../design/typography';
-import { SheetFill, sheetSurface } from '../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 
 type ForwardMessagesModalProps = {
     visible: boolean;
@@ -41,12 +41,13 @@ export function ForwardMessagesModal({
     onClose,
     onSelectConversation,
 }: ForwardMessagesModalProps) {
+    const paddingBottom = useSheetBottom(28);
     const destinations = conversations.filter((conversation) => conversation.id !== currentConversationId);
 
     return (
         <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
             <View style={styles.backdrop}>
-                <View style={styles.sheet}>
+                <View style={[styles.sheet, { paddingBottom }]}>
                     <SheetFill />
                     <View style={styles.header}>
                         <View>
@@ -91,9 +92,9 @@ export function ForwardMessagesModal({
                                         {conversationLabel(item)}
                                     </Text>
                                     {isForwarding ? (
-                                        <ActivityIndicator size="small" color={colors.accent} />
+                                        <ActivityIndicator size="small" color={colors.accentBright} />
                                     ) : (
-                                        <Ionicons name="arrow-redo" size={20} color={colors.accent} />
+                                        <Ionicons name="arrow-redo" size={20} color={colors.accentBright} />
                                     )}
                                 </TouchableOpacity>
                             )}

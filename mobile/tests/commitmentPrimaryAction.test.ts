@@ -109,7 +109,7 @@ describe('M-1H v5: ConfirmCommitmentModal — copy adaptado según entityType (s
         const path = await import('node:path');
         const src = fs.readFileSync(path.join(__dirname, '..', 'src/components/compromisos/ConfirmCommitmentModal.tsx'), 'utf-8');
         expect(src).toMatch(/¿Aceptar propuesta\?/);
-        expect(src).toMatch(/¿Confirmar compromiso\?/);
+        expect(src).toMatch(/¿Aceptar este compromiso\?/);
         expect(src).toMatch(/isProposalAccept\s*=\s*commitment\?\.\_isAgreementProposal === true/);
         expect(src).toMatch(/isOverdueItem && \(/); // advertencia "vencido" sólo para commitment canónico
         expect(src).toMatch(/datePassed && \(/); // advertencia separada y honesta para proposal
@@ -129,7 +129,7 @@ describe('M-1H v5: CommitmentDetailSheet — nunca ofrece Completar/Archivar/Rep
 
     it('ofrece "Aceptar"/"Confirmar" vía onConfirmRequest cuando primaryAction==="accept" (mismo modal que la fila)', () => {
         expect(src).toMatch(/primaryAction === 'accept' && onConfirmRequest/);
-        expect(src).toMatch(/isProposal \? 'Aceptar' : 'Confirmar'/);
+        expect(src).toMatch(/label="Aceptar" onPress=\{\(\) => \{ onClose\(\); onConfirmRequest\(item\); \}\}/);
     });
 
     it('muestra a quién le corresponde responder cuando el actor está esperando', () => {
@@ -149,18 +149,18 @@ describe('M-1H v5: Hoy "Por confirmar" — proposals nunca se clasifican junto a
     const src = fs.readFileSync(path.join(__dirname, '..', 'src/screens/HoyScreen.tsx'), 'utf-8');
 
     it('separa las proposals ANTES de clasificar por fecha', () => {
-        const proposalIdx = src.search(/c\._isAgreementProposal === true\) \{\s*porConfirmar\.push\(c\);\s*return;/);
+        const proposalIdx = src.search(/c\._isAgreementProposal === true \|\| action === 'waiting'\) \{\s*esperando\.push\(c\);\s*return;/);
         const overdueIdx = src.indexOf('overdue.push(c)');
         expect(proposalIdx).toBeGreaterThan(-1);
         expect(proposalIdx).toBeLessThan(overdueIdx);
     });
 
     it('agrega la sección "Por confirmar" como parte de las secciones reales de Yo debo', () => {
-        expect(src).toMatch(/title: 'Por confirmar', data: porConfirmar/);
+        expect(src).toMatch(/title: 'Esperan tu respuesta', data: porConfirmar/);
     });
 
     it('dentro de "Por confirmar", lo accionable (Pendiente de tu respuesta) se ordena antes que lo que sólo espera a otra persona', () => {
-        expect(src).toMatch(/getCommitmentPrimaryAction\(a, user\?\.id\) === 'accept'/);
+        expect(src).toMatch(/if \(action === 'accept'\) \{\s*porConfirmar\.push\(c\);\s*return;/);
     });
 });
 
@@ -238,7 +238,7 @@ describe('PARTICIPANT VISIBILITY: wiring real en las pantallas (sección 7/8/9 d
 
     it('HoyScreen.tsx: el conteo de "Yo debo" y el día libre salen de las MISMAS listas que se muestran', () => {
         const src = fs.readFileSync(path.join(__dirname, '..', 'src/screens/HoyScreen.tsx'), 'utf-8');
-        expect(src).toMatch(/const pendingCount = porConfirmar\.length \+ overdue\.length \+ hoy\.length \+ proximos\.length \+ sinFecha\.length/);
+        expect(src).toMatch(/const pendingCount = porConfirmar\.length \+ overdue\.length \+ hoy\.length \+ proximos\.length \+ sinFecha\.length \+ esperando\.length/);
         expect(src).toMatch(/dayIsFree: porConfirmar\.length \+ overdue\.length \+ hoy\.length === 0/);
     });
 });

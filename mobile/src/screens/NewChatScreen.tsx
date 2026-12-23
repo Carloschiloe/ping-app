@@ -21,6 +21,7 @@ import { colors, gradients, radius, space } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { ScreenHeader, HeaderButton, avatarGradient } from '../design/ScreenHeader';
+import { initialsOf } from '../utils/initials';
 
 type RegisteredContact = NonNullable<DeviceContact['registered']>;
 
@@ -233,7 +234,7 @@ export default function NewChatScreen({ navigation }: any) {
                     activeOpacity={0.7}
                 >
                     <LinearGradient colors={avatarGradient(label)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
-                        <Text style={styles.avatarText}>{label.substring(0, 2).toUpperCase()}</Text>
+                        <Text style={styles.avatarText}>{initialsOf(label)}</Text>
                     </LinearGradient>
                     <View style={styles.info}>
                         <Text style={styles.name} numberOfLines={1}>{label}</Text>

@@ -6,6 +6,7 @@ import { colors, radius, space } from '../../design/tokens';
 import { fonts, type } from '../../design/typography';
 import { Glass } from '../../design/Glass';
 import { avatarGradient } from '../../design/ScreenHeader';
+import { initialsOf } from '../../utils/initials';
 
 interface GroupMembersSectionProps {
     members: any[];
@@ -41,7 +42,7 @@ export function GroupMembersSection({
                                 <CachedImage uri={member.avatar_url} style={styles.memberAvatar} />
                             ) : (
                                 <LinearGradient colors={avatarGradient(label)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.memberAvatar}>
-                                    <Text style={styles.memberInitials}>{label.substring(0, 2).toUpperCase()}</Text>
+                                    <Text style={styles.memberInitials}>{initialsOf(member.full_name, member.email)}</Text>
                                 </LinearGradient>
                             )}
                             <View style={styles.memberInfo}>

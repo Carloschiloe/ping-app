@@ -4,15 +4,17 @@ import { AppNavigator } from './src/navigation';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { useAccountQueryClient, usePersistedChats } from './src/utils/queryCache';
 import { QueryClientProvider, focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Text, StyleSheet, AppState, AppStateStatus, TouchableOpacity } from 'react-native';
+import { Text, StyleSheet, AppState, AppStateStatus, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import LockScreen from './src/components/LockScreen';
 import NetInfo from '@react-native-community/netinfo';
 import { API_URL } from './src/api/client';
 import { getBackendHealthUrl } from './src/utils/backendHealth';
-import { useDesignFonts } from './src/design/typography';
+import { colors, space } from './src/design/tokens';
+import { fonts, useDesignFonts } from './src/design/typography';
 import { ConfirmHost } from './src/design/ConfirmDialog';
 import { installCrashReporter } from './src/utils/appTelemetry';
 
@@ -22,6 +24,7 @@ const BACKEND_HEALTH_URL = getBackendHealthUrl(API_URL);
 const BACKEND_HEALTH_TIMEOUT_MS = 20_000;
 
 const BackendBanner = () => {
+    const insets = useSafeAreaInsets();
     const [status, setStatus] = useState<'checking' | 'waking' | 'connected' | 'offline'>('checking');
     const checkingRef = useRef(false);
     const failuresRef = useRef(0);
@@ -102,20 +105,27 @@ const BackendBanner = () => {
 
     return (
         <TouchableOpacity
-            style={[styles.banner, isOffline ? styles.bannerOffline : styles.bannerWaking]}
+            style={[styles.banner, { paddingTop: insets.top + space.sm }]}
             onPress={checkHealth}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Reintentar conexión con Vorian"
         >
-            <Text style={styles.bannerTitle}>
-                {isOffline ? 'Sin conexión con Vorian' : 'Conectando con Vorian…'}
-            </Text>
-            <Text style={styles.bannerText}>
-                {isOffline
-                    ? 'Reintentamos automáticamente. Toca aquí para intentar ahora.'
-                    : 'Vorian está reconectando; puede tardar unos segundos.'}
-            </Text>
+            <Ionicons
+                name={isOffline ? 'cloud-offline-outline' : 'sync-outline'}
+                size={22}
+                color={isOffline ? colors.danger : colors.accentBright}
+            />
+            <View style={styles.bannerBody}>
+                <Text style={styles.bannerTitle}>
+                    {isOffline ? 'Sin conexión con Vorian' : 'Conectando con Vorian…'}
+                </Text>
+                <Text style={styles.bannerText}>
+                    {isOffline
+                        ? 'Seguimos intentando. Toca aquí para probar ahora.'
+                        : 'Puede tardar unos segundos.'}
+                </Text>
+            </View>
         </TouchableOpacity>
     );
 };
@@ -215,28 +225,18 @@ const AppContent = () => {
 
 const styles = StyleSheet.create({
     banner: {
-        paddingTop: 48,
-        paddingBottom: 16,
-        paddingHorizontal: 16,
+        flexDirection: 'row',
         alignItems: 'center',
+        gap: space.md,
+        paddingBottom: space.md,
+        paddingHorizontal: space.xl,
+        backgroundColor: colors.surfaceSolid,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colors.glassEdge,
     },
-    bannerWaking: {
-        backgroundColor: '#3346e8',
-    },
-    bannerOffline: {
-        backgroundColor: '#dc2626',
-    },
-    bannerTitle: {
-        color: 'white',
-        fontWeight: 'bold',
-        textAlign: 'center',
-    },
-    bannerText: {
-        color: 'white',
-        fontSize: 12,
-        textAlign: 'center',
-        marginTop: 4,
-    },
+    bannerBody: { flex: 1 },
+    bannerTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+    bannerText: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textSoft, marginTop: 2 },
 });
 
 registerRootComponent(App);

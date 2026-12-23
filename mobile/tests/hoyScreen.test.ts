@@ -22,44 +22,44 @@ describe('Hoy — one tab for the day and every commitment', () => {
         expect(hoy).toContain("['theirs', 'Me deben', theirsData.pendingCount]");
     });
 
-    it('groups the list into Atrasado, Hoy, Próximos and Sin fecha, all starting closed', () => {
-        expect(hoy).toMatch(/key: 'atrasado', title: 'Atrasado'[^}]*tone: 'danger'/);
-        expect(hoy).toMatch(/key: 'hoy', title: 'Hoy'[^}]*tone: 'accent'/);
-        expect(hoy).toMatch(/key: 'proximos', title: 'Próximos'/);
-        expect(hoy).toMatch(/key: 'sinfecha', title: 'Sin fecha'/);
-        expect(hoy).toContain('const isOpen = !!query || (choice ?? !!s.startsOpen);');
+    it('groups the list by urgency, with everything in plain sight', () => {
+        const mine = ['Esperan tu respuesta', 'Atrasados', 'Hoy', 'Próximos', 'Sin fecha', 'Falta que respondan'];
+        const at = mine.map((title) => hoy.indexOf(`title: '${title}', data:`));
+        expect(at.every((i) => i > 0)).toBe(true);
+        expect([...at].sort((a, b) => a - b)).toEqual(at);
+        expect(hoy).toMatch(/key: 'atrasado', title: 'Atrasados'[^}]*tone: 'danger'/);
+        expect(hoy).not.toContain('toggleSection');
+        expect(hoy).not.toContain('startsOpen');
     });
 
-    it('the calendar stays hidden until its button is tapped, and a picked day opens right away', () => {
+    it('a long section shows its first few and a line with how many are left; a search never hides any', () => {
+        expect(hoy).toContain('const whole = !!query || !!selectedDay');
+        expect(hoy).toContain('Ver {s.hidden} más');
+    });
+
+    it('the calendar and the filters stay hidden until their buttons are tapped', () => {
         expect(hoy).toContain('const [calendarVisible, setCalendarVisible] = useState(false);');
         expect(hoy).toContain('const strip = calendarVisible && (');
         expect(hoy).toContain("accessibilityLabel={calendarVisible ? 'Ocultar calendario' : 'Ver calendario'}");
-        expect(hoy).toMatch(/key: 'dia',[\s\S]*?startsOpen: true/);
+        expect(hoy).toContain('{!isSideView && searchVisible && (');
+        // Closing the search drops its filters: nothing stays hidden unseen.
+        expect(hoy).toContain('if (visible) clearFilters();');
     });
 
-    it('tapping any section title opens or closes the whole section', () => {
-        expect(hoy).toContain('onPress={() => toggleSection(s.key, s.isOpen)}');
-        expect(hoy).toContain("data: isOpen ? s.data : []");
-        expect(hoy).not.toContain('Ver ${s.hiddenCount} más');
-        // While searching nothing stays closed.
-        expect(hoy).toContain('const isOpen = !!query ||');
-    });
-
-    it('section titles are small colored labels, and each section sits on its own glass band', () => {
-        expect(hoy).toContain('styles.countPill');
+    it('each section is one glass card', () => {
         expect(hoy).toContain('isFirst && styles.bandFirst');
         expect(hoy).toContain('isLast && styles.bandLast');
     });
 
-    it('every row shows when it is due on a badge at its left', () => {
-        expect(row).toContain('const badge = dayBadge(c.due_at);');
+    it('every row says in words when it is due', () => {
+        expect(row).toContain('dueText(c.due_at, isOverdueItem)');
         expect(row).not.toContain('indicatorBar');
     });
 
     it('finished and cancelled items are one tap away, and a cancel can be undone', () => {
         expect(hoy).toContain('Terminados y cancelados');
         expect(hoy).toContain('onReopen={view === \'historial\' ? handleReopen : undefined}');
-        expect(row).toContain('>Reactivar<');
+        expect(row).toContain("pill('Reactivar', () => onReopen(c.id))");
         expect(hoy).toContain('Cancelado. Lo verás en Terminados y cancelados.');
         expect(hoy).toContain('undo: () => reopenCommitment(id)');
         expect(hoy).toContain('undoToast.undo();');
@@ -70,17 +70,16 @@ describe('Hoy — one tab for the day and every commitment', () => {
     });
 
     it('a meeting is closed with "Se hizo" and an undated task still offers "Listo"', () => {
-        expect(row).toContain("{isMeeting ? 'Se hizo' : 'Listo'}");
-        expect(row).toContain("if (!c.due_at && primaryAction === 'complete')");
-        expect(row).not.toContain("if (isMeeting && primaryAction === 'complete') return null;");
+        expect(row).toContain("isMeeting ? 'Se hizo' : 'Listo'");
+        expect(row).toContain("const canClose = canAct && primaryAction === 'complete';");
     });
 
     it('"Me deben" rows offer Recordarle and Ya me lo dio', () => {
         expect(hoy).toContain("onNudge={view === 'theirs' ? handleNudge : undefined}");
         expect(hoy).toContain("onReceived={view === 'theirs' ? handleMarkDone : undefined}");
         expect(hoy).toContain('await Share.share({ message: reminderMessage(c, name) });');
-        expect(row).toContain('>Recordarle<');
-        expect(row).toContain("onReceived && primaryAction === 'complete'");
+        expect(row).toContain("pill('Recordarle', () => onNudge(c))");
+        expect(row).toContain("isOwedToMe && onReceived ? 'Ya me lo dio'");
     });
 
     it('Ping sits top right like in Chats, with no + button', () => {

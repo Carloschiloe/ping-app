@@ -50,12 +50,14 @@ import { ReactionsModal } from '../components/ReactionsModal';
 import { SummaryModal, type ChatSummary } from '../components/SummaryModal';
 import { summaryCommitments } from '../utils/chatSummaryCommitments';
 import { readSavedSummary, saveSummary } from '../utils/summaryCache';
+import { awaitingMyAnswer } from '../utils/commitmentPrimaryAction';
 import { CommitmentsStrip } from '../components/CommitmentsStrip';
 import { MessageActionsModal } from '../components/MessageActionsModal';
 import { ForwardMessagesModal } from '../components/ForwardMessagesModal';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
+import { format } from 'date-fns';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatCompositeNavigationProp, ChatScreenProps } from '../navigation/types';
 import { useChatOperation } from '../hooks/useChatOperation';
@@ -96,7 +98,7 @@ import { isNewIncomingMessage, playAppSound } from '../utils/appSounds';
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 function formatTime(iso: string) {
-    return new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+    return format(new Date(iso), 'HH:mm');
 }
 
 function formatDateDivider(iso: string) {
@@ -899,10 +901,13 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                 />
 
                 <View style={styles.chatBg}>
-                    <PingActivityCard
-                        conversationId={conversationId}
-                        onOpen={() => openVorian()}
-                    />
+                    {/* One notice at a time: Vorian's waits until no commitment does. */}
+                    {awaitingMyAnswer(groupTasks, user?.id) === 0 && (
+                        <PingActivityCard
+                            conversationId={conversationId}
+                            onOpen={() => openVorian()}
+                        />
+                    )}
                     {conversationMode === 'operation' && (
                         <OperationPanel
                             loading={isOperationStateLoading}

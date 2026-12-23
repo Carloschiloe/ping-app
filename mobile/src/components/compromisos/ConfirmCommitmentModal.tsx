@@ -38,13 +38,13 @@ export function ConfirmCommitmentModal({ commitment, isPending, onCancel, onConf
     // Someone asked to move it: what is being accepted is the new date.
     const newDate = !isProposalAccept && normalizeCommitmentStatus(commitment?.status) === 'counter_proposal'
         ? commitment?.proposed_due_at : null;
-    const title = isProposalAccept ? '¿Aceptar propuesta?' : newDate ? '¿Aceptar la nueva fecha?' : '¿Confirmar compromiso?';
+    const title = isProposalAccept ? '¿Aceptar propuesta?' : newDate ? '¿Aceptar la nueva fecha?' : '¿Aceptar este compromiso?';
     const bodyText = isProposalAccept
         ? 'Al aceptar, tu respuesta quedará registrada. El compromiso se activará una vez que todas las personas requeridas acepten.'
         : newDate
             ? `Quedará para el ${format(new Date(newDate), "EEEE d 'de' MMMM, HH:mm", { locale: es })}.`
-            : 'Al confirmar, este compromiso quedará aceptado y activo.';
-    const confirmLabel = isProposalAccept || newDate ? 'Aceptar' : 'Confirmar';
+            : 'Quedará activo entre tus pendientes.';
+    const confirmLabel = 'Aceptar';
     // isCommitmentOverdue ya excluye toda commitment_proposal (regla
     // principal) -- por eso isOverdueItem sólo puede ser true para un
     // commitment canónico. Para una proposal, la señal separada y honesta
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', alignItems: 'center', padding: 24 },
     card: { width: '100%', maxWidth: 340, borderRadius: 16, padding: 20, ...sheetSurface },
     title: { fontSize: 16, fontFamily: fonts.bold, color: colors.text, marginBottom: 8 },
-    commitmentTitle: { fontSize: 15, fontFamily: fonts.semibold, color: colors.accent, marginBottom: 8 },
+    commitmentTitle: { fontSize: 15, fontFamily: fonts.semibold, color: colors.accentBright, marginBottom: 8 },
     body: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSoft, lineHeight: 18 },
     warning: { fontSize: 13, color: colors.danger, fontFamily: fonts.semibold, marginTop: 8 },
     buttonsRow: { flexDirection: 'row', gap: 10, marginTop: 20 },

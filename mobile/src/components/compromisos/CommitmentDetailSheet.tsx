@@ -1,18 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { format } from 'date-fns';
+import { format, isSameYear } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { normalizeCommitmentStatus } from '../../utils/commitmentStatus';
-import { resolveConversationId, canViewOriginConversation, getWaitingLabel, isProposalDatePassed, getStatusLabel } from '../../utils/commitmentDisplay';
+import { resolveConversationId, canViewOriginConversation, getWaitingLabel, isProposalDatePassed, getStatusLabel, isCommitmentOverdue } from '../../utils/commitmentDisplay';
 import { getCommitmentPrimaryAction } from '../../utils/commitmentPrimaryAction';
-import { getProposalWaitingLabel } from '../../utils/agreement';
+import { getProposalParticipationState, getProposalWaitingLabel } from '../../utils/agreement';
+import { dueText, newDateText } from '../../utils/commitmentWhen';
 import { AgreementParticipantsList } from '../AgreementParticipantsList';
 import { useNavigation } from '@react-navigation/native';
 import type { ChatsTabNavigationProp } from '../../navigation/types';
-import { colors } from '../../design/tokens';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, gradients, radius } from '../../design/tokens';
 import { fonts } from '../../design/typography';
-import { SheetFill, sheetSurface } from '../../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../../design/Sheet';
 
 interface CommitmentDetailSheetProps {
     item: any | null;
@@ -49,11 +51,50 @@ interface CommitmentDetailSheetProps {
     onConfirmRequest?: (item: any) => void;
     // Waiting on someone else: a friendly reminder in the chat it came from.
     onNudge?: (item: any) => void;
+    // Someone else's proposal can be turned down; one's own, taken back.
+    onReject?: (item: any) => void;
+    onWithdraw?: (item: any) => void;
 }
 
 function formatDetailDate(iso?: string | null) {
-    if (!iso) return 'Sin fecha asignada';
-    return format(new Date(iso), "eeee d 'de' MMMM yyyy · HH:mm", { locale: es });
+    if (!iso) return 'Sin fecha';
+    const date = new Date(iso);
+    const text = format(date, isSameYear(date, new Date()) ? "eeee d 'de' MMMM, HH:mm" : "eeee d 'de' MMMM yyyy, HH:mm", { locale: es });
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+function Fact({ icon, text, hint, late, accent }: { icon: IconName; text: string; hint?: string | null; late?: boolean; accent?: boolean }) {
+    const color = late ? colors.danger : accent ? colors.accentBright : colors.textSoft;
+    return (
+        <View style={styles.fact}>
+            <Ionicons name={icon} size={20} color={color} />
+            <View style={styles.factBody}>
+                <Text style={[styles.factText, accent && { color }]}>{text}</Text>
+                {!!hint && <Text style={[styles.factHint, { color }]}>{hint}</Text>}
+            </View>
+        </View>
+    );
+}
+
+function MainButton({ label, onPress }: { label: string; onPress: () => void }) {
+    return (
+        <TouchableOpacity style={styles.mainBtn} onPress={onPress} activeOpacity={0.85} accessibilityRole="button">
+            <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+            <Text style={styles.mainBtnText}>{label}</Text>
+        </TouchableOpacity>
+    );
+}
+
+function QuietButton({ icon, label, onPress, danger }: { icon: IconName; label: string; onPress: () => void; danger?: boolean }) {
+    const color = danger ? colors.danger : colors.text;
+    return (
+        <TouchableOpacity style={styles.quietBtn} onPress={onPress} accessibilityRole="button">
+            <Ionicons name={icon} size={18} color={color} />
+            <Text style={[styles.quietText, { color }]} numberOfLines={1}>{label}</Text>
+        </TouchableOpacity>
+    );
 }
 
 export function CommitmentDetailSheet({
@@ -70,8 +111,13 @@ export function CommitmentDetailSheet({
     onArchive,
     onRestore,
     onNudge,
+    onReject,
+    onWithdraw,
 }: CommitmentDetailSheetProps) {
     const navigation = useNavigation<ChatsTabNavigationProp>();
+    const paddingBottom = useSheetBottom(32);
+    // Which item has its extra options open: another one starts closed again.
+    const [moreFor, setMoreFor] = useState<string | null>(null);
 
     if (!item) return null;
 
@@ -98,6 +144,20 @@ export function CommitmentDetailSheet({
     const proposalWaitingLabel = isProposal ? getProposalWaitingLabel(item, currentUserId) : null;
     const proposalDatePassed = isProposal && isProposalDatePassed(item.due_at);
 
+    const isOverdue = isCommitmentOverdue(item);
+    const newDate = newDateText(item, currentUserId);
+    const participation = isProposal ? getProposalParticipationState(item, currentUserId) : null;
+    const canRespond = isProposal && primaryAction === 'accept' && !!participation?.actorHasRecordedResponse;
+    const canWithdraw = isProposal && item.owner_user_id === currentUserId && status === 'proposed';
+    const mine = item.owner_user_id === currentUserId;
+    const forMe = !item.assigned_to_user_id || item.assigned_to_user_id === currentUserId;
+    const person = mine && forMe ? null
+        : mine ? (item.assignee?.full_name ? `Lo tiene que hacer ${item.assignee.full_name}` : null)
+            : item.owner?.full_name ? `${isProposal ? 'Lo propone' : 'Te lo pidió'} ${item.owner.full_name}` : null;
+    const moreOpen = moreFor === item.id;
+    const hasMore = !isArchived && ((canRespond && !!onReject) || (canWithdraw && !!onWithdraw)
+        || (!isProposal && ((!isFinished && !!onCancel) || !!onArchive)));
+
     const goToChat = () => {
         if (!conversationId) return;
         onClose();
@@ -119,70 +179,33 @@ export function CommitmentDetailSheet({
     return (
         <Modal visible={!!item} transparent animationType="slide" onRequestClose={onClose}>
             <Pressable style={styles.overlay} onPress={onClose} />
-            <View style={styles.sheet}>
+            <View style={[styles.sheet, { paddingBottom }]}>
                 <SheetFill />
                 <View style={styles.handle} />
 
                 {/* Header */}
                 <View style={styles.header}>
-                    <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+                    <Text style={[styles.title, { color: colors.text }]} numberOfLines={3}>
                         {item.title}
                     </Text>
-                    <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                    <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Cerrar">
                         <Ionicons name="close" size={22} color={colors.textSoft} />
                     </TouchableOpacity>
                 </View>
 
                 <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-                    {/* Meta Grid */}
-                    <View style={[styles.metaBlock, { backgroundColor: colors.glassRaised, borderColor: colors.glassBorder }]}>
-                        <View style={styles.metaRow}>
-                            <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Estado</Text>
-                            <Text style={[styles.metaValue, { color: colors.accent }]}>{getStatusLabel(status)}</Text>
-                        </View>
-                        <View style={styles.metaRow}>
-                            <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Fecha</Text>
-                            <Text style={[styles.metaValue, { color: colors.text }]}>{formatDetailDate(item.due_at)}</Text>
-                        </View>
-                        {status === 'counter_proposal' && !!item.proposed_due_at && (
-                            <View style={styles.metaRow}>
-                                <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Nueva fecha propuesta</Text>
-                                <Text style={[styles.metaValue, { color: colors.warning }]}>{formatDetailDate(item.proposed_due_at)}</Text>
-                            </View>
+                    {/* What it is, in the words of whoever reads it. */}
+                    <View style={styles.facts}>
+                        <Fact icon="calendar-outline" text={formatDetailDate(item.due_at)} hint={isOverdue ? dueText(item.due_at, true) : null} late={isOverdue} />
+                        {!!newDate && <Fact icon="swap-horizontal-outline" text={newDate} accent />}
+                        {!!person && <Fact icon="person-outline" text={person} />}
+                        {isFinished && <Fact icon={status === 'resolved' ? 'checkmark-circle-outline' : 'close-circle-outline'} text={getStatusLabel(status)} />}
+                        {!!waiting && !newDate && primaryAction !== 'accept' && primaryAction !== 'complete' && <Fact icon="hourglass-outline" text={waiting} />}
+                        {/* A pending proposal says who has to answer it. */}
+                        {isProposal && primaryAction === 'waiting' && !!proposalWaitingLabel && (
+                            <Fact icon="hourglass-outline" text={proposalWaitingLabel} />
                         )}
-                        {item.owner?.full_name && (
-                            <View style={styles.metaRow}>
-                                <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Creador</Text>
-                                <Text style={[styles.metaValue, { color: colors.text }]}>{item.owner.full_name}</Text>
-                            </View>
-                        )}
-                        {item.assignee?.full_name && (
-                            <View style={styles.metaRow}>
-                                <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Responsable</Text>
-                                <Text style={[styles.metaValue, { color: colors.text }]}>{item.assignee.full_name}</Text>
-                            </View>
-                        )}
-                        {!!waiting && (
-                            <View style={styles.metaRow}>
-                                <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Seguimiento</Text>
-                                <Text style={[styles.metaValue, { color: colors.warning }]}>{waiting}</Text>
-                            </View>
-                        )}
-                        {/* M-1H v5 (sección 17): una commitment_proposal pendiente
-                            muestra a quién le corresponde responder -- nunca se
-                            confunde con "Seguimiento" de un commitment ya activo. */}
-                        {isProposal && primaryAction === 'waiting' && (
-                            <View style={styles.metaRow}>
-                                <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Esperando</Text>
-                                <Text style={[styles.metaValue, { color: colors.warning }]}>{proposalWaitingLabel}</Text>
-                            </View>
-                        )}
-                        {proposalDatePassed && (
-                            <View style={styles.metaRow}>
-                                <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Nota</Text>
-                                <Text style={[styles.metaValue, { color: colors.warning }]}>La fecha propuesta ya pasó</Text>
-                            </View>
-                        )}
+                        {proposalDatePassed && <Fact icon="alert-circle-outline" text="La fecha propuesta ya pasó" />}
                     </View>
 
                     {/* Agreement Responses if multipartite */}
@@ -214,109 +237,56 @@ export function CommitmentDetailSheet({
                     )}
                 </ScrollView>
 
-                {/* Actions Footer */}
-                <View style={[styles.footer, { borderTopColor: colors.glassBorder }]}>
-                    {hasConversation && (
-                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.glassRaised }]} onPress={goToChat}>
-                            <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.accent} />
-                            <Text style={[styles.actionBtnText, { color: colors.accent }]}>Ver en chat</Text>
-                        </TouchableOpacity>
-                    )}
-
-                    {/* M-1H v5 (sección 17, regla principal): Reprogramar/Completar/
-                        Archivar son transiciones de un commitment YA activo --
-                        nunca se ofrecen para una commitment_proposal pendiente,
-                        sea cual sea su status derivado o fecha.
-                        PING — ARCHIVE LIFECYCLE COMPLETION: !isArchived añadido
-                        a cada guard de mutación de este footer -- un commitment
-                        archivado (activo, resuelto o cancelado) sólo ofrece
-                        Ver en chat/Restaurar, nunca estas acciones. */}
-                    {!isFinished && !isArchived && onNudge && (
-                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.accentTint }]} onPress={() => { onClose(); onNudge(item); }}>
-                            <Ionicons name="notifications-outline" size={16} color={colors.accentBright} />
-                            <Text style={[styles.actionBtnText, { color: colors.accentBright }]}>Recordarle</Text>
-                        </TouchableOpacity>
-                    )}
-
-                    {!isFinished && !isProposal && !isArchived && onReschedule && (
-                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.glassRaised }]} onPress={() => { onClose(); onReschedule(item); }}>
-                            <Ionicons name="calendar-outline" size={16} color={colors.accent} />
-                            <Text style={[styles.actionBtnText, { color: colors.accent }]}>{item.due_at ? 'Cambiar fecha' : 'Poner fecha'}</Text>
-                        </TouchableOpacity>
-                    )}
-
+                {/* One main button; the rest are quiet, and what removes
+                    things waits behind «Más opciones». */}
+                <View style={styles.footer}>
                     {!isFinished && !isArchived && primaryAction === 'accept' && onConfirmRequest && (
-                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.accent }]} onPress={() => { onClose(); onConfirmRequest(item); }}>
-                            <Ionicons name="checkmark" size={16} color={colors.onAccent} />
-                            <Text style={[styles.actionBtnText, { color: colors.onAccent }]}>{isProposal ? 'Aceptar' : 'Confirmar'}</Text>
-                        </TouchableOpacity>
+                        <MainButton label="Aceptar" onPress={() => { onClose(); onConfirmRequest(item); }} />
                     )}
-
                     {!isFinished && !isProposal && !isArchived && primaryAction === 'complete' && onMarkDone && (
-                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.accent }]} onPress={() => { onClose(); onMarkDone(item.id); }}>
-                            <Ionicons name="checkmark" size={16} color={colors.onAccent} />
-                            <Text style={[styles.actionBtnText, { color: colors.onAccent }]}>{item.type === 'meeting' ? 'Se hizo' : 'Listo'}</Text>
-                        </TouchableOpacity>
+                        <MainButton label={item.type === 'meeting' ? 'Se hizo' : 'Listo'} onPress={() => { onClose(); onMarkDone(item.id); }} />
                     )}
-
-                    {/* PING — ARCHIVE LIFECYCLE COMPLETION: Reabrir requires
-                        the item to be visible (!isArchived) -- restoring
-                        first is the only path back to visibility; it never
-                        reopens on its own (status stays identical). */}
                     {isFinished && !isProposal && !isArchived && onReopen && (
-                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.accent }]} onPress={() => { onClose(); onReopen(item.id); }}>
-                            <Ionicons name="refresh-outline" size={16} color={colors.onAccent} />
-                            <Text style={[styles.actionBtnText, { color: colors.onAccent }]}>Reabrir</Text>
-                        </TouchableOpacity>
+                        <MainButton label="Reabrir" onPress={() => { onClose(); onReopen(item.id); }} />
                     )}
-
-                    {/* PING — CANCELAR/ARCHIVAR LABEL MISMATCH FIX: onCancel is the
-                        SAME prop CommitmentRow.tsx wires to useCancelCommitment
-                        (POST /commitments/:id/cancel, status -> cancelled) --
-                        never the real archive_commitment_with_evidence RPC
-                        (status unchanged, only archived_at set, reached instead
-                        via CommitmentDetailSheet's own deletion/archive flow
-                        elsewhere). This button was labeled "Archivar" while
-                        performing a cancel -- the wrong lifecycle transition
-                        name for what actually happens. Label now matches
-                        CommitmentRow.tsx's own established "Cancelar" wording
-                        for the identical onCancel action; the endpoint/behavior
-                        itself is unchanged. */}
-                    {!isFinished && !isProposal && !isArchived && onCancel && (
-                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.dangerTint }]} onPress={() => { onClose(); onCancel(item.id); }}>
-                            <Ionicons name="trash-outline" size={16} color={colors.danger} />
-                            <Text style={[styles.actionBtnText, { color: colors.danger }]}>Cancelar</Text>
-                        </TouchableOpacity>
-                    )}
-
-                    {/* PING — ARCHIVE UX AUDIT + IMPLEMENTATION: hallazgo
-                        físico real -- este footer no ofrecía NINGUNA acción
-                        para archivar, en ningún estado (activo, resuelto,
-                        cancelado), pese a que archiveCommitment ya existía
-                        completo en backend. Disponible para un commitment
-                        canónico ya materializado en cualquier estado --
-                        nunca para una proposal (nunca tuvo su propia fila
-                        archived_at). Independiente de onCancel: nunca
-                        cambia status, sólo archived_at. Nunca ofrecido si YA
-                        está archivado -- ver Restaurar abajo. */}
-                    {!isProposal && !isArchived && onArchive && (
-                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.glassRaised }]} onPress={() => { onClose(); onArchive(item.id); }}>
-                            <Ionicons name="archive-outline" size={16} color={colors.textSoft} />
-                            <Text style={[styles.actionBtnText, { color: colors.textSoft }]}>Archivar</Text>
-                        </TouchableOpacity>
-                    )}
-
-                    {/* PING — ARCHIVE LIFECYCLE COMPLETION: "Restaurar" es la
-                        ÚNICA mutación ofrecida mientras isArchived es true
-                        (junto con Ver en chat, de sólo lectura, arriba).
-                        Limpia archived_at exclusivamente -- nunca reabre,
-                        completa ni cancela; el status canónico intacto
-                        decide qué vuelve a estar disponible después. */}
                     {!isProposal && isArchived && onRestore && (
-                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.accent }]} onPress={() => { onClose(); onRestore(item.id); }}>
-                            <Ionicons name="arrow-undo-outline" size={16} color={colors.onAccent} />
-                            <Text style={[styles.actionBtnText, { color: colors.onAccent }]}>Restaurar</Text>
+                        <MainButton label="Restaurar" onPress={() => { onClose(); onRestore(item.id); }} />
+                    )}
+
+                    <View style={styles.quietRow}>
+                        {!isFinished && !isProposal && !isArchived && onReschedule && (
+                            <QuietButton icon="calendar-outline" label={item.due_at ? 'Cambiar fecha' : 'Poner fecha'} onPress={() => { onClose(); onReschedule(item); }} />
+                        )}
+                        {canRespond && !isArchived && onReschedule && (
+                            <QuietButton icon="calendar-outline" label="Otra fecha" onPress={() => { onClose(); onReschedule(item); }} />
+                        )}
+                        {!isFinished && !isArchived && onNudge && (
+                            <QuietButton icon="notifications-outline" label="Recordarle" onPress={() => { onClose(); onNudge(item); }} />
+                        )}
+                        {hasConversation && <QuietButton icon="chatbubble-ellipses-outline" label="Ver en chat" onPress={goToChat} />}
+                    </View>
+
+                    {hasMore && !moreOpen && (
+                        <TouchableOpacity style={styles.moreBtn} onPress={() => setMoreFor(item.id)} accessibilityRole="button">
+                            <Text style={styles.moreText}>Más opciones</Text>
                         </TouchableOpacity>
+                    )}
+                    {hasMore && moreOpen && (
+                        <View style={styles.quietRow}>
+                            {canRespond && !isArchived && onReject && (
+                                <QuietButton icon="close-circle-outline" label="Rechazar" danger onPress={() => { onClose(); onReject(item); }} />
+                            )}
+                            {canWithdraw && !isArchived && onWithdraw && (
+                                <QuietButton icon="close-circle-outline" label="Retirar propuesta" danger onPress={() => { onClose(); onWithdraw(item); }} />
+                            )}
+                            {/* Cancelar changes its state; Archivar only hides it. */}
+                            {!isFinished && !isProposal && !isArchived && onCancel && (
+                                <QuietButton icon="trash-outline" label="Cancelar" danger onPress={() => { onClose(); onCancel(item.id); }} />
+                            )}
+                            {!isProposal && !isArchived && onArchive && (
+                                <QuietButton icon="archive-outline" label="Archivar" onPress={() => { onClose(); onArchive(item.id); }} />
+                            )}
+                        </View>
                     )}
                 </View>
             </View>
@@ -348,13 +318,14 @@ const styles = StyleSheet.create({
     },
     header: {
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         justifyContent: 'space-between',
         paddingHorizontal: 20,
         paddingVertical: 10,
     },
     title: {
-        fontSize: 17,
+        fontSize: 20,
+        lineHeight: 26,
         fontFamily: fonts.bold,
         flex: 1,
         marginRight: 10,
@@ -364,25 +335,11 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         gap: 14,
     },
-    metaBlock: {
-        borderRadius: 10,
-        borderWidth: 1,
-        padding: 14,
-        gap: 8,
-    },
-    metaRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    metaLabel: {
-        fontSize: 12,
-        fontFamily: fonts.semibold,
-    },
-    metaValue: {
-        fontSize: 13,
-        fontFamily: fonts.semibold,
-    },
+    facts: { gap: 14 },
+    fact: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+    factBody: { flex: 1, gap: 1 },
+    factText: { fontSize: 15, lineHeight: 21, fontFamily: fonts.medium, color: colors.text },
+    factHint: { fontSize: 13.5, fontFamily: fonts.semibold },
     sectionBlock: {
         gap: 6,
     },
@@ -396,26 +353,15 @@ const styles = StyleSheet.create({
         fontSize: 14,
         lineHeight: 20,
     },
-    footer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        paddingHorizontal: 20,
-        paddingTop: 12,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        gap: 8,
-        flexWrap: 'wrap',
+    footer: { paddingHorizontal: 20, paddingTop: 12, gap: 10 },
+    mainBtn: { height: 50, borderRadius: radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+    mainBtnText: { fontSize: 16, fontFamily: fonts.bold, color: colors.onAccent },
+    quietRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    quietBtn: {
+        flexGrow: 1, flexBasis: '45%', minHeight: 46, paddingHorizontal: 12, borderRadius: radius.md,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.glassRaised,
     },
-    actionBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 8,
-        gap: 6,
-    },
-    actionBtnText: {
-        fontSize: 13,
-        fontFamily: fonts.bold,
-    },
+    quietText: { flexShrink: 1, fontSize: 14, fontFamily: fonts.semibold },
+    moreBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    moreText: { fontSize: 14, fontFamily: fonts.semibold, color: colors.textSoft },
 });

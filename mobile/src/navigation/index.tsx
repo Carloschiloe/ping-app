@@ -134,7 +134,7 @@ const MainTabs = () => (
         screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, sceneStyle: { backgroundColor: 'transparent' } }}
     >
         <Tab.Screen name="Chats" component={ConversationsStack} options={{ title: 'Chats' }} />
-        <Tab.Screen name="Hoy" component={HoyScreen} options={{ title: 'Hoy' }} />
+        <Tab.Screen name="Hoy" component={HoyScreen} options={{ title: 'Pendientes' }} />
         <Tab.Screen name="Perfil" component={ProfileStack} options={{ title: 'Perfil' }} />
     </Tab.Navigator>
     </GlassBackdrop>

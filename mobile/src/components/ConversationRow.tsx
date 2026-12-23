@@ -21,13 +21,10 @@ import { DeliveryTicks } from './chat/DeliveryTicks';
 import { colors, gradients, radius, space } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { avatarGradient } from '../design/ScreenHeader';
+import { groupInitialsOf, initialsOf } from '../utils/initials';
+import { messagePreview } from '../utils/messagePreview';
 
 const AVATAR_SIZE = 52;
-
-const avatarInitials = (email?: string) => {
-    if (!email) return '?';
-    return email.substring(0, 2).toUpperCase();
-};
 
 type ConversationRowProps = {
     item: any;
@@ -72,30 +69,34 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
         displayName = groupMeta.name;
         colorStr = groupMeta.name;
         avatarUrl = groupMeta.avatar_url;
-        const words = groupMeta.name.split(' ').filter((w: string) => w.length > 0);
-        if (words.length >= 2) initials = (words[0][0] + words[1][0]).toUpperCase();
-        else initials = groupMeta.name.substring(0, 2).toUpperCase();
+        initials = groupInitialsOf(groupMeta.name);
     } else if (otherUser) {
         displayName = otherUser.full_name || otherUser.email?.split('@')[0] || 'Usuario';
         colorStr = otherUser.email || 'user';
         avatarUrl = otherUser.avatar_url;
         online = isOnline(otherUser.last_seen);
-        if (otherUser.full_name) {
-            const parts = otherUser.full_name.trim().split(/\s+/).filter((p: string) => p.length > 0);
-            if (parts.length >= 2) initials = (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-            else if (parts.length === 1) initials = parts[0].substring(0, 2).toUpperCase();
-        } else {
-            initials = avatarInitials(otherUser.email);
-        }
+        initials = initialsOf(otherUser.full_name, otherUser.email);
     }
 
     const resolvedAvatarUrl = useProfileAvatarUrl(
         !isSelf && !isGroup ? otherUser?.id : null,
         avatarUrl
     );
+    // In a group, who said it matters as much as what was said.
+    const senderName = isGroup && !isByMe && !isSystem
+        ? groupMeta?.participants?.find((p: any) => p?.id === lastMsg?.sender_id)?.full_name?.trim().split(/\s+/)[0]
+        : null;
+    const groupSender = senderName ? `${senderName}: ` : '';
     const preview = previewOverride ?? (isTyping
         ? (typers[0].isRecording ? 'Grabando audio…' : 'Escribiendo…')
-        : (lastMsg && !isSystem ? lastMsg.text : 'Sin mensajes aún'));
+        : (lastMsg && !isSystem ? `${groupSender}${messagePreview(lastMsg)}` : 'Sin mensajes aún'));
+    // A screen reader hears what the row shows, not only the name.
+    const spoken = [
+        pinned ? 'Para mí, conversación fijada' : `Abrir conversación con ${displayName}`,
+        unreadCount > 0 ? `${unreadCount} sin leer` : isUnread ? 'sin leer' : null,
+        preview,
+        lastMsg ? formatTime(lastMsg.created_at) : null,
+    ].filter(Boolean).join(', ');
 
     const press = useSharedValue(0);
     const pressStyle = useAnimatedStyle(() => ({
@@ -117,7 +118,7 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
             onPressIn={() => { press.value = withSpring(1, { damping: 20 }); }}
             onPressOut={() => { press.value = withSpring(0, { damping: 20 }); }}
             accessibilityRole="button"
-            accessibilityLabel={pinned ? `Para mí, conversación fijada` : `Abrir conversación con ${displayName}`}
+            accessibilityLabel={spoken}
         >
             <Animated.View style={[styles.row, pressStyle]}>
                 <Pressable

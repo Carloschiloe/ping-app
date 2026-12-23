@@ -329,8 +329,10 @@ export default function SettingsScreen() {
                                 onPress={() => setSummaryPickerOpen(true)}
                                 accessibilityLabel={`Hora del resumen, ${clock(summaryHour, summaryMinute)}. Toca para cambiarla`}
                                 style={styles.timePill}
+                                hitSlop={8}
+                                accessibilityRole="button"
                             >
-                                <Ionicons name="time-outline" size={16} color={colors.accent} />
+                                <Ionicons name="time-outline" size={16} color={colors.accentBright} />
                                 <Text style={styles.timePillText}>{clock(summaryHour, summaryMinute)}</Text>
                                 <Ionicons name="pencil-outline" size={13} color={colors.textFaint} />
                             </TouchableOpacity>
@@ -345,6 +347,8 @@ export default function SettingsScreen() {
                                         onPress={() => handleToggleSummaryDay(day)}
                                         accessibilityLabel={`Resumen el ${name}`}
                                         accessibilityState={{ selected }}
+                                        hitSlop={{ top: 8, bottom: 8, left: 3, right: 3 }}
+                                        accessibilityRole="button"
                                         style={[styles.dayChip, selected && styles.hourChipActive]}
                                     >
                                         {selected && <LinearGradient colors={gradients.accent} style={StyleSheet.absoluteFill} />}
@@ -355,8 +359,8 @@ export default function SettingsScreen() {
                         </View>
                         <Text style={styles.daysHint}>{describeDays(summaryDays)}</Text>
                         {!fullScreenAllowed && (
-                            <TouchableOpacity onPress={openFullScreenAlarmSettings} accessibilityLabel="Permitir que el resumen encienda la pantalla" style={styles.allowRow}>
-                                <Ionicons name="alarm-outline" size={16} color={colors.accent} />
+                            <TouchableOpacity onPress={openFullScreenAlarmSettings} accessibilityLabel="Permitir que el resumen encienda la pantalla" style={styles.allowRow} hitSlop={8} accessibilityRole="button">
+                                <Ionicons name="alarm-outline" size={16} color={colors.accentBright} />
                                 <Text style={styles.allowText}>Permite que el resumen encienda la pantalla</Text>
                                 <Ionicons name="chevron-forward" size={14} color={colors.textFaint} />
                             </TouchableOpacity>
@@ -509,6 +513,6 @@ const styles = StyleSheet.create({
     },
     timePillText: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text, letterSpacing: 0.5 },
     allowRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.xs },
-    allowText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.accent },
+    allowText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.accentBright },
     daysHint: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint },
 });

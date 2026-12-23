@@ -5,13 +5,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReportSheet, type ReportTarget } from '../components/safety/ReportSheet';
 import {
-    View, Text, TextInput, TouchableOpacity, FlatList,
+    View, Text, TextInput, TouchableOpacity, FlatList, ScrollView,
     KeyboardAvoidingView, Platform, ActivityIndicator, StyleSheet,
     StatusBar, Modal, Pressable, Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Reanimated, { FadeInDown, SlideInDown } from 'react-native-reanimated';
+import Reanimated, { SlideInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
@@ -21,12 +21,18 @@ import {
     isAgentConversationEventsEnabled, useAgentConversationTurns, type AgentActionDecision, type AgentFollowUpOption,
     type AgentPendingAction, type AgentVoiceTranscriptResult,
 } from '../api/query-modules/agent';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { MainTabParamList } from '../navigation/types';
+import { useAuth } from '../context/AuthContext';
+import { useCommitmentsDashboard } from '../hooks/useCommitmentsDashboard';
+import { importantNow } from '../utils/importantNow';
+import { CommitmentCards } from '../components/agent/CommitmentCards';
 import { useSelfConversationId, useClearAgentConversationHistory } from '../api/query-modules/conversations';
 import { invalidateCommitmentViews } from '../api/query-invalidation';
 import { ApiError, apiClient } from '../api/client';
 import { releaseLockScreen } from '../../modules/vorian-alarm';
 import {
-    chatStarters, appendAgentTurnMessage, appendErrorMessage, appendUserMessage,
+    chatStarters, citedCommitments, appendAgentTurnMessage, appendErrorMessage, appendUserMessage,
     canSendInput, citationKindLabel, describeCitationsSummary, describeCitationTypes, describeStatusLabel, isLatestAgentMessage,
     restoreAgentConversationMessages, type AgentChatMessage,
 } from '../utils/agentChat';
@@ -90,6 +96,21 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
     const localInteractionRef = useRef(false);
 
     const queryClient = useQueryClient();
+    const { user } = useAuth();
+    const { data: commitments } = useCommitmentsDashboard();
+    // Only when the person opened Vorian by hand: a voice opened by the alarm
+    // or by «Hola Vorian» can be over a locked phone, where nothing private shows.
+    const openedByHand = !route.params?.briefing && !route.params?.briefingRequestAt && !route.params?.voiceAt;
+    const important = useMemo(
+        () => (route.params?.chatContext ? [] : importantNow(commitments ?? [], user?.id)),
+        [commitments, user?.id, route.params?.chatContext],
+    );
+    const openPending = useCallback((item?: any) => {
+        // Vorian closes behind: coming back to Chats must not land on it.
+        const tabs = navigation.getParent<BottomTabNavigationProp<MainTabParamList>>();
+        if (navigation.canGoBack()) navigation.goBack();
+        tabs?.navigate('Hoy', item ? { openId: item.id, openAt: Date.now() } : undefined);
+    }, [navigation]);
     const { mutate: submitTurn, isPending } = useAgentTurn();
     const { data: selfConversationId } = useSelfConversationId(
         isMainCoreEntry && !conversationId && isAgentConversationEventsEnabled(),
@@ -151,6 +172,8 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
         voiceEntryRef.current = true;
         setLiveVoiceVisible(true);
     }, [voiceAt, liveVoiceEnabled, liveVoiceVisible]);
+    // What was tapped during a voice conversation, opened once it has ended.
+    const pendingTargetRef = useRef<any>(undefined);
     const closeLiveVoice = useCallback((reason: LiveVoiceCloseReason) => {
         setLiveVoiceVisible(false);
         // After the summary over the lock screen, the phone locks again as usual.
@@ -162,8 +185,9 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
         // Saying goodbye out loud ends at the chat list, wherever the voice was opened from.
         if (reason === 'farewell') navigation.popTo('ConversationsList');
         else if (reason === 'leave' && voiceEntryRef.current) navigation.goBack();
+        else if (reason === 'pending') openPending(pendingTargetRef.current);
         voiceEntryRef.current = false;
-    }, [navigation, queryClient]);
+    }, [navigation, queryClient, openPending]);
 
     useEffect(() => {
         if (!historyConversationId || !persistedHistory || hydratedConversationRef.current === historyConversationId) return;
@@ -354,7 +378,9 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
 
     const renderItem = ({ item }: { item: AgentChatMessage }) => {
         const isUser = item.role === 'user';
-        const citationsSummary = describeCitationsSummary(item.citations);
+        const cited = isUser ? [] : citedCommitments(item.citations, commitments);
+        // Sources are offered only when the answer leans on something else.
+        const citationsSummary = cited.length === (item.citations?.length ?? 0) ? null : describeCitationsSummary(item.citations);
         const statusLabel = describeStatusLabel(item.status);
         const isCopyable = !!item.text;
         const BubbleContainer = isCopyable ? TouchableOpacity : View;
@@ -366,6 +392,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                         styles.bubble,
                         isUser ? styles.userBubble : styles.agentBubble,
                         item.error && styles.errorBubble,
+                        cited.length > 0 && styles.bubbleWide,
                     ]}
                     {...(isCopyable
                         ? {
@@ -414,6 +441,12 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                             </View>
                         );
                     })}
+
+                    {cited.length > 0 && !item.pendingActions?.length && (
+                        <View style={styles.cited}>
+                            <CommitmentCards items={cited.slice(0, 5)} userId={user?.id} onOpen={openPending} onSeeAll={cited.length > 5 ? () => openPending() : undefined} />
+                        </View>
+                    )}
 
                     {!isUser && item.followUp?.options && item.followUp.options.length > 0 && (
                         <View style={styles.optionsRow}>
@@ -487,28 +520,25 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                 keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + headerHeight : getChatKeyboardOffset(Platform.OS, insets.bottom)}
             >
                 {messages.length === 0 ? (
-                    <View style={styles.emptyState}>
-                        <View style={styles.emptyOrb}>
-                            <PingOrb size={120} state={isPending ? 'thinking' : 'idle'} paused={liveVoiceVisible} />
-                        </View>
-                        <Text style={styles.emptyTitle}>Pregúntale a Vorian</Text>
-                        <Text style={styles.emptySubtitle}>
-                            Consulta tu información o pídele que haga algo. Vorian solo actuará después de pedirte confirmación.
-                        </Text>
+                    <ScrollView contentContainerStyle={styles.emptyState} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                        <PingOrb size={88} state={isPending ? 'thinking' : 'idle'} paused={liveVoiceVisible} />
+                        <Text style={styles.emptyTitle}>¿En qué te ayudo?</Text>
+                        <Text style={styles.emptySubtitle}>Siempre te pregunto antes de hacer un cambio.</Text>
+                        {important.length > 0 && (
+                            <View style={styles.important}>
+                                <Text style={styles.emptyLabel}>Lo más importante</Text>
+                                <CommitmentCards items={important} userId={user?.id} onOpen={openPending} onSeeAll={() => openPending()} />
+                            </View>
+                        )}
+                        <Text style={styles.emptyLabel}>Prueba con</Text>
                         <View style={styles.startersWrap}>
-                            {starters.map((starter, index) => (
-                                <Reanimated.View key={starter} entering={FadeInDown.delay(80 + index * 60).duration(360)}>
-                                    <TouchableOpacity onPress={() => handleStarterPress(starter)} activeOpacity={0.75}>
-                                        <Glass style={styles.starterChip} intensity={30}>
-                                            <Ionicons name="sparkles-outline" size={17} color={colors.accentBright} />
-                                            <Text style={styles.starterChipText}>{starter}</Text>
-                                            <Ionicons name="arrow-forward" size={15} color={colors.textFaint} />
-                                        </Glass>
-                                    </TouchableOpacity>
-                                </Reanimated.View>
+                            {starters.slice(0, important.length ? 2 : 4).map((starter) => (
+                                <TouchableOpacity key={starter} style={styles.starterChip} onPress={() => handleStarterPress(starter)} activeOpacity={0.75} accessibilityRole="button">
+                                    <Text style={styles.starterChipText}>{starter}</Text>
+                                </TouchableOpacity>
                             ))}
                         </View>
-                    </View>
+                    </ScrollView>
                 ) : (
                     <FlatList
                         ref={listRef}
@@ -689,6 +719,8 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                 conversationId={historyConversationId}
                 briefing={pendingBriefing}
                 onClose={closeLiveVoice}
+                important={openedByHand && voiceEntryRef.current ? important : undefined}
+                onOpenPending={(item) => { pendingTargetRef.current = item; }}
             />
             <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
         </View>
@@ -790,20 +822,19 @@ const styles = StyleSheet.create({
     retryBtn: { marginTop: space.sm, alignSelf: 'flex-start' },
     retryText: { fontFamily: fonts.bold, fontSize: 13, color: colors.danger },
 
-    emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl },
-    emptyOrb: { marginBottom: space.md },
-    emptyTitle: { ...type.title, marginBottom: space.sm },
-    emptySubtitle: { ...type.subhead, textAlign: 'center', marginBottom: space.xl },
-    startersWrap: { width: '100%', gap: space.sm },
+    bubbleWide: { width: '92%', maxWidth: '92%' },
+    cited: { marginTop: space.md, marginBottom: 2 },
+    emptyState: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+    emptyTitle: { ...type.title, marginTop: space.md },
+    emptySubtitle: { ...type.subhead, textAlign: 'center', marginTop: 4 },
+    important: { alignSelf: 'stretch' },
+    emptyLabel: { alignSelf: 'flex-start', fontFamily: fonts.semibold, fontSize: 14, color: colors.textSoft, marginTop: space.xl, marginBottom: space.sm, marginLeft: space.xs },
+    startersWrap: { alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
     starterChip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space.md,
-        borderRadius: radius.lg,
-        paddingHorizontal: space.lg,
-        paddingVertical: 14,
+        minHeight: 42, justifyContent: 'center', borderRadius: radius.full, paddingHorizontal: space.lg, paddingVertical: 8,
+        backgroundColor: colors.glassRaised, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder,
     },
-    starterChipText: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text },
+    starterChipText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
 
     composer: { paddingHorizontal: space.md, paddingTop: space.xs },
     inputContainer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },

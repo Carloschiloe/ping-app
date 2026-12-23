@@ -57,6 +57,7 @@ export function HeaderButton({ icon, label, onPress, disabled }: {
             style={[styles.iconBtn, disabled && styles.iconBtnDisabled]}
             accessibilityRole="button"
             accessibilityLabel={label}
+            hitSlop={5}
         >
             <Ionicons name={icon} size={18} color={colors.text} />
         </TouchableOpacity>

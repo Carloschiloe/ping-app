@@ -153,7 +153,7 @@ export function EditProfileSheet({
                         <TouchableOpacity onPress={onClose} disabled={saving} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                             <Text style={[styles.cancelText, { color: colors.textSoft }]}>Cancelar</Text>
                         </TouchableOpacity>
-                        <Text style={[styles.title, { color: colors.text }]}>Editar Perfil</Text>
+                        <Text style={[styles.title, { color: colors.text }]}>Editar perfil</Text>
                         <TouchableOpacity onPress={handleSave} disabled={saving} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                             {saving ? (
                                 <ActivityIndicator size="small" color={colors.accentBright} />

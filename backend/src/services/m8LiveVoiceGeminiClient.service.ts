@@ -2,7 +2,7 @@ import { AppError } from '../utils/AppError';
 import { M8_VOICE_PROTOCOL_VERSION } from './m8VoiceBootstrapProtocol';
 import { M8_VOICE_PRESENTATION_BROWSER_SOURCE } from './m8VoicePresentation.service';
 import { M8_VOICE_FAREWELL_BROWSER_SOURCE } from './m8VoiceFarewell';
-import { VOICE_AURA_SOURCE, VOICE_PAGE_HEAD } from './m8LiveVoiceClient.service';
+import { VOICE_AURA_SOURCE, VOICE_PLAIN_STATUS_SOURCE, VOICE_PAGE_HEAD } from './m8LiveVoiceClient.service';
 import { GEMINI_SAY_PREFIX } from './m8LiveVoiceGemini.service';
 
 // The live voice page when Google speaks. Same screen, same handshake with the
@@ -17,6 +17,7 @@ const CLIENT_HTML = `${VOICE_PAGE_HEAD}<script nonce="__M8_SCRIPT_NONCE__">
   ${M8_VOICE_FAREWELL_BROWSER_SOURCE}
   const statusEl=document.getElementById('status'),hintEl=document.getElementById('hint'),orb=document.getElementById('orb'),retryEl=document.getElementById('retry');
 ${VOICE_AURA_SOURCE}
+${VOICE_PLAIN_STATUS_SOURCE}
   const CONFIG_PROTOCOL=${M8_VOICE_PROTOCOL_VERSION},CONFIG_ATTEMPTS=12,CONFIG_INTERVAL=500,IN_RATE=16000,OUT_RATE=24000,SAY=${JSON.stringify(GEMINI_SAY_PREFIX)};
   let cfg=null,ws=null,mic=null,inCtx=null,outCtx=null,micNode=null,micSource=null,startedAt=Date.now(),configAttempts=0,currentStage='bootstrap',closed=false,failed=false,connected=false,providerSessionId=null;
   let turnSequence=0,activeTurnId=null,turnTranscript='',lastTranscriptAt=0,toolCallThisTurn=false,coreInFlight=false;
@@ -31,7 +32,7 @@ ${VOICE_AURA_SOURCE}
   // Google reports what each reply cost; the server prices it with Google's list.
   const usageOf=(u)=>{const sum=(list,kind)=>(list||[]).filter(d=>d&&d.modality===kind).reduce((a,d)=>a+(d.tokenCount||0),0);const audioIn=sum(u.promptTokensDetails,'AUDIO'),audioOut=sum(u.responseTokensDetails,'AUDIO'),promptAll=u.promptTokenCount||0,responseAll=(u.responseTokenCount||0)+(u.thoughtsTokenCount||0);return {input_tokens:promptAll,output_tokens:responseAll,input_token_details:{text_tokens:Math.max(0,promptAll-audioIn),audio_tokens:audioIn},output_token_details:{text_tokens:Math.max(0,responseAll-audioOut),audio_tokens:audioOut}}};
   const reportUsage=(u)=>{if(!cfg||!u)return;fetch(cfg.apiUrl+'/agent/voice/live/usage',{method:'POST',headers:{Authorization:cfg.authorization,'Content-Type':'application/json'},body:JSON.stringify({voiceSessionId:cfg.voiceSessionId,kind:'voz_en_vivo',provider:'gemini',usage:usageOf(u)}),keepalive:true}).catch(()=>{})};
-  const stage=(name,text,hint,extra={})=>{currentStage=name;aura.set(auraMode(name));setStatus(text,hint);post({type:'stage',stage:name});telemetry('voice_stage',{stage:name,...extra})};
+  const stage=(name,text,hint,extra={})=>{currentStage=name;aura.set(auraMode(name));setStatus(...plainStatus(name));post({type:'stage',stage:name});telemetry('voice_stage',{stage:name,...extra})};
   const errorDetails=(error)=>{const value=error||{};return {errorName:typeof value.name==='string'?value.name.slice(0,60):'Error',errorCode:typeof value.code==='string'||typeof value.code==='number'?String(value.code).slice(0,60):undefined,errorMessage:safeText(typeof value.message==='string'?value.message:'voice_session_failed',120)}};
   const withTimeout=(promise,ms,code)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error(code)),ms);promise.then(value=>{clearTimeout(timer);resolve(value)},error=>{clearTimeout(timer);reject(error)})});
   const validConfig=(value)=>Boolean(value&&typeof value.apiUrl==='string'&&typeof value.authorization==='string'&&value.authorization.length>0&&typeof value.voiceSessionId==='string'&&typeof value.deviceSessionId==='string'&&(!value.protocolVersion||value.protocolVersion===CONFIG_PROTOCOL));
@@ -48,8 +49,8 @@ ${VOICE_AURA_SOURCE}
   const send=(value)=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(value))};
   const releaseMedia=()=>{try{if(micNode){micNode.onaudioprocess=null;micNode.disconnect()}if(micSource)micSource.disconnect()}catch{}if(mic)mic.getTracks().forEach(t=>t.stop());try{if(inCtx)inCtx.close()}catch{}try{if(outCtx)outCtx.close()}catch{}};
   // Google could not start: the same conversation continues with the OpenAI voice.
-  const fallbackToOpenAI=(reason)=>{if(connected||closed||failed)return false;failed=true;telemetry('fallback',{detailCode:'gemini_to_openai',errorMessage:safeText(String(reason||'gemini_unavailable'),120),sideEffects:0});try{if(ws)ws.close(1000)}catch{}releaseMedia();setStatus('Preparando Vorian','Cambiando a la voz de respaldo.');setTimeout(()=>location.replace(location.pathname+'?provider=openai'),150);return true};
-  function fail(stageName,error,httpStatus){if(failed||closed)return;if(!connected&&fallbackToOpenAI((stageName||currentStage)+': '+((error&&error.message)||'')))return;failed=true;const details=errorDetails(error);const failedStage=stageName||currentStage||'unknown';telemetry('error',{detailCode:failedStage,httpStatus,...details,sideEffects:0});post({type:'m8_diagnostic_error',stage:failedStage,details});retryEl.hidden=false;setStatus('No se pudo iniciar la voz','Falló la etapa '+failedStage+'. '+(details.errorCode||details.errorMessage||'Revisa la conexión e inténtalo nuevamente.'))}
+  const fallbackToOpenAI=(reason)=>{if(connected||closed||failed)return false;failed=true;telemetry('fallback',{detailCode:'gemini_to_openai',errorMessage:safeText(String(reason||'gemini_unavailable'),120),sideEffects:0});try{if(ws)ws.close(1000)}catch{}releaseMedia();setStatus('Conectando…','');setTimeout(()=>location.replace(location.pathname+'?provider=openai'),150);return true};
+  function fail(stageName,error,httpStatus){if(failed||closed)return;if(!connected&&fallbackToOpenAI((stageName||currentStage)+': '+((error&&error.message)||'')))return;failed=true;const details=errorDetails(error);const failedStage=stageName||currentStage||'unknown';telemetry('error',{detailCode:failedStage,httpStatus,...details,sideEffects:0});post({type:'m8_diagnostic_error',stage:failedStage,details});retryEl.hidden=false;setStatus('No se pudo iniciar la voz','Revisa tu conexión e inténtalo de nuevo.')}
   // --- What Vorian says: only audio Vorian Core authorised is played. ---
   const stopPlayback=()=>{for(const s of sources){try{s.onended=null;s.stop()}catch{}}sources=[];nextPlayAt=0;assistantSpeaking=false};
   const finishedSpeaking=()=>{if(sources.length||!generationDone)return;assistantSpeaking=false;micHeld=false;if(farewellPending){setTimeout(stop,300);return}if(!closed&&!failed&&currentStage!=='listening')stage('listening','Vorian está listo','Habla cuando quieras.',{detailCode:'audio_output_done',sideEffects:0})};

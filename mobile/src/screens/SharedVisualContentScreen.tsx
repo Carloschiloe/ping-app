@@ -112,6 +112,8 @@ export default function SharedVisualContentScreen({ route, navigation }: SharedV
                                 key={filter}
                                 onPress={() => setKind(filter === 'all' ? undefined : filter)}
                                 style={[styles.filter, !active && styles.filterIdle]}
+                                hitSlop={{ top: 8, bottom: 8 }}
+                                accessibilityRole="button"
                                 accessibilityState={{ selected: active }}
                             >
                                 {active && <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
@@ -128,9 +130,8 @@ export default function SharedVisualContentScreen({ route, navigation }: SharedV
                 numColumns={3}
                 keyExtractor={(item) => item.id}
                 renderItem={({ item, index }) => (
-                    <TouchableOpacity onPress={() => setViewerIndex(index)} style={[styles.tile, { width: tileSize, height: tileSize }]}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.type === 'video' ? 'Abrir video' : 'Abrir foto'} onPress={() => setViewerIndex(index)} style={[styles.tile, { width: tileSize, height: tileSize }]}>
                         <SharedContentThumbnail item={item} size={tileSize} />
-                        {item.type === 'video' && <View style={styles.videoBadge}><Ionicons name="play" size={14} color={colors.onAccent} /></View>}
                     </TouchableOpacity>
                 )}
                 contentContainerStyle={items.length === 0 ? styles.empty : styles.grid}
@@ -176,17 +177,6 @@ const styles = StyleSheet.create({
     filterTextActive: { color: colors.onAccent },
     grid: { paddingTop: 2 },
     tile: { margin: 1, overflow: 'hidden', backgroundColor: colors.glassRaised },
-    videoBadge: {
-        position: 'absolute',
-        right: 7,
-        bottom: 7,
-        width: 26,
-        height: 26,
-        borderRadius: 13,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.scrim,
-    },
     empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
     footer: { marginVertical: space.lg },
 });

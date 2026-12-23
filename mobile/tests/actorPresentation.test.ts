@@ -172,7 +172,7 @@ describe('MATERIALIZED COMMITMENT con waiting_on_user_id real (counter-propose p
         expect(p.statusLabel).toMatch(/alejandra/i);
     });
 
-    it('Alejandra ve "Te corresponde actuar" cuando ELLA es quien bloquea el avance', () => {
+    it('Alejandra ve "Te toca a ti" cuando ELLA es quien bloquea el avance', () => {
         const commitment = {
             id: 'c-5', title: 'Entrenar', status: 'counter_proposal', _isAgreementProposal: false,
             owner_user_id: CARLOS, assigned_to_user_id: ALEJANDRA,
@@ -180,7 +180,7 @@ describe('MATERIALIZED COMMITMENT con waiting_on_user_id real (counter-propose p
             waiting_on_user_id: ALEJANDRA,
         };
         const p = getCommitmentActorPresentation(commitment, ALEJANDRA);
-        expect(p.statusLabel).toBe('Te corresponde actuar');
+        expect(p.statusLabel).toBe('Te toca a ti');
     });
 });
 

@@ -47,8 +47,8 @@ export function FocusModeSheet({
                     <SheetFill />
                     <View style={styles.handle} />
                     <View style={styles.header}>
-                        <Text style={[styles.title, { color: colors.text }]}>Modo Foco</Text>
-                        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                        <Text style={[styles.title, { color: colors.text }]}>Modo foco</Text>
+                        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                             <Ionicons name="close-circle" size={24} color={colors.textFaint} />
                         </TouchableOpacity>
                     </View>
@@ -62,7 +62,7 @@ export function FocusModeSheet({
                             <View style={[styles.activeBadge, { backgroundColor: colors.glassRaised, borderColor: colors.accent }]}>
                                 <Ionicons name="moon" size={22} color={colors.accentBright} />
                                 <View style={{ flex: 1 }}>
-                                    <Text style={[styles.activeTitle, { color: colors.text }]}>Modo Foco Activo</Text>
+                                    <Text style={[styles.activeTitle, { color: colors.text }]}>Modo foco activo</Text>
                                     <Text style={[styles.activeMeta, { color: colors.textSoft }]}>
                                         {focusRemainingLabel ? `Quedan ${focusRemainingLabel}` : 'Activo'}
                                     </Text>
@@ -76,7 +76,7 @@ export function FocusModeSheet({
                                     onClose();
                                 }}
                             >
-                                <Text style={[styles.cancelBtnText, { color: colors.danger }]}>Desactivar Modo Foco</Text>
+                                <Text style={[styles.cancelBtnText, { color: colors.danger }]}>Desactivar modo foco</Text>
                             </TouchableOpacity>
                         </View>
                     ) : (

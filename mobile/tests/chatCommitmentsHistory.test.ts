@@ -35,7 +35,10 @@ describe('Compromisos of one chat', () => {
         expect(screen).toContain('onReschedule={(item) => setDateItem(item)}');
         expect(screen).toContain('onCancel={handleCancel}');
         expect(screen).toContain('onNudge={detailItem && nudgeTarget(detailItem, user?.id) ? handleNudge : undefined}');
-        expect(screen).toContain('`Recordar a todos (${remindable.length})`');
+        expect(screen).toContain('>Recordar a todos<');
+        // «Responder» in the chat lands here, so answering must be possible here.
+        expect(screen).toContain('onConfirm={setConfirmItem}');
+        expect(screen).toContain('onConfirmRequest={setConfirmItem}');
     });
 
     it('counts how many were kept out of those already due', () => {

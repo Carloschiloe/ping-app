@@ -225,7 +225,10 @@ describe('M8 live voice environment boundary', () => {
         expect(html).toContain("currentStage");
         expect(html).toContain("m8_diagnostic_error");
         expect(html).toContain("fail(currentStage,error,error?.httpStatus)");
-        expect(html).toContain('Configurando la conversación segura.');
+        // On screen, plain words; the technical steps stay in the log.
+        expect(html).toContain("['Conectando…','']");
+        expect(html).toContain('setStatus(...plainStatus(name),');
+        expect(html).not.toContain('Falló la etapa');
         expect(html).toContain('Contactando al servidor de Vorian.');
         expect(html).not.toContain('backend de staging');
         expect(html).not.toContain('sesión segura en staging');
