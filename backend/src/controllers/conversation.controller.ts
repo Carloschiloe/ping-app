@@ -520,6 +520,10 @@ export const forwardMessage = async (req: Request, res: Response): Promise<void>
             clientMessageId: clientMessageId ? String(clientMessageId) : undefined,
         });
         conversationListCache.delete(actorUserId);
+        // Told like any other message; a repeated request is not told twice.
+        if (!result.idempotentReplay) {
+            await notifyNewMessage(actorUserId, destinationConversationId, result.message?.content || 'Mensaje reenviado');
+        }
         res.status(result.idempotentReplay ? 200 : 201).json(result);
     } catch (error: any) {
         const statusCode = error instanceof AppError ? error.statusCode : 500;
