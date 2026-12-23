@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { CachedImage } from '../../design/CachedImage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, radius, space } from '../../design/tokens';
+import { colors, radius, space, themed } from '../../design/tokens';
 import { fonts, type } from '../../design/typography';
 import { Glass } from '../../design/Glass';
 import { avatarGradient } from '../../design/ScreenHeader';
@@ -68,7 +68,7 @@ export function GroupMembersSection({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     card: { marginTop: space.lg, marginHorizontal: space.lg, borderRadius: radius.lg, overflow: 'hidden' },
     cardGlass: { borderRadius: radius.lg, borderTopColor: colors.glassEdge },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingVertical: space.md },
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         marginRight: space.md,
     },
-    memberInitials: { fontFamily: fonts.semibold, fontSize: 15, color: colors.silver },
+    memberInitials: { fontFamily: fonts.semibold, fontSize: 15, color: colors.avatarInk },
     memberInfo: { flex: 1, minWidth: 0 },
     nameLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     memberName: { flexShrink: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
@@ -117,4 +117,4 @@ const styles = StyleSheet.create({
     },
     memberRoleBtnBusy: { opacity: 0.6 },
     memberRoleBtnText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.accentBright },
-});
+}));

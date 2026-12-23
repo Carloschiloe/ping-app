@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { useBlockedPeople, useSetBlocked, type BlockedPerson } from '../../api/queries';
-import { colors } from '../../design/tokens';
+import { colors, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { BaseSheet } from '../safety/BaseSheet';
 
@@ -48,10 +48,10 @@ export function BlockedPeopleSheet({ visible, onClose }: { visible: boolean; onC
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     state: { fontFamily: fonts.regular, fontSize: 14, color: colors.textFaint, paddingVertical: 24, textAlign: 'center' },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
     rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator },
     name: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text },
     unblock: { fontFamily: fonts.semibold, fontSize: 14, color: colors.accentBright },
-});
+}));

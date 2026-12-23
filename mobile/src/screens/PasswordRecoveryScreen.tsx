@@ -11,7 +11,7 @@ import {
 } from '../components/auth/AuthKit';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { colors } from '../design/tokens';
+import { night as colors } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { createRequestGate, getSafeAuthErrorDetails } from '../utils/authRegistration';
 import { getAuthErrorMessage, getPasswordUpdateValidationError } from '../utils/authForm';

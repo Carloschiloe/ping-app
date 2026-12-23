@@ -14,7 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassBackdrop } from '../design/Glass';
 import { avatarGradient } from '../design/ScreenHeader';
-import { colors, radius, space } from '../design/tokens';
+import { night as colors, nightGradients as gradients, radius, space } from '../design/tokens';
 import { fonts } from '../design/typography';
 import * as Haptics from 'expo-haptics';
 import { CommonActions } from '@react-navigation/native';
@@ -165,7 +165,7 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
     const pulseOpacity3 = pulseAnim3.interpolate({ inputRange: [1, 2.5], outputRange: [0.2, 0] });
 
     return (
-        <GlassBackdrop>
+        <GlassBackdrop night>
         <View style={styles.container}>
 
             <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
@@ -187,7 +187,7 @@ const IncomingCallScreen = ({ route, navigation }: any) => {
                         {callerAvatar ? (
                             <CachedImage uri={callerAvatar} style={styles.avatarImage} />
                         ) : (
-                            <LinearGradient colors={avatarGradient(callerName)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatarFill}>
+                            <LinearGradient colors={avatarGradient(callerName, gradients.avatar)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatarFill}>
                                 <Text style={styles.avatarInitial}>
                                     {callerName.charAt(0).toUpperCase()}
                                 </Text>

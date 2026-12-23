@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAgentConversationTurns } from '../api/query-modules/agent';
 import { Glass } from '../design/Glass';
-import { colors, radius, space } from '../design/tokens';
+import { colors, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 
 // Vorian's last word in a chat, only while it waits for an answer. Otherwise
@@ -38,7 +38,7 @@ export function PingActivityCard({ conversationId, onOpen }: { conversationId: s
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     wrap: { marginHorizontal: space.md, marginTop: space.sm + 2, marginBottom: space.xs },
     card: {
         padding: space.md - 1,
@@ -57,4 +57,4 @@ const styles = StyleSheet.create({
     },
     text: { flex: 1, fontFamily: fonts.medium, color: colors.text, fontSize: 13 },
     answer: { fontFamily: fonts.semibold, color: colors.accentBright, fontSize: 13, marginLeft: space.sm, marginRight: 2 },
-});
+}));

@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { colors, radius, space } from '../design/tokens';
+import { colors, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import {
     getAgreementResponseLabel,
@@ -82,7 +82,7 @@ export function AgreementParticipantsList({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     section: { marginBottom: space.md, gap: space.sm },
     title: { ...type.overline },
     row: {
@@ -105,4 +105,4 @@ const styles = StyleSheet.create({
     badge: { maxWidth: '48%', borderRadius: radius.full, paddingHorizontal: 9, paddingVertical: 5 },
     badgeText: { fontFamily: fonts.bold, fontSize: 10, textAlign: 'center' },
     legacyNote: { fontFamily: fonts.regular, color: colors.textFaint, fontSize: 11, lineHeight: 15 },
-});
+}));

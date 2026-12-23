@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAccess, type Access } from '../../api/queries';
 import { notify } from '../../design/ConfirmDialog';
 import { Glass } from '../../design/Glass';
-import { colors, radius, space } from '../../design/tokens';
+import { colors, radius, space, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { PLAN_REQUIRED_MESSAGE, PLAN_REQUIRED_TITLE } from '../../utils/planGate';
 
@@ -42,7 +42,7 @@ export function TrialBanner() {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     banner: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -54,4 +54,4 @@ const styles = StyleSheet.create({
     },
     icon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
     text: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: colors.text },
-});
+}));

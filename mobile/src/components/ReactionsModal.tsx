@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, TouchableOpacity, View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../design/tokens';
+import { colors, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 
@@ -45,7 +45,7 @@ export function ReactionsModal({ visible, reactions, onClose }: ReactionsModalPr
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
     sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, ...sheetSurface },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
@@ -54,4 +54,4 @@ const styles = StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 },
     emoji: { fontFamily: fonts.regular, fontSize: 18 },
     count: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
-});
+}));

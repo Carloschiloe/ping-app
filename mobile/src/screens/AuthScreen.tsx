@@ -14,7 +14,7 @@ import {
 } from '../components/auth/AuthKit';
 import { supabase } from '../lib/supabase';
 import { LEGAL_BASE_URL, openLegal } from '../utils/legalLinks';
-import { colors } from '../design/tokens';
+import { night as colors } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { PingOrb } from '../design/PingOrb';
 import {

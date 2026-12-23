@@ -17,8 +17,9 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import type { SharedContentItem } from '../../types/sharedContent';
 import { useSharedContentUrl } from '../../hooks/useSharedContentUrl';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, gradients, radius, space } from '../../design/tokens';
+import { night as colors, nightGradients as gradients, radius, space } from '../../design/tokens';
 import { fonts } from '../../design/typography';
+import { StatusBar } from 'expo-status-bar';
 import { SharedContentActionSheet } from './SharedContentActionSheet';
 
 function VisualPage({
@@ -123,6 +124,7 @@ export function SharedMediaViewer({
 
     return (
         <Modal visible={visible} animationType="fade" onRequestClose={onClose}>
+            {visible && <StatusBar style="light" />}
             <View style={[styles.container, { paddingTop: Math.max(insets.top, 20), paddingBottom: Math.max(insets.bottom, 20) }]}>
                 <View style={styles.header}>
                     <TouchableOpacity onPress={onClose} accessibilityLabel="Cerrar visor" style={styles.roundButton} hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}>

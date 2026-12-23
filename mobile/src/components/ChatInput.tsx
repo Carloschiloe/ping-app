@@ -6,7 +6,7 @@ import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withT
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AudioPlayer from './AudioPlayer';
 import { Glass } from '../design/Glass';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { formatRecordingDuration } from '../utils/audioRecording';
 
@@ -294,7 +294,7 @@ const FIELD_HEIGHT = 46;
 // the mic is tapped again.
 const TAP_TO_RECORD_MS = 450;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { paddingHorizontal: space.sm + 2, paddingTop: space.xs },
     attachPanel: {
         flexDirection: 'row',
@@ -399,4 +399,4 @@ const styles = StyleSheet.create({
         textAlign: 'right',
     },
     audioPreview: { paddingVertical: 4, paddingHorizontal: space.md },
-});
+}));

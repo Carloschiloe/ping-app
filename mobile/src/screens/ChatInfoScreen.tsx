@@ -31,7 +31,7 @@ import { uploadToSupabase } from '../lib/upload';
 import { GroupMembersSection } from '../components/chat-info/GroupMembersSection';
 import { SharedContentThumbnail } from '../components/shared-content/SharedContentThumbnail';
 import { EMPTY_SHARED_CONTENT_SUMMARY, sharedContentCount } from '../utils/sharedContent';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { groupInitialsOf, initialsOf } from '../utils/initials';
 import { Glass } from '../design/Glass';
@@ -281,7 +281,7 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
 
 const AVATAR = 92;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { paddingTop: space.lg },
     heroWrap: { paddingHorizontal: space.lg },
@@ -370,4 +370,4 @@ const styles = StyleSheet.create({
     deleteButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: 15 },
     deleteText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.danger },
     fullDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginHorizontal: space.lg },
-});
+}));

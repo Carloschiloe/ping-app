@@ -38,7 +38,7 @@ import { useCloseCommitment, type ClosedNotice } from '../hooks/useCloseCommitme
 import { WeekStrip } from '../components/hoy/WeekStrip';
 import { TrialBanner } from '../components/hoy/TrialBanner';
 import { buildDayMarks } from '../utils/calendarDays';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, currentLook, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { TAB_BAR_CLEARANCE } from '../design/FloatingTabBar';
@@ -713,7 +713,7 @@ export default function HoyScreen() {
 
     return (
         <SafeAreaView edges={['top']} style={styles.container}>
-            <StatusBar barStyle={'light-content'} />
+            <StatusBar barStyle={currentLook() === 'dark' ? 'light-content' : 'dark-content'} />
 
             <Modal visible={personPickerVisible} transparent animationType="slide" onRequestClose={() => setPersonPickerVisible(false)}>
                 <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setPersonPickerVisible(false)}>
@@ -985,7 +985,7 @@ export default function HoyScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1 },
     header: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.md, gap: space.md },
     headerTop: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
@@ -1034,7 +1034,7 @@ const styles = StyleSheet.create({
     toast: {
         position: 'absolute', left: 16, right: 16, bottom: TAB_BAR_CLEARANCE + 72, flexDirection: 'row', alignItems: 'center', gap: 12,
         paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12,
-        shadowColor: colors.ink, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 6, elevation: 6,
+        shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 6, elevation: 6,
         ...sheetSurface,
     },
     toastText: { fontFamily: fonts.regular, flex: 1, fontSize: 13, lineHeight: 18 },
@@ -1060,7 +1060,7 @@ const styles = StyleSheet.create({
     personChip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: 180 },
     personRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 10 },
     personAvatar: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    personInitial: { fontFamily: fonts.bold, fontSize: 15, color: colors.silver },
+    personInitial: { fontFamily: fonts.bold, fontSize: 15, color: colors.avatarInk },
     personName: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text },
     personCount: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textFaint },
-});
+}));

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { View, Text, Animated, Easing, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, space } from '../design/tokens';
+import { colors, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 
 // What the other side is doing right now, drawn like an incoming message:
@@ -104,7 +104,7 @@ export function LiveActivityBubble({ names, recording, elapsed, showNames }: Liv
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     wrap: { alignSelf: 'flex-start', paddingHorizontal: space.md, paddingVertical: 4 },
     name: { fontFamily: fonts.semibold, fontSize: 11, color: colors.textFaint, marginLeft: 6, marginBottom: 3 },
     bubble: {
@@ -127,4 +127,4 @@ const styles = StyleSheet.create({
     bars: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 20 },
     bar: { width: 3, height: 20, borderRadius: 2, backgroundColor: colors.accentBright },
     elapsed: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSoft, fontVariant: ['tabular-nums'] },
-});
+}));

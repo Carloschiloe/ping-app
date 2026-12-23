@@ -1,8 +1,8 @@
-import { DarkTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef, type NavigationState } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../context/AuthContext';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 import { useCommitmentSync } from '../hooks/useCommitmentSync';
@@ -15,8 +15,9 @@ import { useInviteLinks } from '../hooks/useInviteLinks';
 import type { ConversationsStackParamList, MainTabParamList, ProfileStackParamList, RootStackParamList } from './types';
 import { FloatingTabBar } from '../design/FloatingTabBar';
 import { GlassBackdrop } from '../design/Glass';
+import { setLookBusyCheck, settleLook, useLook } from '../design/lookChoice';
 import { PingOrb } from '../design/PingOrb';
-import { colors } from '../design/tokens';
+import { colors, currentLook, themed } from '../design/tokens';
 
 import AuthScreen from '../screens/AuthScreen';
 import PasswordRecoveryScreen from '../screens/PasswordRecoveryScreen';
@@ -45,10 +46,10 @@ const RootStack = createNativeStackNavigator<RootStackParamList>();
 const ConversationsStackNav = createNativeStackNavigator<ConversationsStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-// Every screen paints its own glass; the navigator only needs to stay dark
-// underneath so nothing flashes white between screens.
-const navigationTheme = {
-    ...DarkTheme,
+// Every screen paints its own glass; the navigator only needs the same tone
+// underneath so nothing flashes between screens.
+const navigationTheme = themed(() => ({
+    ...(currentLook() === 'dark' ? DarkTheme : DefaultTheme),
     colors: {
         ...DarkTheme.colors,
         background: colors.ink,
@@ -58,7 +59,7 @@ const navigationTheme = {
         primary: colors.accent,
         notification: colors.accent,
     },
-};
+}));
 
 const ConversationsStack = () => {
     return (
@@ -142,6 +143,11 @@ const MainTabs = () => (
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
+// Changing the look draws every screen again. What the phone changes by itself
+// waits until nobody is writing or about to answer a call.
+const HOLD_LOOK = new Set(['Chat', 'PingAI', 'NewGroup', 'Call', 'IncomingCall', 'Driving', 'Auth', 'CompleteProfile', 'PasswordRecovery']);
+setLookBusyCheck(() => navigationRef.isReady() && HOLD_LOOK.has(navigationRef.getCurrentRoute()?.name ?? ''));
+
 // Inner component to use hooks with navigation context
 const PushNotificationHandler = () => {
     usePushNotifications(navigationRef);
@@ -156,6 +162,8 @@ const PushNotificationHandler = () => {
 export const AppNavigator = () => {
     const { session, user, profile, initialized, profileComplete, passwordRecoveryPending } = useAuth();
     const userId = user?.id ?? null;
+    const look = useLook();
+    const placeKept = useRef<{ owner: string | null; state?: NavigationState }>({ owner: null });
     // null while it is being read for this person.
     const [welcome, setWelcome] = useState<{ owner: string; seen: boolean } | null>(null);
     const welcomeSeen = welcome && welcome.owner === userId ? welcome.seen : null;
@@ -190,9 +198,15 @@ export const AppNavigator = () => {
 
     return (
         <NavigationContainer
-            key={userId ?? 'signed-out'}
+            key={`${userId ?? 'signed-out'}:${look}`}
             ref={navigationRef}
             theme={navigationTheme}
+            // A new look opens on the very screen where the person was.
+            initialState={placeKept.current.owner === userId ? placeKept.current.state : undefined}
+            onStateChange={(state) => {
+                placeKept.current = { owner: userId, state };
+                settleLook();
+            }}
         >
             {/* Permissions are asked only after the welcome has said what they are for. */}
             {signedIn && welcomeSeen && <PushNotificationHandler />}

@@ -63,7 +63,7 @@ import { ChatCompositeNavigationProp, ChatScreenProps } from '../navigation/type
 import { useChatOperation } from '../hooks/useChatOperation';
 import LocationConfirmModal from '../components/LocationConfirmModal';
 import { Glass, GlassBackdrop } from '../design/Glass';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, currentLook, night, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { SheetFill, sheetSurface } from '../design/Sheet';
 import { createClientMessageId } from '../utils/synchronization';
@@ -111,11 +111,10 @@ function formatDateDivider(iso: string) {
     return d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-const COLORS = gradients.avatar.map(([top]) => top);
 function avatarColor(str: string) {
     let hash = 0;
     for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
-    return COLORS[Math.abs(hash) % COLORS.length];
+    return gradients.avatar[Math.abs(hash) % gradients.avatar.length][0];
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
@@ -828,7 +827,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
         <GestureHandlerRootView style={{ flex: 1 }}>
             <GlassBackdrop calm>
             <View pointerEvents="none" style={styles.veil} />
-            <StatusBar barStyle="light-content" />
+            <StatusBar barStyle={currentLook() === 'dark' ? 'light-content' : 'dark-content'} />
             <ChatHeader
                 chatTitle={isSelf ? 'Para mí' : (isGroup ? groupMetadata?.name : otherUser?.full_name)}
                 subtitle={headerSubtitle}
@@ -1286,7 +1285,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     // Darkens the waves behind the messages so the bubbles lead.
     veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.chatVeil },
     container: { flex: 1 },
@@ -1323,7 +1322,7 @@ const styles = StyleSheet.create({
         borderRadius: radius.sm,
         overflow: 'hidden',
     },
-    viewerBackdrop: { flex: 1, backgroundColor: colors.ink, justifyContent: 'center', alignItems: 'center' },
+    viewerBackdrop: { flex: 1, backgroundColor: night.ink, justifyContent: 'center', alignItems: 'center' },
     viewerImage: { width: '100%', height: '100%' },
     viewerClose: { position: 'absolute', top: 50, right: 20 },
     draftActionsBar: {
@@ -1371,4 +1370,4 @@ const styles = StyleSheet.create({
     sendStatusText: { fontFamily: fonts.medium, fontSize: 12, color: colors.textFaint },
     blockedBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder, backgroundColor: colors.glassRaised },
     blockedText: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 19, color: colors.textSoft },
-});
+}));

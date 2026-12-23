@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, space } from './tokens';
+import { colors, radius, space, themed } from './tokens';
 import { fonts, type } from './typography';
 import { SheetFill, sheetSurface } from './Sheet';
 
@@ -98,7 +98,7 @@ export function ConfirmHost() {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     scrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', padding: space.xl },
     card: {
         ...sheetSurface,
@@ -116,4 +116,4 @@ const styles = StyleSheet.create({
     cancel: { backgroundColor: colors.glassRaised },
     cancelText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
     confirmText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.onAccent },
-});
+}));

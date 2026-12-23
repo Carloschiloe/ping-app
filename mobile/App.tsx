@@ -13,8 +13,9 @@ import LockScreen from './src/components/LockScreen';
 import NetInfo from '@react-native-community/netinfo';
 import { API_URL } from './src/api/client';
 import { getBackendHealthUrl } from './src/utils/backendHealth';
-import { colors, space } from './src/design/tokens';
+import { colors, space, themed } from './src/design/tokens';
 import { fonts, useDesignFonts } from './src/design/typography';
+import { loadLook, useLook } from './src/design/lookChoice';
 import { ConfirmHost } from './src/design/ConfirmDialog';
 import { installCrashReporter } from './src/utils/appTelemetry';
 
@@ -132,6 +133,9 @@ const BackendBanner = () => {
 
 export default function App() {
     const fontsLoaded = useDesignFonts();
+    const [lookReady, setLookReady] = useState(false);
+    useEffect(() => { void loadLook().finally(() => setLookReady(true)); }, []);
+    if (!lookReady) return null;
     if (!fontsLoaded) return null;
     return (
         <SafeAreaProvider>
@@ -144,11 +148,12 @@ export default function App() {
 
 function AccountQueries() {
     const { user } = useAuth();
+    const look = useLook();
     const client = useAccountQueryClient(user?.id);
     return (
         <QueryClientProvider client={client}>
             <AppContent />
-            <React.Fragment key={user?.id ?? 'signed-out'}>
+            <React.Fragment key={`${user?.id ?? 'signed-out'}:${look}`}>
                 <ConfirmHost />
             </React.Fragment>
         </QueryClientProvider>
@@ -158,6 +163,7 @@ function AccountQueries() {
 const AppContent = () => {
     const appQueryClient = useQueryClient();
     const { user } = useAuth();
+    const look = useLook();
     usePersistedChats(user?.id);
     const [isLocked, setIsLocked] = useState(false);
     const appState = useRef(AppState.currentState);
@@ -217,13 +223,13 @@ const AppContent = () => {
             <BackendBanner />
             <AppNavigator />
             {/* SDK 57: expo-status-bar ya no acepta backgroundColor (Android es edge-to-edge por defecto ahora) -- sólo el estilo de contenido sigue siendo configurable. */}
-            <StatusBar style="light" />
+            <StatusBar style={look === 'dark' ? 'light' : 'dark'} />
             {isLocked && <LockScreen onUnlock={handleUnlock} />}
         </>
     );
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     banner: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -237,6 +243,6 @@ const styles = StyleSheet.create({
     bannerBody: { flex: 1 },
     bannerTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
     bannerText: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.textSoft, marginTop: 2 },
-});
+}));
 
 registerRootComponent(App);

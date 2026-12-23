@@ -7,8 +7,8 @@ import Constants from 'expo-constants';
 import Reanimated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { GlassBackdrop, Glass } from '../design/Glass';
 import { PingOrb } from '../design/PingOrb';
-import { colors, gradients, radius, space } from '../design/tokens';
-import { fonts, type } from '../design/typography';
+import { night as colors, nightGradients as gradients, radius, space } from '../design/tokens';
+import { fonts, nightType as type } from '../design/typography';
 
 const PAGES = 3;
 
@@ -37,7 +37,7 @@ export default function WelcomeScreen({ firstName, onDone }: { firstName?: strin
     const last = page === PAGES - 1;
 
     return (
-        <GlassBackdrop>
+        <GlassBackdrop night>
             <View style={[styles.root, { paddingTop: insets.top + space.md, paddingBottom: insets.bottom + space.xl }]}>
                 <View style={styles.topBar}>
                     {!last && (

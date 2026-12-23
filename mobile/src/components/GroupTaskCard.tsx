@@ -30,7 +30,7 @@ import { dayBadge } from './compromisos/dayBadge';
 import { RescheduleModal } from './compromisos/RescheduleModal';
 import { CloseCommitmentSheet, type CloseOutcome } from './compromisos/CloseCommitmentSheet';
 import { useCloseCommitment } from '../hooks/useCloseCommitment';
-import { colors, gradients } from '../design/tokens';
+import { colors, gradients, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 
@@ -904,7 +904,7 @@ export default function GroupTaskCard({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     cardContainer: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1117,4 +1117,4 @@ const styles = StyleSheet.create({
         fontFamily: fonts.bold,
         fontSize: 14,
     },
-});
+}));

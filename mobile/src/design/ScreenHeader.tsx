@@ -3,14 +3,14 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glass } from './Glass';
-import { colors, gradients, space } from './tokens';
+import { colors, gradients, space, themed } from './tokens';
 import { fonts } from './typography';
 
 // The same metallic tone for a name every time it appears.
-export const avatarGradient = (str: string) => {
+export const avatarGradient = (str: string, tones = gradients.avatar) => {
     let hash = 0;
     for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
-    return gradients.avatar[Math.abs(hash) % gradients.avatar.length];
+    return tones[Math.abs(hash) % tones.length];
 };
 
 type ScreenHeaderProps = {
@@ -64,7 +64,7 @@ export function HeaderButton({ icon, label, onPress, disabled }: {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     bar: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -90,4 +90,4 @@ const styles = StyleSheet.create({
         borderColor: colors.glassBorder,
     },
     iconBtnDisabled: { opacity: 0.5 },
-});
+}));

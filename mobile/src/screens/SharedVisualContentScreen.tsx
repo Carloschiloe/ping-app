@@ -15,7 +15,7 @@ import { apiClient } from '../api/client';
 import { ForwardMessagesModal } from '../components/ForwardMessagesModal';
 import * as Haptics from 'expo-haptics';
 import { createClientMessageId } from '../utils/synchronization';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { ScreenHeader } from '../design/ScreenHeader';
 import { confirmAction } from '../design/ConfirmDialog';
@@ -165,7 +165,7 @@ export default function SharedVisualContentScreen({ route, navigation }: SharedV
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     emptyText: { ...type.subhead, textAlign: 'center' },
@@ -179,4 +179,4 @@ const styles = StyleSheet.create({
     tile: { margin: 1, overflow: 'hidden', backgroundColor: colors.glassRaised },
     empty: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
     footer: { marginVertical: space.lg },
-});
+}));

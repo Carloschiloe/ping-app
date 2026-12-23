@@ -20,7 +20,7 @@ import { EditProfileSheet } from '../components/perfil/EditProfileSheet';
 import { Row, Section } from '../components/perfil/SettingsKit';
 import type { ProfileStackParamList } from '../navigation/types';
 import { TAB_BAR_CLEARANCE } from '../design/FloatingTabBar';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { Glass } from '../design/Glass';
 import { useTopGlass } from '../design/TopGlass';
@@ -252,7 +252,7 @@ export function planLine(access: Access | undefined): PlanLine | null {
 
 const AVATAR = 84;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     header: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: space.xl, paddingBottom: space.lg },
     headerTitle: { ...type.display, marginTop: 2 },
@@ -302,4 +302,4 @@ const styles = StyleSheet.create({
     logoutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: 15 },
     logoutText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.danger },
     versionText: { ...type.caption, color: colors.textFaint, textAlign: 'center', marginTop: space.lg },
-});
+}));

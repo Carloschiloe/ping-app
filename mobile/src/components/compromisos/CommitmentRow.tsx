@@ -11,7 +11,7 @@ import { getProposalParticipationState } from '../../utils/agreement';
 import { getActorPresentation } from '../../utils/actorPresentation';
 import { dueText, newDateText, otherPersonText } from '../../utils/commitmentWhen';
 import type { ChatsTabNavigationProp } from '../../navigation/types';
-import { colors, radius } from '../../design/tokens';
+import { colors, radius, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { SheetFill, sheetSurface, useSheetBottom } from '../../design/Sheet';
 
@@ -477,7 +477,7 @@ export function CommitmentRow({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     row: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -529,4 +529,4 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontFamily: fonts.medium,
     },
-});
+}));

@@ -8,7 +8,7 @@ import Animated, {
     withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Stop } from 'react-native-svg';
-import { colors } from './tokens';
+import { night as colors } from './tokens';
 
 export type PingOrbState = 'idle' | 'listening' | 'thinking';
 

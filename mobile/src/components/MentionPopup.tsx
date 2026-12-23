@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { colors } from '../design/tokens';
+import { colors, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 
 interface Participant {
@@ -42,13 +42,13 @@ const MentionPopup = ({ participants, onSelect }: MentionPopupProps) => {
 
 export default MentionPopup;
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     mentionPopup: {
         backgroundColor: colors.surfaceSolid,
         marginHorizontal: 8,
         marginBottom: 4,
         borderRadius: 16,
-        shadowColor: colors.ink, shadowOpacity: 0.12, shadowRadius: 8, elevation: 5,
+        shadowColor: colors.shadow, shadowOpacity: 0.12, shadowRadius: 8, elevation: 5,
         borderWidth: 1, borderColor: colors.glassBorder,
         overflow: 'hidden',
         maxHeight: 200,
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.accentTint,
         alignItems: 'center', justifyContent: 'center',
     },
-    mentionAvatarLetter: { color: colors.onAccent, fontFamily: fonts.bold, fontSize: 15 },
+    mentionAvatarLetter: { color: colors.onTint, fontFamily: fonts.bold, fontSize: 15 },
     mentionName: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
     mentionEmail: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint },
-});
+}));

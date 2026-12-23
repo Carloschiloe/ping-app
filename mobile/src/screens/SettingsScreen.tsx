@@ -29,11 +29,12 @@ import { canUseFullScreenAlarm, hasVorianAlarm, openFullScreenAlarmSettings } fr
 import { focusLabel, loadFocus, setFocusMinutes } from '../utils/focusMode';
 import { exportMyData } from '../utils/exportMyData';
 import { appSoundsEnabled, loadAppSoundsPreference, playAppSound, setAppSoundsEnabled } from '../utils/appSounds';
+import { chooseLook, lookChoice, type LookChoice } from '../design/lookChoice';
 import { TAB_BAR_CLEARANCE } from '../design/FloatingTabBar';
 import { Glass } from '../design/Glass';
 import { useTopGlass } from '../design/TopGlass';
 import Reanimated from 'react-native-reanimated';
-import { colors, gradients, space } from '../design/tokens';
+import { colors, gradients, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 
 // Everything the person can set, grouped the way a phone's settings are.
@@ -96,6 +97,13 @@ export default function SettingsScreen() {
     const handleToggleOpenInVoice = (value: boolean) => {
         setOpenInVoice(value);
         void saveOpenInVoice(value);
+    };
+
+    // Drawn again even when both choices look the same right now.
+    const [, setChosen] = useState<LookChoice>(lookChoice());
+    const chooseLookAndShow = (next: LookChoice) => {
+        setChosen(next);
+        chooseLook(next);
     };
 
     const [focusEnd, setFocusEnd] = useState<number | null>(null);
@@ -317,7 +325,32 @@ export default function SettingsScreen() {
                 </View>
             </View>
 
-            <Section order={0} label="AVISOS">
+            <Section order={0} label="APARIENCIA">
+                <View style={styles.looks} accessibilityRole="radiogroup">
+                    {LOOKS.map(({ choice, name, icon }) => {
+                        const selected = lookChoice() === choice;
+                        return (
+                            <TouchableOpacity
+                                key={choice}
+                                onPress={() => chooseLookAndShow(choice)}
+                                style={[styles.look, selected && styles.hourChipActive]}
+                                accessibilityRole="radio"
+                                accessibilityLabel={name}
+                                accessibilityState={{ checked: selected }}
+                            >
+                                {selected && <LinearGradient colors={gradients.accent} style={StyleSheet.absoluteFill} />}
+                                <Ionicons name={icon} size={20} color={selected ? colors.onAccent : colors.textSoft} />
+                                <Text style={[styles.lookText, selected && styles.hourChipTextActive]}>{name}</Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
+                <Text style={styles.lookHint}>
+                    {lookChoice() === 'auto' ? 'Vorian usa el mismo modo que tu teléfono.' : 'Las llamadas, la voz y el modo conducir son siempre oscuros.'}
+                </Text>
+            </Section>
+
+            <Section order={1} label="AVISOS">
                 <Row icon="sunny-outline" title="Resumen del día" subtitle="Lo que tienes, a la hora y los días que elijas">
                     <Toggle value={dailySummaryEnabled} onValueChange={handleToggleDailySummary} />
                 </Row>
@@ -385,7 +418,7 @@ export default function SettingsScreen() {
                 </Row>
             </Section>
 
-            <Section order={1} label="PRIVACIDAD Y SEGURIDAD">
+            <Section order={2} label="PRIVACIDAD Y SEGURIDAD">
                 {hasBiometricHw && (
                     <Row icon="finger-print-outline" title="Bloqueo con huella o rostro">
                         <Toggle value={biometricEnabled} onValueChange={handleToggleBiometric} />
@@ -400,7 +433,7 @@ export default function SettingsScreen() {
                 <Row divider icon="hand-left-outline" title="Personas bloqueadas" onPress={() => setBlockedVisible(true)} />
             </Section>
 
-            <Section order={2} label="VORIAN">
+            <Section order={3} label="VORIAN">
                 <Row icon="ear-outline" title="Escuchar «Hola Vorian»" subtitle="Con la app abierta, di «Hola Vorian» para hablarle">
                     <Toggle value={wakeWordOn} onValueChange={handleToggleWakeWord} />
                 </Row>
@@ -414,12 +447,12 @@ export default function SettingsScreen() {
                 )}
             </Section>
 
-            <Section order={3} label="TUS DATOS">
+            <Section order={4} label="TUS DATOS">
                 <Row icon="download-outline" title="Descargar mis datos" subtitle={exportingData ? 'Preparando el archivo…' : 'Una copia de lo que guardaste en Vorian'} onPress={handleExportData} />
                 <Row divider danger icon="trash-outline" title="Eliminar mi cuenta" accessibilityLabel="Eliminar mi cuenta" onPress={() => setDeleteAccountVisible(true)} />
             </Section>
 
-            <Section order={4} label="AYUDA">
+            <Section order={5} label="AYUDA">
                 <Row icon="chatbox-ellipses-outline" title="Comentarios y sugerencias" subtitle="Cuéntanos qué mejorar" onPress={() => setFeedbackVisible(true)} />
                 <Row divider icon="document-lock-outline" title="Política de privacidad" onPress={() => openLegal('privacy')} />
                 <Row divider icon="document-text-outline" title="Términos de uso" onPress={() => openLegal('terms')} />
@@ -452,6 +485,12 @@ export default function SettingsScreen() {
     );
 }
 
+const LOOKS: { choice: LookChoice; name: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+    { choice: 'light', name: 'Claro', icon: 'sunny-outline' },
+    { choice: 'dark', name: 'Oscuro', icon: 'moon-outline' },
+    { choice: 'auto', name: 'Automático', icon: 'phone-portrait-outline' },
+];
+
 // Days for the summary, Monday first as people read a week; 0 = Sunday, as the server counts them.
 const WEEK = [
     { day: 1, short: 'L', name: 'lunes' },
@@ -477,11 +516,25 @@ export function describeDays(days: number[]): string {
     return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`.replace(/^./, (c) => c.toUpperCase());
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     header: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl, paddingBottom: space.sm },
     headerTitle: { ...type.display, marginTop: 2 },
     back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderTopColor: colors.glassEdge },
+
+    looks: { flexDirection: 'row', gap: space.sm, padding: space.md, paddingBottom: space.sm },
+    look: {
+        flex: 1,
+        minHeight: 62,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        overflow: 'hidden',
+        backgroundColor: colors.glassRaised,
+    },
+    lookText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSoft },
+    lookHint: { ...type.subhead, fontSize: 13, paddingHorizontal: space.lg, paddingBottom: space.md },
 
     hourRow: { flexDirection: 'column', alignItems: 'flex-start', gap: space.sm, paddingTop: 0, paddingLeft: ICON_INSET },
     hourChipActive: { backgroundColor: colors.accent },
@@ -515,4 +568,4 @@ const styles = StyleSheet.create({
     allowRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.xs },
     allowText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.accentBright },
     daysHint: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint },
-});
+}));

@@ -8,7 +8,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { getDisplayNameValidationError, normalizeDisplayName, normalizeOptionalPhone } from '../../utils/profile';
 import { uploadPrivateProfileAvatar, uploadPrivateProfileCover } from '../../lib/privateFiles';
 
-import { colors } from '../../design/tokens';
+import { colors, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { SheetFill, sheetSurface } from '../../design/Sheet';
 interface EditProfileSheetProps {
@@ -174,7 +174,7 @@ export function EditProfileSheet({
                             ? <CachedImage uri={currentCoverUri} style={styles.coverImage} />
                             : <View style={[styles.coverImage, { backgroundColor: colors.glassRaised }]} />}
                         <View style={styles.coverChip}>
-                            <Ionicons name="image-outline" size={14} color={colors.text} />
+                            <Ionicons name="image-outline" size={14} color={colors.onAccent} />
                             <Text style={styles.coverChipText}>Cambiar fondo</Text>
                         </View>
                     </TouchableOpacity>
@@ -221,7 +221,7 @@ export function EditProfileSheet({
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     overlay: {
         flex: 1,
         backgroundColor: colors.scrim,
@@ -278,9 +278,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: 10,
         paddingVertical: 6,
         borderRadius: 999,
-        backgroundColor: colors.scrim,
+        backgroundColor: colors.mediaVeil,
     },
-    coverChipText: { fontSize: 12, fontFamily: fonts.semibold, color: colors.text },
+    coverChipText: { fontSize: 12, fontFamily: fonts.semibold, color: colors.onAccent },
     avatarWrap: {
         alignItems: 'center',
         marginTop: -40,
@@ -342,4 +342,4 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         fontSize: 15,
     },
-});
+}));

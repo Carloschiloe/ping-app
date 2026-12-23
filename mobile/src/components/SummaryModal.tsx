@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, TouchableOpacity, View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, gradients, radius, space } from '../design/tokens';
+import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 import { PingOrb } from '../design/PingOrb';
@@ -37,7 +37,7 @@ function Section({ icon, title, children }: { icon: keyof typeof Ionicons.glyphM
     return (
         <View style={styles.card}>
             {/* No blur here: a sheet is its own window and its blur turns grey once the phone rests. */}
-            <LinearGradient colors={['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.03)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={gradients.cardSheen} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
             <View style={styles.cardHeader}>
                 <Ionicons name={icon} size={16} color={colors.accentBright} />
                 <Text style={styles.cardTitle}>{title}</Text>
@@ -47,12 +47,12 @@ function Section({ icon, title, children }: { icon: keyof typeof Ionicons.glyphM
     );
 }
 
-const STATE_LOOK: Record<SummaryCommitment['state'], { label: string; tone: string }> = {
+const STATE_LOOK: Record<SummaryCommitment['state'], { label: string; tone: string }> = themed(() => ({
     overdue: { label: 'Atrasado', tone: colors.warning },
     pending: { label: 'Pendiente', tone: colors.accentBright },
     expired: { label: 'Sin respuesta', tone: colors.textSoft },
     done: { label: 'Cumplido', tone: colors.success },
-};
+}));
 
 function CommitmentLine({ item }: { item: SummaryCommitment }) {
     const look = STATE_LOOK[item.state];
@@ -179,7 +179,7 @@ export function SummaryModal({ summary, loading = false, onClose, onAskPing, com
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
     sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: space.xl, maxHeight: '85%', ...sheetSurface },
     header: { flexDirection: 'row', alignItems: 'center', marginBottom: space.lg, gap: space.md },
@@ -215,4 +215,4 @@ const styles = StyleSheet.create({
     doneText: { color: colors.onAccent, fontFamily: fonts.bold, fontSize: 15 },
     reportLink: { alignSelf: 'center', paddingTop: space.md, paddingHorizontal: space.lg },
     reportText: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.textFaint, textDecorationLine: 'underline' },
-});
+}));

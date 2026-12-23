@@ -9,7 +9,7 @@ import { PingOrb } from '../design/PingOrb';
 import { Glass } from '../design/Glass';
 import { avatarGradient } from '../design/ScreenHeader';
 import { groupInitialsOf, initialsOf } from '../utils/initials';
-import { colors, space } from '../design/tokens';
+import { colors, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import {
     getFreshProfileAvatarUrl,
@@ -94,7 +94,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 <View style={styles.avatarWrap}>
                     <LinearGradient colors={avatarGradient(chatTitle || 'chat')} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
                         {isSelf
-                            ? <Ionicons name="bookmark" size={18} color={colors.accentBright} />
+                            ? <Ionicons name="bookmark" size={18} color={colors.avatarIcon} />
                             : <Text style={styles.avatarText}>{isGroup ? groupInitialsOf(chatTitle) : initialsOf(chatTitle)}</Text>}
                     </LinearGradient>
                     {online && <View style={styles.onlineDot} />}
@@ -151,7 +151,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     );
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     bar: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
         borderWidth: 2.5,
         borderColor: colors.ink,
     },
-    avatarText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.silver },
+    avatarText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.avatarInk },
     titleWrap: { flex: 1, minHeight: 40, justifyContent: 'center', marginLeft: 2 },
     title: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: -0.2, color: colors.text },
     subtitle: { fontFamily: fonts.medium, fontSize: 12, color: colors.textFaint, marginTop: 1 },
@@ -200,4 +200,4 @@ const styles = StyleSheet.create({
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: colors.glassBorder,
     },
-});
+}));

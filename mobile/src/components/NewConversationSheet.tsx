@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import Reanimated, { SlideInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, space } from '../design/tokens';
+import { colors, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { SheetFill, sheetSurface } from '../design/Sheet';
 
@@ -63,7 +63,7 @@ export function NewConversationSheet({ visible, onClose, onNewChat, onNewGroup }
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
     sheet: {
         borderTopLeftRadius: radius.xl,
@@ -105,4 +105,4 @@ const styles = StyleSheet.create({
     optionDetail: { ...type.subhead, fontSize: 13, marginTop: 2 },
     cancel: { alignItems: 'center', paddingVertical: 14, marginTop: space.xs },
     cancelText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.textSoft },
-});
+}));

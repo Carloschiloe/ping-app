@@ -17,10 +17,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, gradients, radius, space } from '../../design/tokens';
-import { fonts, type } from '../../design/typography';
+import { night as colors, nightGradients as gradients, radius, space } from '../../design/tokens';
+import { fonts, nightType as type } from '../../design/typography';
 import { Glass, GlassBackdrop } from '../../design/Glass';
 import type { AuthMode } from '../../utils/authForm';
 
@@ -40,8 +39,7 @@ export function AuthScaffold({ children, buildLabel, condensedBrand = false }: A
     const compact = height < 760 || width < 360;
 
     return (
-        <GlassBackdrop moving>
-            <StatusBar style="light" />
+        <GlassBackdrop night moving>
             <View pointerEvents="none" style={styles.glow} />
             <SafeAreaView style={styles.flex}>
                 <KeyboardAvoidingView
