@@ -28,6 +28,7 @@ const makeDueAt = () => new Date(Date.now() + 4 * 60 * 1000).toISOString();
 
 let commitments: any[];
 let sentKeys: string[];
+let answers: Array<{ proposal_id: string; participant_user_id: string; status: string }>;
 
 /** Every query chain ends in the rows of its table. */
 function configureDatabase(dueAt: string) {
@@ -36,14 +37,20 @@ function configureDatabase(dueAt: string) {
         proposal_id: null, due_at: dueAt, created_at: '2026-01-01T00:00:00.000Z',
     }];
     sentKeys = [];
+    answers = [];
     fromMock.mockImplementation((table: string) => {
+        let statuses: string[] | null = null;
         const rows = () => ({
             profiles: ['user-1', 'user-2'].map((id) => ({ id, full_name: 'Ana Soto', timezone: null, expo_push_token: `ExponentPushToken[${id}]` })),
             commitments,
+            commitment_proposal_responses: answers.filter((a) => !statuses || statuses.includes(a.status)),
             notification_delivery_ledger: sentKeys.map((delivery_key) => ({ delivery_key })),
         } as Record<string, any[]>)[table] ?? [];
         const query: any = { then: (resolve: any) => resolve({ data: rows(), error: null }) };
-        for (const step of ['select', 'in', 'is', 'eq', 'gte', 'lte']) query[step] = vi.fn(() => query);
+        for (const step of ['select', 'in', 'is', 'eq', 'gte', 'lte']) query[step] = vi.fn((column: string, value: any) => {
+            if (column === 'status' && table === 'commitment_proposal_responses') statuses = [value].flat();
+            return query;
+        });
         return query;
     });
 }
@@ -111,6 +118,20 @@ describe('push delivery outcome persistence', () => {
         await checkDueCommitments();
 
         expect(sendMock.mock.calls[0][0]).toMatchObject([{ to: 'ExponentPushToken[user-2]', priority: 'high' }]);
+    });
+
+    it('a meeting reminds also whoever proposed the date that was agreed', async () => {
+        configureDatabase(makeDueAt());
+        Object.assign(commitments[0], { type: 'meeting', proposal_id: 'p1' });
+        answers = [
+            { proposal_id: 'p1', participant_user_id: 'user-1', status: 'approved' },
+            { proposal_id: 'p1', participant_user_id: 'user-2', status: 'counter_proposed' },
+        ];
+        sendMock.mockResolvedValue([{ status: 'ok', id: 't' }, { status: 'ok', id: 't2' }]);
+
+        await checkDueCommitments();
+
+        expect(sendMock.mock.calls[0][0].map((m: any) => m.to)).toEqual(['ExponentPushToken[user-1]', 'ExponentPushToken[user-2]']);
     });
 
     it('one that cannot be claimed does not hold back the rest', async () => {

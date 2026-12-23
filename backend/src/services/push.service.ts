@@ -39,7 +39,7 @@ async function loadPeople(userIds: string[]): Promise<Map<string, Person>> {
     return people;
 }
 
-/** Who said yes to each agreement, by proposal. */
+/** Who said yes to each agreement, by proposal. Proposing the date that was agreed is a yes too. */
 async function loadParticipants(commitments: DueCommitment[]): Promise<Map<string, string[]>> {
     const participants = new Map<string, string[]>();
     const proposalIds = commitments
@@ -50,7 +50,7 @@ async function loadParticipants(commitments: DueCommitment[]): Promise<Map<strin
         .from('commitment_proposal_responses')
         .select('proposal_id, participant_user_id')
         .in('proposal_id', proposalIds)
-        .eq('status', 'approved');
+        .in('status', ['approved', 'counter_proposed']);
     if (error) throw error;
     for (const row of data || []) {
         participants.set(row.proposal_id, [...(participants.get(row.proposal_id) || []), row.participant_user_id]);

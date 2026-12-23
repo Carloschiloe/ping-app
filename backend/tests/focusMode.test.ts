@@ -84,7 +84,8 @@ describe('Modo foco', () => {
     it('quiets messages and commitment news, never calls or my own reminders', () => {
         expect(read('controllers/conversation.controller.ts').match(/await withoutPeopleInFocus/g)).toHaveLength(1);
         expect(read('services/messageNotice.service.ts')).toContain('await withoutPeopleInFocus(');
-        expect(read('services/commitment.service.ts')).toContain('withoutPeopleInFocus([userId!])');
+        expect(read('services/agreementNotice.service.ts')).toContain('await withoutPeopleInFocus(');
+        expect(read('services/commitment.service.ts')).not.toContain('NotificationService');
         expect(read('services/operation.service.ts')).toContain('withoutPeopleInFocus([userId])');
         for (const file of ['controllers/agora.controller.ts', 'services/push.service.ts', 'services/assistant/assistantInitiative.service.ts']) {
             expect(read(file)).not.toContain('withoutPeopleInFocus');
