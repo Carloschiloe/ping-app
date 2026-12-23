@@ -272,7 +272,7 @@ export default function TaskHistoryScreen() {
                     ListEmptyComponent={
                         <View style={styles.emptyWrap}>
                             <View style={styles.emptyIcon}>
-                                <Ionicons name="checkmark-done-outline" size={30} color={colors.accentBright} />
+                                <Ionicons name="checkmark-circle-outline" size={30} color={colors.accentBright} />
                             </View>
                             <Text style={styles.emptyText}>{items.length ? 'Nada con este filtro' : 'Aún no hay compromisos'}</Text>
                             <Text style={styles.emptySubtext}>{items.length ? 'Elige otra persona para ver más' : 'Lo que acuerden en este chat aparecerá aquí'}</Text>

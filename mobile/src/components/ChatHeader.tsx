@@ -167,7 +167,7 @@ const styles = themed(() => StyleSheet.create({
     avatar: {
         width: 40,
         height: 40,
-        borderRadius: 14,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
@@ -191,13 +191,11 @@ const styles = themed(() => StyleSheet.create({
     actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     orbBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
     iconBtn: {
-        width: 34,
-        height: 34,
-        borderRadius: 17,
+        width: 38,
+        height: 38,
+        borderRadius: 19,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.glassRaised,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.glassBorder,
+        backgroundColor: colors.glassDim,
     },
 }));

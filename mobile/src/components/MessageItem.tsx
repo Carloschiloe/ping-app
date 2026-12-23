@@ -103,10 +103,12 @@ function InlineLinkText({
     text,
     textStyle,
     linkColor,
+    endRoom = '',
 }: {
     text: string;
     textStyle: object | object[];
     linkColor: string;
+    endRoom?: string;
 }) {
     const parts = text.split(URL_REGEX);
     return (
@@ -124,17 +126,25 @@ function InlineLinkText({
                     <Text key={i}>{part}</Text>
                 ),
             )}
+            {endRoom}
         </Text>
     );
 }
 
 // Delivery ticks are sized to be read at a glance.
-const TICK_SIZE = 17;
+const TICK_SIZE = 15;
+// Blank room at the end of a text, so the time fits on its last line.
+const ROOM = '\u00A0';
+const ROOM_MINE = ` ${ROOM.repeat(13)}`;
+const ROOM_THEIRS = ` ${ROOM.repeat(8)}`;
 
 interface MessageItemProps {
     item: any;
     user: any;
     isGroup: boolean;
+    // The message right above or below is from the same person, moments apart.
+    joinsAbove?: boolean;
+    joinsBelow?: boolean;
     isMultiSelecting: boolean;
     isSelected: boolean;
     highlightedMsgId: string | null;
@@ -154,7 +164,7 @@ interface MessageItemProps {
 }
 
 const MessageItemComponent = ({
-    item, user, isGroup, isMultiSelecting, isSelected,
+    item, user, isGroup, joinsAbove = false, joinsBelow = false, isMultiSelecting, isSelected,
     highlightedMsgId, groupTasks, onPress, onLongPress,
     onToggleSelect, onSwipeLeft, onViewReactions,
     onAvatarPress,
@@ -372,6 +382,10 @@ const MessageItemComponent = ({
     // the picture, so the picture can fill the whole bubble.
     const metaOnMedia = (isImage || isVideo) && (!!mediaUrl || !!pendingAttachmentState) && !description;
 
+    // On a plain text the time shares the last line instead of taking its own.
+    const timeInline = !isTombstoned && !pendingAttachmentState && !hasPrivateAttachment
+        && !isImage && !isVideo && !isAudio && !isDocument && !isLocationShare;
+
     const closeSwipeable = () => {
         if (item.id && swipeableRowRefs.current.has(item.id)) {
             swipeableRowRefs.current.get(item.id)?.close();
@@ -410,7 +424,7 @@ const MessageItemComponent = ({
             }}
         >
             <Reanimated.View entering={entering}>
-                <View style={[styles.msgRow, isMe ? styles.msgRowMe : styles.msgRowThem, { marginBottom: 2 }]}>
+                <View style={[styles.msgRow, isMe ? styles.msgRowMe : styles.msgRowThem, joinsAbove && styles.msgRowJoins, joinsBelow && styles.msgRowJoined]}>
                 {isMultiSelecting && (
                     <TouchableOpacity onPress={() => onToggleSelect(item.id)} style={styles.checkbox}>
                         <View style={[styles.checkCircle, isSelected && styles.checkCircleOn]}>
@@ -419,7 +433,7 @@ const MessageItemComponent = ({
                     </TouchableOpacity>
                 )}
 
-                {!isMe && isGroup && (
+                {!isMe && isGroup && (joinsBelow ? <View style={styles.senderAvatarContainer} /> : (
                     <TouchableOpacity
                         style={styles.senderAvatarContainer}
                         onPress={async () => {
@@ -452,9 +466,9 @@ const MessageItemComponent = ({
                             );
                         })()}
                     </TouchableOpacity>
-                )}
+                ))}
 
-                <View style={{ maxWidth: isGroup ? '72%' : '80%', position: 'relative' }}>
+                <View style={{ maxWidth: isGroup ? '76%' : '84%', position: 'relative' }}>
                     <TouchableOpacity
                         activeOpacity={0.85}
                         onPress={() => onPress({
@@ -466,6 +480,8 @@ const MessageItemComponent = ({
                         style={[
                             styles.bubble,
                             isTombstoned ? styles.bubbleGone : isMe ? styles.bubbleMe : styles.bubbleThem,
+                            joinsAbove && (isMe ? styles.joinAboveMe : styles.joinAboveThem),
+                            !joinsBelow && (isMe ? styles.tailMe : styles.tailThem),
                             (isImage || isVideo) ? styles.bubbleVisual : isAudio && styles.bubbleMedia,
                             isSelected && styles.bubbleSelected,
                             item.id === highlightedMsgId && styles.bubbleHighlighted,
@@ -514,7 +530,7 @@ const MessageItemComponent = ({
                             </View>
                         )}
 
-                        {!isMe && isGroup && (
+                        {!isMe && isGroup && !joinsAbove && (
                             <Text style={[styles.senderName, item.reply_to && { marginTop: -2, marginBottom: 0 }]} numberOfLines={1}>
                                 {(() => {
                                     const p = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles;
@@ -672,9 +688,10 @@ const MessageItemComponent = ({
                                     isTombstoned && styles.msgTextGone,
                                 ]}
                                 linkColor={isMe ? colors.onAccent : colors.accentBright}
+                                endRoom={timeInline ? (isMe ? ROOM_MINE : ROOM_THEIRS) : ''}
                             />
                         )}
-                        <View style={[styles.metaRow, metaOnMedia ? styles.metaOverlay : (isImage || isVideo) && styles.metaInline]}>
+                        <View style={[styles.metaRow, metaOnMedia ? styles.metaOverlay : (isImage || isVideo) && styles.metaInline, timeInline && styles.metaLastLine]}>
                                                         <Text style={[styles.timeText, isMe ? styles.timeMe : styles.timeThem, metaOnMedia && { color: colors.onAccent }]}>{time}</Text>
                             {isMe && !isTombstoned && (
                                 <View style={{ marginLeft: 4 }}>
@@ -764,6 +781,8 @@ export const MessageItem = memo(MessageItemComponent, (prev, next) => {
     return (
         prev.item.id === next.item.id &&
         prev.isSelected === next.isSelected &&
+        prev.joinsAbove === next.joinsAbove &&
+        prev.joinsBelow === next.joinsBelow &&
         prev.isMultiSelecting === next.isMultiSelecting &&
         prev.highlightedMsgId === next.highlightedMsgId &&
         prev.item.status === next.item.status &&
@@ -798,22 +817,27 @@ const styles = themed(() => StyleSheet.create({
         borderRadius: radius.sm,
         overflow: 'hidden',
     },
-    msgRow: { marginVertical: 4, flexDirection: 'row' },
+    msgRow: { marginTop: 7, marginBottom: 2, flexDirection: 'row' },
     msgRowMe: { justifyContent: 'flex-end' },
     msgRowThem: { justifyContent: 'flex-start' },
     bubble: {
         borderRadius: radius.lg,
         paddingHorizontal: 13,
-        paddingTop: 9,
+        paddingTop: 8,
         paddingBottom: 8,
     },
-    // Mine: the blue gradient drawn inside the bubble. Theirs: dark glass.
-    bubbleMe: { borderBottomRightRadius: 6 },
+    // Mine: the brand's blue, drawn inside the bubble. Theirs: a clean surface.
+    bubbleMe: { borderBottomRightRadius: 7 },
+    // Messages in a row from the same person read as one block.
+    joinAboveMe: { borderTopRightRadius: 7 },
+    joinAboveThem: { borderTopLeftRadius: 7 },
+    tailMe: { borderBottomRightRadius: radius.lg },
+    tailThem: { borderBottomLeftRadius: radius.lg },
+    msgRowJoined: { marginBottom: 1 },
+    msgRowJoins: { marginTop: 1 },
     bubbleThem: {
         backgroundColor: colors.bubbleThem,
-        borderBottomLeftRadius: 6,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.glassBorder,
+        borderBottomLeftRadius: 7,
     },
     // A deleted message is a trace, not a message: no bubble.
     bubbleGone: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 4, paddingBottom: 4 },
@@ -822,7 +846,7 @@ const styles = themed(() => StyleSheet.create({
     senderAvatarContainer: {
         width: 30, height: 30, marginRight: space.sm, alignSelf: 'flex-end', marginBottom: 2,
     },
-    senderAvatar: { width: 30, height: 30, borderRadius: 11 },
+    senderAvatar: { width: 30, height: 30, borderRadius: 15 },
     senderAvatarText: { fontFamily: fonts.semibold, color: colors.onAccent, fontSize: 11 },
     bubbleMedia: { padding: 3, overflow: 'hidden' },
     // Photos and videos fill the whole bubble, edge to edge.
@@ -832,6 +856,7 @@ const styles = themed(() => StyleSheet.create({
         backgroundColor: colors.mediaVeil, borderRadius: radius.sm, paddingHorizontal: 7, paddingVertical: 2,
     },
     metaInline: { paddingHorizontal: 8, paddingBottom: 4 },
+    metaLastLine: { position: 'absolute', right: 12, bottom: 8, marginTop: 0, paddingHorizontal: 0 },
     privateMediaLoading: {
         minWidth: 190,
         minHeight: 54,
@@ -852,7 +877,7 @@ const styles = themed(() => StyleSheet.create({
     pendingMediaText: { fontFamily: fonts.semibold, color: colors.onAccent, fontSize: 12 },
     privateMediaLoadingText: { fontFamily: fonts.medium, color: colors.textSoft, fontSize: 12 },
     senderName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.silver, marginBottom: 2 },
-    msgText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
+    msgText: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, letterSpacing: -0.15 },
     msgTextMe: { color: colors.onAccent },
     msgTextThem: { color: colors.text },
     forwardedLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 3 },
@@ -860,7 +885,7 @@ const styles = themed(() => StyleSheet.create({
     forwardedTextMe: { color: colors.onAccentSoft },
     msgTextOperation: { letterSpacing: 0.1 },
     metaRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 3, paddingHorizontal: 4 },
-    timeText: { fontFamily: fonts.medium, fontSize: 12 },
+    timeText: { fontFamily: fonts.regular, fontSize: 11.5 },
     timeMe: { color: colors.onAccentSoft },
     timeThem: { color: colors.textFaint },
     msgImage: { width: 250, height: 250 },

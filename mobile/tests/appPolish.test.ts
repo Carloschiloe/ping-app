@@ -21,7 +21,7 @@ describe('Small polish across the app', () => {
     it('the date on Hoy stays on one line', () => {
         const hoy = read('screens/HoyScreen.tsx');
         expect(hoy).toContain("format(new Date(), 'EEEE d MMM', { locale: es })");
-        expect(hoy).toContain('numberOfLines={1}>{todayLabel.toUpperCase()}');
+        expect(hoy).toContain('numberOfLines={1}>{todayLabel}');
     });
 
     it('a video still loading shows a soft card that says Video, not an empty box', () => {

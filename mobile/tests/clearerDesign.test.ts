@@ -41,7 +41,7 @@ describe('calm places to read', () => {
 
     it('a chat of two repeats no photo, and a deleted message has no bubble', () => {
         const item = read('components/MessageItem.tsx');
-        expect(item).toContain('{!isMe && isGroup && (\n                    <TouchableOpacity\n                        style={styles.senderAvatarContainer}');
+        expect(item).toContain('{!isMe && isGroup && (joinsBelow ? <View style={styles.senderAvatarContainer} /> : (');
         expect(item).toContain('isTombstoned ? styles.bubbleGone');
     });
 });

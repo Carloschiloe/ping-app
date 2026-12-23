@@ -19,13 +19,13 @@ export const fonts = {
 // One type scale for the whole app. Weight comes from the font family, so
 // these styles never set fontWeight.
 const scale = (colors: Palette) => ({
-    display: { fontFamily: fonts.bold, fontSize: 32, letterSpacing: -0.9, color: colors.text },
+    display: { fontFamily: fonts.bold, fontSize: 33, letterSpacing: -1.1, color: colors.text },
     title: { fontFamily: fonts.semibold, fontSize: 19, letterSpacing: -0.3, color: colors.text },
     headline: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: -0.2, color: colors.text },
     body: { fontFamily: fonts.regular, fontSize: 15, color: colors.text },
     subhead: { fontFamily: fonts.regular, fontSize: 14, color: colors.textSoft },
     caption: { fontFamily: fonts.medium, fontSize: 12, color: colors.textSoft },
-    overline: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1.1, color: colors.textSoft },
+    overline: { fontFamily: fonts.medium, fontSize: 13.5, letterSpacing: 0, color: colors.textFaint },
 });
 
 export const type = themed(() => scale(colors));

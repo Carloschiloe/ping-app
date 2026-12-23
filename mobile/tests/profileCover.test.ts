@@ -19,7 +19,7 @@ describe('Perfil stays tidy and can carry a cover photo', () => {
 
     it('Ajustes groups every setting under a clear label', () => {
         const settings = read('screens/SettingsScreen.tsx');
-        for (const label of ['AVISOS', 'PRIVACIDAD Y SEGURIDAD', 'VORIAN', 'TUS DATOS', 'AYUDA']) {
+        for (const label of ['Avisos', 'Privacidad y seguridad', 'Vorian', 'Tus datos', 'Ayuda']) {
             expect(settings).toContain(`label="${label}"`);
         }
         expect(read('navigation/index.tsx')).toContain('<ProfileStackNav.Screen name="Settings" component={SettingsScreen} />');

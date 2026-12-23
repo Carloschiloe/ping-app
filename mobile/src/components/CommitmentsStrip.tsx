@@ -42,7 +42,7 @@ export function CommitmentsStrip({ items, onPress, userId }: { items: any[]; onP
     return (
         <TouchableOpacity activeOpacity={0.8} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Compromisos: ${label.text}`}>
             <Glass style={styles.strip} intensity={40}>
-                <Ionicons name="checkmark-done-outline" size={16} color={colors.accentBright} />
+                <Ionicons name="checkmark-circle-outline" size={16} color={colors.accentBright} />
                 <Text style={styles.text} numberOfLines={1}>
                     {label.pending || label.late ? (
                         <>

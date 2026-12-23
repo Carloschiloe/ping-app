@@ -162,7 +162,7 @@ describe('no screen is left behind', () => {
 
     it('is the first thing in Ajustes, and keeps the person on the same screen', () => {
         const settings = read('screens/SettingsScreen.tsx');
-        expect(settings).toContain('<Section order={0} label="APARIENCIA">');
+        expect(settings).toContain('<Section order={0} label="Apariencia">');
         for (const name of ['Claro', 'Oscuro', 'Automático']) expect(settings).toContain(`name: '${name}'`);
         expect(read('navigation/index.tsx')).toContain('initialState={placeKept.current.owner === userId ? placeKept.current.state : undefined}');
     });

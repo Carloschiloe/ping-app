@@ -24,7 +24,7 @@ import { avatarGradient } from '../design/ScreenHeader';
 import { groupInitialsOf, initialsOf } from '../utils/initials';
 import { messagePreview } from '../utils/messagePreview';
 
-const AVATAR_SIZE = 52;
+const AVATAR_SIZE = 54;
 
 type ConversationRowProps = {
     item: any;
@@ -179,17 +179,17 @@ const styles = themed(() => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: space.xl,
-        paddingVertical: space.md,
+        paddingVertical: 11,
         gap: 14,
     },
     avatarWrap: { position: 'relative' },
-    avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: 18, overflow: 'hidden' },
+    avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2, overflow: 'hidden' },
     avatarOperation: { borderWidth: 1.5, borderColor: colors.accent },
     avatarFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     avatarImage: { width: '100%', height: '100%' },
     avatarText: { fontFamily: fonts.bold, fontSize: 17, color: colors.avatarInk, letterSpacing: 0.5 },
     onlineDot: {
-        position: 'absolute', right: -2, bottom: -2,
+        position: 'absolute', right: 0, bottom: 0,
         width: 14, height: 14, borderRadius: 7,
         backgroundColor: colors.online, borderWidth: 2.5, borderColor: colors.ink,
     },
@@ -200,16 +200,16 @@ const styles = themed(() => StyleSheet.create({
     topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 },
     nameRow: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: space.sm },
     name: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text, flexShrink: 1, letterSpacing: -0.2 },
-    nameUnread: { fontFamily: fonts.extrabold },
+    nameUnread: { fontFamily: fonts.bold },
     time: { fontFamily: fonts.medium, fontSize: 13, color: colors.textFaint },
-    timeUnread: { fontFamily: fonts.bold, color: colors.text },
+    timeUnread: { fontFamily: fonts.semibold, color: colors.accentBright },
     bottomRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     previewWrap: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: space.md },
     tickGap: { marginRight: 5 },
     preview: { fontFamily: fonts.regular, fontSize: 14.5, color: colors.textFaint, flexShrink: 1 },
-    previewUnread: { fontFamily: fonts.semibold, color: colors.text },
+    previewUnread: { fontFamily: fonts.medium, color: colors.text },
     previewTyping: { fontFamily: fonts.semibold, color: colors.accentBright },
     badge: { minWidth: 22, height: 22, borderRadius: radius.full, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center' },
-    badgeText: { fontFamily: fonts.extrabold, fontSize: 11.5, color: colors.onAccent },
+    badgeText: { fontFamily: fonts.bold, fontSize: 11.5, color: colors.onAccent },
     unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
 }));
