@@ -50,3 +50,16 @@ describe('what only shows on a real phone', () => {
         expect(read('components/ChatInput.tsx')).toMatch(/insets\.bottom \+ \(Platform\.OS === 'ios' \? 0 : 8\)/);
     });
 });
+
+describe('windows that rise from the bottom, on a real phone', () => {
+    it('slide with their own window, so none is left floating above the bottom', () => {
+        for (const file of ['components/NewConversationSheet.tsx', 'screens/AgentPreviewScreen.tsx']) {
+            expect(read(file)).not.toContain('SlideInDown');
+        }
+    });
+    it('the detail of a commitment is as tall as its content, so the date is never cut', () => {
+        const detail = read('components/compromisos/CommitmentDetailSheet.tsx');
+        expect(detail).toContain('scroll: { flexGrow: 0, flexShrink: 1 }');
+        expect(detail).not.toContain('<ScrollView style={{ flex: 1 }}');
+    });
+});

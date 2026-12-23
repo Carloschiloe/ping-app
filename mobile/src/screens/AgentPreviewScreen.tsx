@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Reanimated, { SlideInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
@@ -686,9 +685,9 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                 </View>
             </KeyboardAvoidingView>}
 
-            <Modal visible={!!citationsSheetFor} transparent animationType="fade" onRequestClose={() => setCitationsSheetFor(null)}>
+            <Modal visible={!!citationsSheetFor} transparent animationType="slide" onRequestClose={() => setCitationsSheetFor(null)}>
                 <Pressable style={styles.sheetOverlay} onPress={() => setCitationsSheetFor(null)}>
-                    <Reanimated.View entering={SlideInDown.duration(320)} style={[styles.sheetCard, { paddingBottom: Math.max(insets.bottom, space.lg) + space.sm }]}>
+                    <View style={[styles.sheetCard, { paddingBottom: Math.max(insets.bottom, space.lg) + space.sm }]}>
                         <SheetFill />
                         <View style={styles.sheetHandle} />
                         <Text style={styles.sheetTitle}>Fuentes de esta respuesta</Text>
@@ -710,7 +709,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                         <TouchableOpacity style={styles.sheetCloseBtn} onPress={() => setCitationsSheetFor(null)}>
                             <Text style={styles.sheetCloseText}>Cerrar</Text>
                         </TouchableOpacity>
-                    </Reanimated.View>
+                    </View>
                 </Pressable>
             </Modal>
             <LiveVoiceSession

@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
-import Reanimated, { SlideInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, space, themed } from '../design/tokens';
@@ -30,10 +29,10 @@ export function NewConversationSheet({ visible, onClose, onNewChat, onNewGroup }
     ];
 
     return (
-        <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+        <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
             <View style={styles.overlay}>
                 <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} accessibilityLabel="Cerrar" />
-                <Reanimated.View entering={SlideInDown.duration(320)} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) + space.sm }]}>
+                <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) + space.sm }]}>
                     <SheetFill />
                     <View style={styles.handle} />
                     <Text style={styles.title}>Nueva conversación</Text>
@@ -57,7 +56,7 @@ export function NewConversationSheet({ visible, onClose, onNewChat, onNewGroup }
                     <TouchableOpacity style={styles.cancel} onPress={onClose}>
                         <Text style={styles.cancelText}>Cancelar</Text>
                     </TouchableOpacity>
-                </Reanimated.View>
+                </View>
             </View>
         </Modal>
     );

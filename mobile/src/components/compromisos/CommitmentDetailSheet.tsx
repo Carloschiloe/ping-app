@@ -193,7 +193,7 @@ export function CommitmentDetailSheet({
                     </TouchableOpacity>
                 </View>
 
-                <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+                <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
                     {/* What it is, in the words of whoever reads it. */}
                     <View style={styles.facts}>
                         <Fact icon="calendar-outline" text={formatDetailDate(item.due_at)} hint={isOverdue ? dueText(item.due_at, true) : null} late={isOverdue} />
@@ -303,7 +303,6 @@ const styles = themed(() => StyleSheet.create({
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
         maxHeight: '80%',
-        minHeight: 320,
         paddingBottom: 32,
         ...sheetSurface,
     },
@@ -330,6 +329,8 @@ const styles = themed(() => StyleSheet.create({
         flex: 1,
         marginRight: 10,
     },
+    // As tall as what it says; it only scrolls when the sheet is full.
+    scroll: { flexGrow: 0, flexShrink: 1 },
     scrollBody: {
         paddingHorizontal: 20,
         paddingVertical: 10,
