@@ -4,6 +4,8 @@
 // Content is frozen (sección 40) — read verbatim from the authorized
 // step's arguments, never re-derived or touched by a model.
 import { persistUserMessage } from '../messagingApplication.service';
+import { notifyNewMessage } from '../messageNotice.service';
+import { assertDirectChatNotBlocked } from '../accountSafety.service';
 import { assertConversationParticipant } from '../../utils/authz';
 import { AppError } from '../../utils/AppError';
 import type { ToolExecutor, ToolExecutionContext, ToolExecutionOutcome } from '../../types/agentExecution';
@@ -21,6 +23,16 @@ export const sendMessageExecutor: ToolExecutor = {
         } catch (err) {
             if (err instanceof AppError) {
                 return { status: 'failed_terminal', failureCode: 'entity_changed', verified: false };
+            }
+            throw err;
+        }
+
+        // A block holds for what Vorian sends too, not only for what is typed.
+        try {
+            await assertDirectChatNotBlocked(context.actorUserId, conversationId);
+        } catch (err) {
+            if (err instanceof AppError && err.statusCode === 403) {
+                return { status: 'failed_terminal', failureCode: 'not_authorized', verified: false };
             }
             throw err;
         }
@@ -43,6 +55,9 @@ export const sendMessageExecutor: ToolExecutor = {
         if (!verified) {
             return { status: 'failed_terminal', failureCode: 'verification_failed', verified: false, resultRef: { messageId: message.id } };
         }
+
+        // The other person's phone is told, like with any message; a repeat is not told twice.
+        if (!idempotentReplay) await notifyNewMessage(context.actorUserId, conversationId, content);
 
         return {
             status: 'succeeded',
