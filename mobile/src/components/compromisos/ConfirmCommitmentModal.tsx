@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     overlay: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'center', alignItems: 'center', padding: 24 },
     card: { width: '100%', maxWidth: 340, borderRadius: 16, padding: 20, ...sheetSurface },
     title: { fontSize: 16, fontFamily: fonts.bold, color: colors.text, marginBottom: 8 },
-    commitmentTitle: { fontSize: 15, fontFamily: fonts.semibold, color: colors.accent, marginBottom: 8 },
+    commitmentTitle: { fontSize: 15, fontFamily: fonts.semibold, color: colors.accentBright, marginBottom: 8 },
     body: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSoft, lineHeight: 18 },
     warning: { fontSize: 13, color: colors.danger, fontFamily: fonts.semibold, marginTop: 8 },
     buttonsRow: { flexDirection: 'row', gap: 10, marginTop: 20 },

@@ -11,9 +11,9 @@ import { getProposalParticipationState } from '../../utils/agreement';
 import { getActorPresentation } from '../../utils/actorPresentation';
 import { dayBadge } from './dayBadge';
 import type { ChatsTabNavigationProp } from '../../navigation/types';
-import { colors } from '../../design/tokens';
+import { colors, radius } from '../../design/tokens';
 import { fonts } from '../../design/typography';
-import { SheetFill, sheetSurface } from '../../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../../design/Sheet';
 
 interface CommitmentRowProps {
     commitment: any;
@@ -104,6 +104,7 @@ export function CommitmentRow({
 }: CommitmentRowProps) {
     const navigation = useNavigation<ChatsTabNavigationProp>();
     const [menuVisible, setMenuVisible] = useState(false);
+    const menuBottom = useSheetBottom(24);
 
     const status = normalizeCommitmentStatus(c.status);
     const isMeeting = c.type === 'meeting';
@@ -208,8 +209,8 @@ export function CommitmentRow({
                     style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
                     onPress={() => onReopen(c.id)}
                 >
-                    <Ionicons name="arrow-undo-outline" size={13} color={colors.accent} />
-                    <Text style={[styles.primaryBtnText, { color: colors.accent }]}>Reactivar</Text>
+                    <Ionicons name="arrow-undo-outline" size={13} color={colors.accentBright} />
+                    <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>Reactivar</Text>
                 </TouchableOpacity>
             );
         }
@@ -225,16 +226,16 @@ export function CommitmentRow({
                         style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
                         onPress={() => onNudge(c)}
                     >
-                        <Ionicons name="notifications-outline" size={13} color={colors.accent} />
-                        <Text style={[styles.primaryBtnText, { color: colors.accent }]}>Recordarle</Text>
+                        <Ionicons name="notifications-outline" size={13} color={colors.accentBright} />
+                        <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>Recordarle</Text>
                     </TouchableOpacity>
                     {onReceived && primaryAction === 'complete' && (
                         <TouchableOpacity
                             style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
                             onPress={() => onReceived(c.id)}
                         >
-                            <Ionicons name="checkmark" size={13} color={colors.accent} />
-                            <Text style={[styles.primaryBtnText, { color: colors.accent }]}>Ya me lo dio</Text>
+                            <Ionicons name="checkmark" size={13} color={colors.accentBright} />
+                            <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>Ya me lo dio</Text>
                         </TouchableOpacity>
                     )}
                 </>
@@ -252,8 +253,8 @@ export function CommitmentRow({
                 style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
                 onPress={() => onMarkDone(c.id)}
             >
-                <Ionicons name="checkmark" size={13} color={colors.accent} />
-                <Text style={[styles.primaryBtnText, { color: colors.accent }]}>{isMeeting ? 'Se hizo' : 'Listo'}</Text>
+                <Ionicons name="checkmark" size={13} color={colors.accentBright} />
+                <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>{isMeeting ? 'Se hizo' : 'Listo'}</Text>
             </TouchableOpacity>
         );
 
@@ -267,7 +268,7 @@ export function CommitmentRow({
                         onPress={() => onOpenReschedule(c)}
                         accessibilityLabel="Poner fecha"
                     >
-                        <Ionicons name="calendar-outline" size={13} color={colors.accent} />
+                        <Ionicons name="calendar-outline" size={13} color={colors.accentBright} />
                     </TouchableOpacity>
                     {doneButton}
                 </>
@@ -279,8 +280,8 @@ export function CommitmentRow({
                     style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
                     onPress={() => onOpenReschedule(c)}
                 >
-                    <Ionicons name="calendar-outline" size={13} color={colors.accent} />
-                    <Text style={[styles.primaryBtnText, { color: colors.accent }]}>Poner fecha</Text>
+                    <Ionicons name="calendar-outline" size={13} color={colors.accentBright} />
+                    <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>Poner fecha</Text>
                 </TouchableOpacity>
             );
         }
@@ -290,7 +291,7 @@ export function CommitmentRow({
                     style={[styles.primaryBtn, { backgroundColor: colors.accentTint }]}
                     onPress={() => onConfirm(c)}
                 >
-                    <Text style={[styles.primaryBtnText, { color: colors.accent }]}>
+                    <Text style={[styles.primaryBtnText, { color: colors.accentBright }]}>
                         {c._isAgreementProposal ? 'Aceptar' : 'Confirmar'}
                     </Text>
                 </TouchableOpacity>
@@ -450,7 +451,13 @@ export function CommitmentRow({
                     >
                         {c.title}
                     </Text>
-                    <TouchableOpacity onPress={openMenu} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={styles.moreBtn}>
+                    <TouchableOpacity
+                        onPress={openMenu}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        style={styles.moreBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Más opciones de ${c.title}`}
+                    >
                         <Ionicons name="ellipsis-horizontal" size={18} color={colors.textFaint} />
                     </TouchableOpacity>
                 </View>
@@ -473,9 +480,9 @@ export function CommitmentRow({
                 <View style={styles.actionsRow}>
                     {renderPrimaryAction()}
                     {hasConversation && (
-                        <TouchableOpacity onPress={goToChat} style={styles.chatLink}>
-                            <Ionicons name="chatbubble-ellipses-outline" size={11} color={colors.accent} />
-                            <Text style={[styles.chatLinkText, { color: colors.accent }]}>Conversación</Text>
+                        <TouchableOpacity onPress={goToChat} style={styles.chatLink} hitSlop={10} accessibilityRole="button">
+                            <Ionicons name="chatbubble-ellipses-outline" size={11} color={colors.accentBright} />
+                            <Text style={[styles.chatLinkText, { color: colors.accentBright }]}>Conversación</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -487,7 +494,7 @@ export function CommitmentRow({
                 -- se pinta siempre por encima de todo. */}
             <Modal visible={Platform.OS !== 'ios' && menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
                 <Pressable style={styles.modalOverlay} onPress={() => setMenuVisible(false)}>
-                    <View style={styles.actionMenu}>
+                    <View style={[styles.actionMenu, { paddingBottom: menuBottom }]}>
                         <SheetFill />
                         <TouchableOpacity style={styles.androidMenuItem} onPress={() => { setMenuVisible(false); onOpenDetail(c); }}>
                             <Ionicons name="information-circle-outline" size={18} color={colors.text} />
@@ -557,8 +564,8 @@ export function CommitmentRow({
                             exclusivamente -- nunca reabre/completa/cancela. */}
                         {onRestore && isArchived && (
                             <TouchableOpacity style={styles.androidMenuItem} onPress={() => { setMenuVisible(false); onRestore(c.id); }}>
-                                <Ionicons name="arrow-undo-outline" size={18} color={colors.accent} />
-                                <Text style={[styles.androidMenuText, { color: colors.accent }]}>Restaurar</Text>
+                                <Ionicons name="arrow-undo-outline" size={18} color={colors.accentBright} />
+                                <Text style={[styles.androidMenuText, { color: colors.accentBright }]}>Restaurar</Text>
                             </TouchableOpacity>
                         )}
                         <TouchableOpacity style={styles.androidMenuItem} onPress={() => setMenuVisible(false)}>
@@ -660,19 +667,19 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        marginTop: 2,
+        marginTop: 4,
     },
     primaryBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 9,
-        paddingVertical: 5,
-        borderRadius: 6,
-        gap: 4,
+        paddingHorizontal: 12,
+        minHeight: 32,
+        borderRadius: radius.sm,
+        gap: 5,
         alignSelf: 'flex-start',
     },
     primaryBtnText: {
-        fontSize: 12,
+        fontSize: 13,
         fontFamily: fonts.bold,
     },
     moreBtn: {

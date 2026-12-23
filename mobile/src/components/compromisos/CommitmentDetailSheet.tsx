@@ -10,9 +10,9 @@ import { getProposalWaitingLabel } from '../../utils/agreement';
 import { AgreementParticipantsList } from '../AgreementParticipantsList';
 import { useNavigation } from '@react-navigation/native';
 import type { ChatsTabNavigationProp } from '../../navigation/types';
-import { colors } from '../../design/tokens';
+import { colors, radius } from '../../design/tokens';
 import { fonts } from '../../design/typography';
-import { SheetFill, sheetSurface } from '../../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../../design/Sheet';
 
 interface CommitmentDetailSheetProps {
     item: any | null;
@@ -72,6 +72,7 @@ export function CommitmentDetailSheet({
     onNudge,
 }: CommitmentDetailSheetProps) {
     const navigation = useNavigation<ChatsTabNavigationProp>();
+    const paddingBottom = useSheetBottom(32);
 
     if (!item) return null;
 
@@ -119,7 +120,7 @@ export function CommitmentDetailSheet({
     return (
         <Modal visible={!!item} transparent animationType="slide" onRequestClose={onClose}>
             <Pressable style={styles.overlay} onPress={onClose} />
-            <View style={styles.sheet}>
+            <View style={[styles.sheet, { paddingBottom }]}>
                 <SheetFill />
                 <View style={styles.handle} />
 
@@ -128,7 +129,7 @@ export function CommitmentDetailSheet({
                     <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
                         {item.title}
                     </Text>
-                    <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                    <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Cerrar">
                         <Ionicons name="close" size={22} color={colors.textSoft} />
                     </TouchableOpacity>
                 </View>
@@ -138,7 +139,7 @@ export function CommitmentDetailSheet({
                     <View style={[styles.metaBlock, { backgroundColor: colors.glassRaised, borderColor: colors.glassBorder }]}>
                         <View style={styles.metaRow}>
                             <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Estado</Text>
-                            <Text style={[styles.metaValue, { color: colors.accent }]}>{getStatusLabel(status)}</Text>
+                            <Text style={[styles.metaValue, { color: colors.accentBright }]}>{getStatusLabel(status)}</Text>
                         </View>
                         <View style={styles.metaRow}>
                             <Text style={[styles.metaLabel, { color: colors.textSoft }]}>Fecha</Text>
@@ -218,8 +219,8 @@ export function CommitmentDetailSheet({
                 <View style={[styles.footer, { borderTopColor: colors.glassBorder }]}>
                     {hasConversation && (
                         <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.glassRaised }]} onPress={goToChat}>
-                            <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.accent} />
-                            <Text style={[styles.actionBtnText, { color: colors.accent }]}>Ver en chat</Text>
+                            <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.accentBright} />
+                            <Text style={[styles.actionBtnText, { color: colors.accentBright }]}>Ver en chat</Text>
                         </TouchableOpacity>
                     )}
 
@@ -240,8 +241,8 @@ export function CommitmentDetailSheet({
 
                     {!isFinished && !isProposal && !isArchived && onReschedule && (
                         <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.glassRaised }]} onPress={() => { onClose(); onReschedule(item); }}>
-                            <Ionicons name="calendar-outline" size={16} color={colors.accent} />
-                            <Text style={[styles.actionBtnText, { color: colors.accent }]}>{item.due_at ? 'Cambiar fecha' : 'Poner fecha'}</Text>
+                            <Ionicons name="calendar-outline" size={16} color={colors.accentBright} />
+                            <Text style={[styles.actionBtnText, { color: colors.accentBright }]}>{item.due_at ? 'Cambiar fecha' : 'Poner fecha'}</Text>
                         </TouchableOpacity>
                     )}
 
@@ -374,12 +375,16 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 12,
     },
     metaLabel: {
         fontSize: 12,
         fontFamily: fonts.semibold,
     },
+    // A long name or date takes a second line instead of touching its label.
     metaValue: {
+        flexShrink: 1,
+        textAlign: 'right',
         fontSize: 13,
         fontFamily: fonts.semibold,
     },
@@ -399,19 +404,22 @@ const styles = StyleSheet.create({
     footer: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'flex-end',
         paddingHorizontal: 20,
         paddingTop: 12,
         borderTopWidth: StyleSheet.hairlineWidth,
         gap: 8,
         flexWrap: 'wrap',
     },
+    // The buttons share the full width, so a second line never hangs alone.
     actionBtn: {
+        flexGrow: 1,
+        minHeight: 44,
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
         paddingHorizontal: 12,
         paddingVertical: 8,
-        borderRadius: 8,
+        borderRadius: radius.md,
         gap: 6,
     },
     actionBtnText: {

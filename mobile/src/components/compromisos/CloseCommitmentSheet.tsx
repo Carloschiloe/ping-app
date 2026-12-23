@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VorianClock } from '../../design/VorianClock';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { colors, radius, space } from '../../design/tokens';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, gradients, radius, space } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { SheetFill, sheetSurface } from '../../design/Sheet';
 import { remainingDueOptions, type CloseOutcome } from '../../utils/commitmentClosing';
@@ -73,7 +74,7 @@ export function CloseCommitmentSheet({
         <>
             <Pressable style={styles.overlay} onPress={onClose} />
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.dock} pointerEvents="box-none">
-                <View style={[styles.card, { paddingBottom: space.xl + (inModal ? 0 : insets.bottom) }]}>
+                <View style={[styles.card, { paddingBottom: space.xl + insets.bottom }]}>
                     <SheetFill />
                     <View style={styles.handle} />
                     <View style={styles.header}>
@@ -166,6 +167,7 @@ export function CloseCommitmentSheet({
                         disabled={isSaving}
                         accessibilityRole="button"
                     >
+                        <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
                         {isSaving
                             ? <ActivityIndicator color={colors.onAccent} />
                             : <Text style={styles.saveText}>Guardar</Text>}
@@ -258,6 +260,7 @@ const styles = StyleSheet.create({
     saveBtn: {
         minHeight: 48,
         borderRadius: radius.full,
+        overflow: 'hidden',
         backgroundColor: colors.accent,
         alignItems: 'center',
         justifyContent: 'center',

@@ -32,7 +32,7 @@ import { CloseCommitmentSheet, type CloseOutcome } from './compromisos/CloseComm
 import { useCloseCommitment } from '../hooks/useCloseCommitment';
 import { colors, gradients } from '../design/tokens';
 import { fonts } from '../design/typography';
-import { SheetFill, sheetSurface } from '../design/Sheet';
+import { SheetFill, sheetSurface, useSheetBottom } from '../design/Sheet';
 
 interface GroupTaskCardProps {
     commitment: any;
@@ -72,6 +72,7 @@ export default function GroupTaskCard({
     const { resting: nudgeResting, markSent: markNudgeSent } = useNudgeRest(commitment.id);
     const navigation = useNavigation<ChatsTabNavigationProp>();
     const [showActions, setShowActions] = useState(false);
+    const detailBottom = useSheetBottom(16);
     const [showClose, setShowClose] = useState(false);
     const [showDatePicker, setShowDatePicker] = useState(false);
     const { close: closeCommitment, isSaving: isClosing } = useCloseCommitment();
@@ -449,8 +450,8 @@ export default function GroupTaskCard({
                     accessibilityRole="button"
                     accessibilityLabel="Poner fecha"
                 >
-                    <Ionicons name="calendar-outline" size={15} color={colors.accent} />
-                    <Text style={[styles.dayBadgeDetail, { color: colors.accent, textAlign: 'center' }]} numberOfLines={2}>Poner fecha</Text>
+                    <Ionicons name="calendar-outline" size={15} color={colors.accentBright} />
+                    <Text style={[styles.dayBadgeDetail, { color: colors.accentBright, textAlign: 'center' }]} numberOfLines={2}>Poner fecha</Text>
                 </TouchableOpacity>
             ) : (
                 <View style={[styles.dayBadge, { backgroundColor: colors.glassRaised }]}>
@@ -478,10 +479,10 @@ export default function GroupTaskCard({
                         <Text style={{ color: statusInfo.color, fontFamily: fonts.bold }}>{` · ${statusInfo.label}`}</Text>
                     )}
                     {!!hint && (
-                        <Text style={{ color: hintIsMine ? colors.accent : colors.textFaint, fontWeight: hintIsMine ? '700' : '500' }}>{` · ${hint}`}</Text>
+                        <Text style={{ color: hintIsMine ? colors.accentBright : colors.textFaint, fontWeight: hintIsMine ? '700' : '500' }}>{` · ${hint}`}</Text>
                     )}
                     {isActiveOperation && (
-                        <Text style={{ color: colors.accent, fontFamily: fonts.bold }}>{' · En operación'}</Text>
+                        <Text style={{ color: colors.accentBright, fontFamily: fonts.bold }}>{' · En operación'}</Text>
                     )}
                 </Text>
                 {!!nudge && (
@@ -759,12 +760,12 @@ export default function GroupTaskCard({
             )}
             <Modal visible={showDetails} transparent animationType="slide" onRequestClose={() => setShowDetails(false)}>
                 <Pressable style={styles.detailOverlay} onPress={() => setShowDetails(false)} />
-                <View style={styles.detailSheet}>
+                <View style={[styles.detailSheet, { paddingBottom: detailBottom }]}>
                     <SheetFill />
                     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.detailContent}>
                     <View style={styles.detailHeader}>
                         <Text style={[styles.detailTitle]} numberOfLines={2}>{commitment.title}</Text>
-                        <TouchableOpacity onPress={() => setShowDetails(false)}>
+                        <TouchableOpacity onPress={() => setShowDetails(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar">
                             <Ionicons name="close" size={22} color={colors.textFaint} />
                         </TouchableOpacity>
                     </View>
@@ -796,8 +797,8 @@ export default function GroupTaskCard({
                                 accessibilityRole="button"
                                 accessibilityLabel="Poner fecha"
                             >
-                                <Ionicons name="calendar-outline" size={15} color={colors.accent} />
-                                <Text style={[styles.detailValue, { color: colors.accent }]}>Poner fecha</Text>
+                                <Ionicons name="calendar-outline" size={15} color={colors.accentBright} />
+                                <Text style={[styles.detailValue, { color: colors.accentBright }]}>Poner fecha</Text>
                             </TouchableOpacity>
                         ) : (
                             <Text style={[styles.detailValue]}>{dueDateFull || 'Sin fecha'}</Text>
