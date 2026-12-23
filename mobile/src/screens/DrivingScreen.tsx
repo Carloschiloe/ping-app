@@ -67,7 +67,7 @@ export default function DrivingScreen({ navigation }: any) {
         void stopDriving('screen');
     };
 
-    const orbState = state.phase === 'listening' ? 'listening' : state.phase === 'thinking' ? 'thinking' : 'idle';
+    const orbState = state.phase === 'listening' || state.phase === 'thinking' || state.phase === 'speaking' ? state.phase : 'idle';
 
     return (
         <GlassBackdrop night moving={on}>

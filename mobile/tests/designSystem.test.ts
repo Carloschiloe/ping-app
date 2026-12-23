@@ -231,15 +231,21 @@ describe('Lock screen, Ping Voz and calls in the new design', () => {
     }
 });
 
-describe("Ping's living aura", () => {
+describe("Vorian's pearl", () => {
     const orb = read('design/PingOrb.tsx');
     const ping = read('screens/AgentPreviewScreen.tsx');
 
-    it('turns every frame, with arcs orbiting a core of drifting light', () => {
+    it('is a matte pearl whose light turns every frame, calm at rest and quick while thinking', () => {
         expect(orb).toContain('useFrameCallback');
-        expect(orb).toContain('const ARCS');
-        expect(orb).toContain('const BLOBS');
-        expect(orb).toContain("thinking: 3.8");
+        expect(orb).toContain('const PEARL');
+        expect(orb).toContain('idle: 0.4, listening: 0.7, thinking: 2.8, speaking: 1');
+        expect(orb).not.toContain('ARCS');
+    });
+
+    it('sends out rings only while there is a voice, also when Vorian speaks in driving mode', () => {
+        expect(orb).toContain("const talking = state === 'listening' || state === 'speaking'");
+        expect(orb).toContain('voice.value = withTiming(talking ? 1 : 0');
+        expect(read('screens/DrivingScreen.tsx')).toContain("state.phase === 'speaking' ? state.phase : 'idle'");
     });
 
     it('rests while its screen is covered by another one', () => {
