@@ -13,9 +13,8 @@ export function SharedContentThumbnail({ item, size = 58 }: { item: SharedConten
     if (item.type === 'video') {
         return (
             <View style={[styles.placeholder, style]}>
-                <Ionicons name="videocam" size={24} color={colors.textSoft} />
                 <View style={styles.play}>
-                    <Ionicons name="play" size={14} color={colors.onAccent} />
+                    <Ionicons name="play" size={16} color={colors.onAccent} />
                 </View>
             </View>
         );
@@ -31,5 +30,5 @@ export function SharedContentThumbnail({ item, size = 58 }: { item: SharedConten
 
 const styles = StyleSheet.create({
     placeholder: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.glassRaised },
-    play: { position: 'absolute', width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.scrim },
+    play: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.scrim },
 });

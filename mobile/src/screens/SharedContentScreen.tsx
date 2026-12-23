@@ -28,7 +28,7 @@ function Meta({ item }: { item: SharedContentItem }) {
 
 function GoToMessage({ onPress }: { onPress: () => void }) {
     return (
-        <TouchableOpacity onPress={onPress} style={styles.messageLink}>
+        <TouchableOpacity onPress={onPress} style={styles.messageLink} hitSlop={12} accessibilityRole="button">
             <Ionicons name="chatbubble-outline" size={14} color={colors.accentBright} />
             <Text style={styles.linkText}>Ir al mensaje</Text>
         </TouchableOpacity>
@@ -37,7 +37,7 @@ function GoToMessage({ onPress }: { onPress: () => void }) {
 
 function ActionsButton({ onPress }: { onPress: () => void }) {
     return (
-        <TouchableOpacity onPress={onPress} accessibilityLabel="Acciones del archivo" style={styles.actionsButton} hitSlop={8}>
+        <TouchableOpacity onPress={onPress} accessibilityLabel="Acciones del archivo" style={styles.actionsButton} hitSlop={10}>
             <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSoft} />
         </TouchableOpacity>
     );
@@ -96,7 +96,7 @@ function DocumentRow({ item, onMessage, onActions }: { item: SharedContentItem; 
                 <Text style={styles.detail}>{formatSharedFileSize(item.file?.sizeBytes)}</Text>
                 <Meta item={item} />
                 <View style={styles.inlineActions}>
-                    <TouchableOpacity onPress={open} style={styles.openButton}>
+                    <TouchableOpacity onPress={open} style={styles.openButton} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button">
                         <Text style={styles.openText}>{state === 'loading' ? 'Abriendo…' : 'Abrir'}</Text>
                     </TouchableOpacity>
                     {state === 'unavailable' && <Text style={styles.unavailable}>No disponible</Text>}
