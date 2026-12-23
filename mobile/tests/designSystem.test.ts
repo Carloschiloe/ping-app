@@ -242,6 +242,11 @@ describe("Vorian's pearl", () => {
         expect(orb).not.toContain('ARCS');
     });
 
+    it('is drawn with room around it, so Android never trims it flat', () => {
+        expect(orb).not.toContain('<Svg width={R * 2}');
+        expect(orb).toContain('<Circle cx={c} cy={c} r={R} fill={`url(#${id}pearl)`} />');
+    });
+
     it('sends out rings only while there is a voice, also when Vorian speaks in driving mode', () => {
         expect(orb).toContain("const talking = state === 'listening' || state === 'speaking'");
         expect(orb).toContain('voice.value = withTiming(talking ? 1 : 0');

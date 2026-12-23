@@ -56,7 +56,9 @@ export function PingOrb({ size = 34, state = 'idle', paused = false }: { size?: 
 
     const c = size / 2;
     const R = size * 0.36;
-    const box = { position: 'absolute' as const, left: c - R, top: c - R, width: R * 2, height: R * 2 };
+    // Every layer is drawn on the full square: Android trims a drawing that
+    // reaches its own edge, and the pearl would turn with two flat sides.
+    const layer = { position: 'absolute' as const, width: size, height: size };
 
     const body = useAnimatedStyle(() => ({
         transform: [{ scale: 1 + swell.value * Math.sin(clock.value * (1.4 + voice.value * 4)) }],
@@ -78,9 +80,9 @@ export function PingOrb({ size = 34, state = 'idle', paused = false }: { size?: 
             {[0, 0.5].map((offset) => (
                 <Ring key={offset} offset={offset} clock={clock} voice={voice} size={size} R={R} />
             ))}
-            <Animated.View style={[box, body]}>
-                <Animated.View style={[{ width: R * 2, height: R * 2 }, light]}>
-                    <Svg width={R * 2} height={R * 2}>
+            <Animated.View style={[layer, body]}>
+                <Animated.View style={[layer, light]}>
+                    <Svg width={size} height={size}>
                         <Defs>
                             <LinearGradient id={`${id}pearl`} x1="0.19" y1="0.11" x2="0.81" y2="0.89">
                                 {PEARL.map((stop) => (
@@ -92,11 +94,11 @@ export function PingOrb({ size = 34, state = 'idle', paused = false }: { size?: 
                                 <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
                             </RadialGradient>
                         </Defs>
-                        <Circle cx={R} cy={R} r={R} fill={`url(#${id}pearl)`} />
+                        <Circle cx={c} cy={c} r={R} fill={`url(#${id}pearl)`} />
                         {/* Stays inside the pearl: its far edge touches the pearl's. */}
-                        <Circle cx={R * 0.86} cy={R * 0.74} r={R * 0.7} fill={`url(#${id}soft)`} />
+                        <Circle cx={c - R * 0.14} cy={c - R * 0.26} r={R * 0.7} fill={`url(#${id}soft)`} />
                         {/* A hair of blue, so its white side still ends somewhere on a light screen. */}
-                        <Circle cx={R} cy={R} r={R - 0.5} fill="none" stroke={GLOW} strokeOpacity={0.26} strokeWidth={1} />
+                        <Circle cx={c} cy={c} r={R - 0.5} fill="none" stroke={GLOW} strokeOpacity={0.26} strokeWidth={1} />
                     </Svg>
                 </Animated.View>
             </Animated.View>
