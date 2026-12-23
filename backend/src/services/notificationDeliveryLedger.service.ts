@@ -50,3 +50,18 @@ export async function failNotificationDelivery(deliveryKey: string, errorMessage
     });
     if (error) throw error;
 }
+
+/** Of these, the ones already sent. Asked in groups: the keys travel in the address. */
+export async function alreadySentDeliveryKeys(keys: string[]): Promise<Set<string>> {
+    const sent = new Set<string>();
+    for (let i = 0; i < keys.length; i += 50) {
+        const { data, error } = await supabaseAdmin
+            .from('notification_delivery_ledger')
+            .select('delivery_key')
+            .in('delivery_key', keys.slice(i, i + 50))
+            .eq('status', 'sent');
+        if (error) throw error;
+        for (const row of data || []) sent.add(row.delivery_key);
+    }
+    return sent;
+}
