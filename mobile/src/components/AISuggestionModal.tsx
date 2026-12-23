@@ -196,7 +196,7 @@ export const AISuggestionModal: React.FC<AISuggestionModalProps> = ({
                                 </>
                             )}
 
-                            <Text style={styles.inputLabel}>FECHA Y HORA (Toca para cambiar)</Text>
+                            <Text style={styles.inputLabel}>Fecha y hora (toca para cambiar)</Text>
                             <TouchableOpacity 
                                 style={styles.datePreview} 
                                 onPress={() => setShowPicker(true)}
@@ -241,7 +241,7 @@ export const AISuggestionModal: React.FC<AISuggestionModalProps> = ({
 
                             {!isCounterProposal && (
                             <>
-                            <Text style={styles.inputLabel}>RESPONSABLE</Text>
+                            <Text style={styles.inputLabel}>Responsable</Text>
                             <View style={styles.assigneeSelectorContainer}>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.assigneeList}>
                                     {isGroup && (
@@ -272,7 +272,7 @@ export const AISuggestionModal: React.FC<AISuggestionModalProps> = ({
                                             style={[styles.assigneeOption, suggestionData.assignedToUserId === p.id && styles.assigneeOptionActive]}
                                             onPress={() => onUpdateData({ ...suggestionData, assignedToUserId: p.id, counterpartyContactId: null })}
                                         >
-                                            <View style={[styles.assigneeAvatar, { backgroundColor: avatarColor(p.email) }]}>
+                                            <View style={[styles.assigneeAvatar, { backgroundColor: avatarColor(p.full_name || p.email) }]}>
                                                 <Text style={styles.assigneeAvatarText}>{p.full_name?.substring(0, 1).toUpperCase() || p.email[0].toUpperCase()}</Text>
                                             </View>
                                             <Text style={[styles.assigneeOptionText, suggestionData.assignedToUserId === p.id && styles.assigneeTextActive]} numberOfLines={1}>
@@ -440,7 +440,7 @@ const styles = themed(() => StyleSheet.create({
     typeChipActive: { backgroundColor: colors.accent },
     typeChipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.textSoft },
     typeChipTextActive: { color: colors.onAccent },
-    inputLabel: { fontSize: 12, fontFamily: fonts.bold, color: colors.textFaint, marginBottom: 8, textTransform: 'uppercase' },
+    inputLabel: { fontSize: 13.5, fontFamily: fonts.medium, color: colors.textFaint, marginBottom: 8 },
     modalInput: { fontFamily: fonts.regular,
         backgroundColor: colors.glassRaised, borderWidth: 1, borderColor: colors.glassBorder, borderRadius: 12, padding: 12, fontSize: 16, color: colors.text, marginBottom: 16,
     },

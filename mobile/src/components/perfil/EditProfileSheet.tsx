@@ -196,7 +196,7 @@ export function EditProfileSheet({
                     </View>
 
                     <View style={styles.form}>
-                        <Text style={[styles.fieldLabel, { color: colors.textFaint }]}>NOMBRE COMPLETO</Text>
+                        <Text style={[styles.fieldLabel, { color: colors.textFaint }]}>Nombre completo</Text>
                         <TextInput
                             style={[styles.input, { backgroundColor: colors.glassRaised, color: colors.text, borderColor: colors.glassBorder }]}
                             placeholder="Tu nombre real"
@@ -205,7 +205,7 @@ export function EditProfileSheet({
                             onChangeText={setFullName}
                         />
 
-                        <Text style={[styles.fieldLabel, { color: colors.textFaint, marginTop: 16 }]}>TELÉFONO</Text>
+                        <Text style={[styles.fieldLabel, { color: colors.textFaint, marginTop: 16 }]}>Teléfono</Text>
                         <TextInput
                             style={[styles.input, { backgroundColor: colors.glassRaised, color: colors.text, borderColor: colors.glassBorder }]}
                             placeholder="+56912345678"
@@ -329,11 +329,10 @@ const styles = themed(() => StyleSheet.create({
         marginBottom: 20,
     },
     fieldLabel: {
-        fontSize: 11,
-        fontFamily: fonts.bold,
+        fontSize: 13.5,
+        fontFamily: fonts.medium,
         marginBottom: 6,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        letterSpacing: 0,
     },
     input: { fontFamily: fonts.regular,
         borderWidth: 1,

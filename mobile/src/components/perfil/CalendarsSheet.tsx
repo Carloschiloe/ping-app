@@ -68,7 +68,7 @@ export function CalendarsSheet({
                     <View style={styles.header}>
                         <Text style={[styles.title, { color: colors.text }]}>Cuentas y Calendarios</Text>
                         <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                            <Ionicons name="close-circle" size={24} color={colors.textFaint} />
+                            <Ionicons name="close" size={24} color={colors.text} />
                         </TouchableOpacity>
                     </View>
 
@@ -79,7 +79,7 @@ export function CalendarsSheet({
                             { paddingBottom: Math.max(insets.bottom, 24) + 20 },
                         ]}
                     >
-                        <Text style={[styles.sectionTitle, { color: colors.textFaint }]}>CUENTAS CLOUD</Text>
+                        <Text style={[styles.sectionTitle, { color: colors.textFaint }]}>Cuentas en la nube</Text>
                         <Text style={[styles.hint, { color: colors.textSoft }]}>
                             Las cuentas que conectaste. Por ahora no se pueden conectar nuevas.
                         </Text>
@@ -123,7 +123,7 @@ export function CalendarsSheet({
                         )}
 
                         <View style={[styles.sectionHeader, { marginTop: 32 }]}>
-                            <Text style={[styles.sectionTitle, { color: colors.textFaint, marginBottom: 0 }]}>CALENDARIOS DEL DISPOSITIVO</Text>
+                            <Text style={[styles.sectionTitle, { color: colors.textFaint, marginBottom: 0 }]}>Calendarios del dispositivo</Text>
                             <TouchableOpacity onPress={onRefreshCalendars}>
                                 <Ionicons name="refresh" size={18} color={colors.accentBright} />
                             </TouchableOpacity>
@@ -219,8 +219,7 @@ const styles = themed(() => StyleSheet.create({
         fontSize: 11,
         fontFamily: fonts.bold,
         marginBottom: 8,
-        textTransform: 'uppercase',
-        letterSpacing: 0.6,
+        letterSpacing: 0,
     },
     sectionHeader: {
         flexDirection: 'row',

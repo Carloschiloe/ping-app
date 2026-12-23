@@ -532,8 +532,6 @@ const styles = themed(() => StyleSheet.create({
         fontSize: 11,
         fontFamily: fonts.extrabold,
         color: colors.accentBright,
-        textTransform: 'uppercase',
-        letterSpacing: 0.4,
         backgroundColor: colors.accentTint,
         alignSelf: 'flex-start',
         paddingHorizontal: 8,
@@ -610,7 +608,6 @@ const styles = themed(() => StyleSheet.create({
     participantsTitle: {
         fontSize: 11,
         fontFamily: fonts.extrabold,
-        textTransform: 'uppercase',
         color: colors.textFaint,
     },
     participantRow: {

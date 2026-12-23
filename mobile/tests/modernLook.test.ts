@@ -29,3 +29,12 @@ describe('a cleaner, more current look', () => {
         expect(item).toContain('prev.joinsBelow === next.joinsBelow');
     });
 });
+
+describe('the same person looks the same everywhere', () => {
+    it('the color of a photo-less person comes from the name on every screen', () => {
+        expect(read('components/ConversationRow.tsx')).toContain('avatarGradient(displayName)');
+        expect(read('components/ChatHeader.tsx')).toContain('avatarGradient(chatTitle');
+        expect(read('screens/ChatInfoScreen.tsx')).toContain('avatarGradient(name)');
+        expect(read('components/MessageItem.tsx')).toContain('avatarColor(fullName || ');
+    });
+});

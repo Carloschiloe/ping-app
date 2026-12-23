@@ -49,7 +49,7 @@ export function FocusModeSheet({
                     <View style={styles.header}>
                         <Text style={[styles.title, { color: colors.text }]}>Modo foco</Text>
                         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                            <Ionicons name="close-circle" size={24} color={colors.textFaint} />
+                            <Ionicons name="close" size={24} color={colors.text} />
                         </TouchableOpacity>
                     </View>
 
@@ -81,7 +81,7 @@ export function FocusModeSheet({
                         </View>
                     ) : (
                         <View style={styles.optionsContainer}>
-                            <Text style={[styles.optionsLabel, { color: colors.textFaint }]}>DURACIÓN</Text>
+                            <Text style={[styles.optionsLabel, { color: colors.textFaint }]}>Duración</Text>
                             <View style={styles.chipsRow}>
                                 {focusDurations.map(opt => (
                                     <TouchableOpacity
@@ -182,9 +182,8 @@ const styles = themed(() => StyleSheet.create({
         marginBottom: 16,
     },
     optionsLabel: {
-        fontSize: 11,
-        fontFamily: fonts.bold,
-        letterSpacing: 0.6,
+        fontSize: 13.5,
+        fontFamily: fonts.medium,
         marginBottom: 12,
     },
     chipsRow: {
