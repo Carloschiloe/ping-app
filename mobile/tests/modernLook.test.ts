@@ -38,3 +38,15 @@ describe('the same person looks the same everywhere', () => {
         expect(read('components/MessageItem.tsx')).toContain('avatarColor(fullName || ');
     });
 });
+
+describe('what only shows on a real phone', () => {
+    it('the date and its message share one view, so the inverted list keeps the date on top', () => {
+        const chat = read('screens/ChatScreen.tsx');
+        const row = chat.slice(chat.indexOf('const renderMessage'), chat.indexOf('formatTime={formatTime}'));
+        expect(row).toMatch(/return \(\s*<View>\s*\{showDate/);
+    });
+    it('the bar and the message box leave air above the buttons of the phone', () => {
+        expect(read('design/FloatingTabBar.tsx')).toContain('Math.max(inset + 8, 12)');
+        expect(read('components/ChatInput.tsx')).toMatch(/insets\.bottom \+ \(Platform\.OS === 'ios' \? 0 : 8\)/);
+    });
+});

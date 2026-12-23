@@ -17,7 +17,10 @@ const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionico
 };
 
 // Space a screen leaves at its bottom so its last item clears the bar.
-export const TAB_BAR_CLEARANCE = 96;
+export const TAB_BAR_CLEARANCE = 104;
+
+// The bar floats: it leaves air above the phone's own buttons too.
+const barBottom = (inset: number) => Math.max(inset + 8, 12);
 
 function TabButton({ name, label, focused, onPress }: { name: string; label: string; focused: boolean; onPress: () => void }) {
     const pill = useAnimatedStyle(() => ({
@@ -61,8 +64,8 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
 
     return (
         <>
-        <LinearGradient pointerEvents="none" colors={gradients.tabFade} locations={[0, 0.45, 1]} style={[styles.fade, { height: Math.max(insets.bottom, 12) + 92 }]} />
-        <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
+        <LinearGradient pointerEvents="none" colors={gradients.tabFade} locations={[0, 0.45, 1]} style={[styles.fade, { height: barBottom(insets.bottom) + 92 }]} />
+        <View pointerEvents="box-none" style={[styles.wrap, { bottom: barBottom(insets.bottom) }]}>
             <Glass style={styles.bar} intensity={60} tint={colors.tabBar}>
                 {state.routes.map((route, index) => {
                     const focused = state.index === index;

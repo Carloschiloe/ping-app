@@ -3,7 +3,7 @@ import {
     View, Text, StyleSheet, TouchableOpacity, StatusBar, TextInput,
     ScrollView, SectionList, Modal, RefreshControl, Alert, Share, ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, { FadeInDown } from 'react-native-reanimated';
 import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -684,6 +684,8 @@ export default function HoyScreen() {
         );
     };
 
+    const insets = useSafeAreaInsets();
+
     const FilterChip = ({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) => (
         <TouchableOpacity
             style={[styles.filterChip, active && styles.filterChipActive]}
@@ -956,7 +958,7 @@ export default function HoyScreen() {
                 ListHeaderComponent={renderListHeader()}
                 ListEmptyComponent={renderEmpty}
                 ListFooterComponent={renderListFooter}
-                contentContainerStyle={styles.listContent}
+                contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) + TAB_BAR_CLEARANCE }}
                 stickySectionHeadersEnabled={false}
                 refreshControl={
                     <RefreshControl
@@ -1010,7 +1012,6 @@ const styles = themed(() => StyleSheet.create({
     weekStrip: { paddingHorizontal: 12, paddingTop: 4 },
     sideTitle: { ...type.title, fontSize: 22 },
     // Bottom room so the + button and the tab bar never cover the last row.
-    listContent: { paddingBottom: TAB_BAR_CLEARANCE + 24 },
     sectionHeader: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.sm + 2,

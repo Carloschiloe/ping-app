@@ -731,8 +731,10 @@ export default function ChatScreen({ route }: ChatScreenProps) {
         const showDate = index === messages.length - 1 ||
             formatDateDivider(item.created_at) !== formatDateDivider(messages[index + 1]?.created_at);
 
+        // One view, not a fragment: on a phone the inverted list lays out a cell's
+        // children from the bottom up, and the date ended below its messages.
         return (
-            <>
+            <View>
                 {showDate && (
                     <View style={styles.dateDivider}>
                         <Text style={styles.dateDividerText}>{formatDateDivider(item.created_at)}</Text>
@@ -814,7 +816,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     conversationMode={conversationMode}
                     activeCommitmentId={activeOperationCommitment?.id || null}
                 />
-            </>
+            </View>
         );
     }, [activeOperationCommitment?.id, conversationMode, discardPendingMessage, groupParticipants, groupTasks, highlightedMsgId, isGroup, isMultiSelecting, menuAnim, messages, retryPendingMessage, selectedMessageIds, swipeableRowRefs, toggleSelect, user]);
 
