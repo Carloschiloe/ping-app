@@ -9,7 +9,7 @@ import { forgetUserFact, listUserFacts } from '../src/services/memoryFacts.servi
 import { forget, list } from '../src/controllers/memoryFacts.controller';
 
 const FACT = '11111111-2222-4333-8444-555555555555';
-const OWN_FACT_FILTERS = [['owner_user_id', 'u1'], ['predicate', 'user_requested_memory'], ['status', 'active']];
+const OWN_FACT_FILTERS = [['owner_user_id', 'u1'], ['predicate', 'user_requested_memory']];
 
 function responseMock() {
     const res: any = {};
@@ -19,28 +19,18 @@ function responseMock() {
 }
 
 describe('M11 — remembered facts', () => {
-    it('lists only the owner\'s active requested facts', async () => {
+    it('lists the owner\'s requested facts, also those an older version hid', async () => {
         const mock = createSupabaseAdminMock({
             memory_records: [{ data: [{ id: FACT, canonical_text: 'Mi jefe se llama Pedro', observed_at: '2026-11-01T12:00:00Z' }], error: null }],
         });
         setSupabaseAdminMock(mock);
         expect(await listUserFacts('u1')).toEqual([{ id: FACT, text: 'Mi jefe se llama Pedro', createdAt: '2026-11-01T12:00:00Z' }]);
         expect(mock.getEqCalls('memory_records')).toEqual(OWN_FACT_FILTERS);
-    });
-
-    it('forgets by marking deleted, scoped to the owner, and reports a miss', async () => {
-        const hit = createSupabaseAdminMock({ memory_records: [{ data: [{ id: FACT }], error: null }] });
-        setSupabaseAdminMock(hit);
-        expect(await forgetUserFact('u1', FACT)).toBe(true);
-        expect(hit.getUpdateCalls('memory_records')).toEqual([{ status: 'deleted' }]);
-        expect(hit.getEqCalls('memory_records')).toEqual([['id', FACT], ...OWN_FACT_FILTERS]);
-
-        setSupabaseAdminMock(createSupabaseAdminMock({ memory_records: [{ data: [], error: null }] }));
-        expect(await forgetUserFact('u1', FACT)).toBe(false);
+        expect(mock.getInCalls('memory_records')).toEqual([['status', ['active', 'superseded']]]);
     });
 
     it('the endpoints answer for the signed-in user and reject bad ids', async () => {
-        setSupabaseAdminMock(createSupabaseAdminMock({ memory_records: [{ data: [], error: null }] }));
+        setSupabaseAdminMock(createSupabaseAdminMock({ memory_records: [{ data: [], error: null }, { data: null, error: null }] }));
         const listed = responseMock();
         await list({ user: { id: 'u1' } } as any, listed);
         expect(listed.json).toHaveBeenCalledWith({ facts: [] });

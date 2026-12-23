@@ -4,6 +4,7 @@ import { reconcilePendingAgentExecutionHistory } from './agentConversationTurn.s
 import { getEnvConfig } from '../config/env';
 import { runTrialNotices } from './access.service';
 import { runBudgetAlert } from '../admin/costs.service';
+import { runPrivacyRetention } from './privacyRetention.service';
 
 const env = getEnvConfig();
 let hasScheduledJobs = false;
@@ -63,6 +64,11 @@ export function startScheduledJobs() {
         runTrialNotices().catch((err) => console.error('[CronCoordinator] runTrialNotices failed:', err));
         runBudgetAlert().catch((err) => console.error('[CronCoordinator] runBudgetAlert failed:', err));
     }, 60 * 60_000);
+
+    // Erases what must not be kept any longer. Also soon after starting: the
+    // free server sleeps at night and may never reach six hours awake.
+    setTimeout(() => { void runPrivacyRetention(); }, 2 * 60_000).unref?.();
+    setInterval(() => { void runPrivacyRetention(); }, 6 * 60 * 60_000);
     hasScheduledJobs = true;
 }
 

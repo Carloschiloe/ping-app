@@ -16,6 +16,7 @@ import { parseLlmTarget } from './meetingLlm';
 import { MEETING_PIPELINE_VERSION } from './meetingPipeline';
 import { allParticipantsConsented, meetingSummariesEnabled, participantIds, RECORDINGS_BUCKET } from './meetingRecording.service';
 import { GeminiTranscriber, interleaveTracks, OpenAiStyleTranscriber, transcriptAsDialogue, type TrackPiece } from './meetingTranscription';
+import { TRANSCRIPT_DAYS } from '../privacyRetention.service';
 import { MeetingAnalysis, MeetingAnalysisRun, MeetingProviderError, MeetingTranscript, ProposedMeetingCommitment } from './meetingTypes';
 
 const WORKER_ID = randomUUID();
@@ -214,7 +215,7 @@ async function processJob(job: JobRow): Promise<void> {
             analysis: stored,
             status: 'processed',
             recording_seconds: Math.round(seconds),
-            transcript_delete_after: new Date(Date.now() + 90 * 24 * 3600 * 1000).toISOString(),
+            transcript_delete_after: new Date(Date.now() + TRANSCRIPT_DAYS * 24 * 3600 * 1000).toISOString(),
         }).eq('id', job.call_id);
         if (error) throw error;
         await supabaseAdmin.from('meeting_jobs').update({
