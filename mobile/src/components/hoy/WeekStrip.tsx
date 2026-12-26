@@ -70,7 +70,7 @@ export function WeekStrip({ marks, selectedDay, onSelectDay }: WeekStripProps) {
     for (let i = 0; i < days.length; i += 7) rows.push(days.slice(i, i + 7));
 
     return (
-        <Glass style={styles.container} intensity={30}>
+        <Glass style={styles.container}>
             <View style={styles.topRow}>
                 <TouchableOpacity onPress={() => step(-1)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel={monthOpen ? 'Mes anterior' : 'Semana anterior'}>
                     <Ionicons name="chevron-back" size={18} color={colors.textSoft} />

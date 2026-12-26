@@ -315,7 +315,7 @@ export default function SettingsScreen() {
         >
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Volver a Perfil" hitSlop={10}>
-                    <Glass style={styles.back} intensity={30} tint={colors.glassTintLight}>
+                    <Glass style={styles.back} tint={colors.glassTintLight}>
                         <Ionicons name="chevron-back" size={20} color={colors.text} />
                     </Glass>
                 </TouchableOpacity>

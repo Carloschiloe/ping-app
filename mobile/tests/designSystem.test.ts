@@ -19,11 +19,12 @@ describe('Silver and blue design', () => {
     });
 
     it('the tab bar is the floating frosted bar', () => {
-        expect(nav).toContain('tabBar={(props) => <FloatingTabBar {...props} />}');
+        expect(nav).toContain('<GlassStage over={<FloatingTabBar ');
+        expect(nav).toContain('tabBar={() => null}');
         expect(nav).not.toContain('tabBarStyle');
     });
 
-    it('the app waits for the Inter font before drawing', () => {
+    it('the app waits for its font before drawing', () => {
         expect(fs.readFileSync(path.join(__dirname, '../App.tsx'), 'utf8')).toContain('if (!fontsLoaded) return null;');
     });
 });
@@ -60,14 +61,15 @@ describe('Conversation in the new design', () => {
 
     it('draws its own glass header over the waves', () => {
         const chat = read('screens/ChatScreen.tsx');
-        expect(chat).toContain('<GlassBackdrop calm>');
+        expect(chat).toContain('<GlassBackdrop>');
         expect(chat).toContain('<ChatHeader');
         expect(chat).not.toContain('navigation.setOptions');
     });
 
     it('my bubbles are steel blue: the bright one is only for what you tap', () => {
         const source = read('components/MessageItem.tsx');
-        expect(source).toContain('colors={gradients.bubbleMe}');
+        expect(source).toContain('{isMe && !flat && <BubbleLight />}');
+        expect(read('components/chat/BubbleLight.tsx')).toContain('colors={gradients.bubbleMe}');
         expect(source).not.toContain('colors={gradients.accent}');
     });
 });
@@ -282,8 +284,8 @@ describe("Vorian's sphere", () => {
     });
 });
 
-describe('The moving waves behind driving mode', () => {
-    const silk = read('design/Silk.tsx');
+describe('The moving light behind driving mode', () => {
+    const silk = read('design/Depth.tsx');
 
     it('move in small steps from one clock, so the glass is not blurred on every frame', () => {
         expect(silk).toContain('const STEP_MS = 100;');
@@ -298,10 +300,10 @@ describe('The moving waves behind driving mode', () => {
 
     it('no step is big enough to be seen as a jump', () => {
         const sways = [...silk.matchAll(/duration: (\d+), x: (-?\d+), y: (-?\d+)/g)].map((m) => m.slice(1).map(Number));
-        expect(sways).toHaveLength(3);
-        for (const [duration, x] of sways) {
+        expect(sways).toHaveLength(1);
+        for (const [duration, x, y] of sways) {
             // The fastest moment of a sway, in points per step.
-            expect((Math.PI / 2) * (Math.abs(x) / duration) * 100).toBeLessThan(1);
+            expect(Math.PI * (Math.hypot(x, y) / duration) * 100).toBeLessThan(1.5);
         }
     });
 });

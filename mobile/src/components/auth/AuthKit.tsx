@@ -40,7 +40,6 @@ export function AuthScaffold({ children, buildLabel, condensedBrand = false }: A
 
     return (
         <GlassBackdrop night moving>
-            <View pointerEvents="none" style={styles.glow} />
             <SafeAreaView style={styles.flex}>
                 <KeyboardAvoidingView
                     style={styles.flex}
@@ -79,7 +78,7 @@ export function AuthBrand({ compact = false }: { compact?: boolean }) {
 
 export function AuthCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
     return (
-        <Glass style={[styles.card, style]} intensity={50} tint={colors.glassTintLight}>
+        <Glass style={[styles.card, style]} tint={colors.glassTintLight}>
             {/* Lit from above: a silver sheen and a faint blue glow under the top edge. */}
             <LinearGradient pointerEvents="none" colors={gradients.cardSheen} style={StyleSheet.absoluteFill} />
             <LinearGradient
@@ -248,16 +247,6 @@ export function PrivacyNote() {
 const styles = StyleSheet.create({
     flex: { flex: 1 },
     // A soft blue light behind the aura.
-    glow: {
-        position: 'absolute',
-        top: -120,
-        alignSelf: 'center',
-        width: 420,
-        height: 420,
-        borderRadius: 210,
-        backgroundColor: colors.accentTint,
-        opacity: 0.55,
-    },
     scrollContent: {
         flexGrow: 1,
         justifyContent: 'center',

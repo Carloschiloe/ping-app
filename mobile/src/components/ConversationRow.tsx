@@ -18,8 +18,10 @@ import {
     useProfileAvatarUrl,
 } from '../hooks/useProfileAvatarUrl';
 import { DeliveryTicks } from './chat/DeliveryTicks';
+import { deliveryStateOf } from '../utils/deliveryState';
 import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
+import { Glass } from '../design/Glass';
 import { avatarGradient } from '../design/ScreenHeader';
 import { groupInitialsOf, initialsOf } from '../utils/initials';
 import { messagePreview } from '../utils/messagePreview';
@@ -105,9 +107,7 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
     const ticks = (() => {
         if (isTyping || !isByMe || !lastMsg) return null;
         if (lastMsg.status === 'pending_offline') return <Ionicons name="time-outline" size={15} color={colors.textFaint} style={styles.tickGap} />;
-        const state = lastMsg.status === 'read' ? 'read'
-            : (lastMsg.status === 'delivered' || lastMsg.status === 'received') ? 'delivered' : 'sent';
-        return <View style={styles.tickGap}><DeliveryTicks state={state} onList /></View>;
+        return <View style={styles.tickGap}><DeliveryTicks state={deliveryStateOf(lastMsg)} onList /></View>;
     })();
 
     return (
@@ -119,6 +119,7 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
             accessibilityLabel={spoken}
         >
             <Animated.View style={[styles.row, pressStyle]}>
+                {isUnread && <View pointerEvents="none" style={styles.pane}><Glass style={styles.paneGlass} tint={colors.glassTintLight} /></View>}
                 <Pressable
                     style={styles.avatarWrap}
                     onPress={async () => {
@@ -175,9 +176,12 @@ const styles = themed(() => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: space.xl,
-        paddingVertical: 11,
+        paddingVertical: 12,
         gap: 14,
     },
+    // What waits to be read stands out on its own pane of glass.
+    pane: { position: 'absolute', left: 10, right: 10, top: 2, bottom: 2 },
+    paneGlass: { flex: 1, borderRadius: 26 },
     avatarWrap: { position: 'relative' },
     avatar: { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2, overflow: 'hidden' },
     avatarOperation: { borderWidth: 1.5, borderColor: colors.accent },

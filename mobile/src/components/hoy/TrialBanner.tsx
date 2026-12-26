@@ -31,7 +31,7 @@ export function TrialBanner() {
         });
     return (
         <TouchableOpacity onPress={explain} accessibilityRole="button" accessibilityLabel={text}>
-            <Glass style={styles.banner} intensity={40} tint={colors.glassDim}>
+            <Glass style={styles.banner} tint={colors.glassDim}>
                 <View style={[styles.icon, { backgroundColor: ended ? colors.warningTint : colors.accentTint }]}>
                     <Ionicons name={ended ? 'lock-closed-outline' : 'time-outline'} size={14} color={ended ? colors.warning : colors.accentBright} />
                 </View>

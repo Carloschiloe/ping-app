@@ -36,6 +36,7 @@ import { CloseCommitmentSheet, type CloseOutcome } from '../components/compromis
 import { fetchCommitmentsDashboard } from '../hooks/useCommitmentsDashboard';
 import { useCloseCommitment, type ClosedNotice } from '../hooks/useCloseCommitment';
 import { WeekStrip } from '../components/hoy/WeekStrip';
+import { DaySummary } from '../components/hoy/DaySummary';
 import { TrialBanner } from '../components/hoy/TrialBanner';
 import { buildDayMarks } from '../utils/calendarDays';
 import { colors, gradients, radius, space, currentLook, themed } from '../design/tokens';
@@ -625,7 +626,20 @@ export default function HoyScreen() {
                 <WeekStrip marks={dayMarks} selectedDay={selectedDay} onSelectDay={setSelectedDay} />
             </View>
         );
-        if (notLoaded || view !== 'mine' || query || hasFiltersActive || selectedDay || !mineData.dayIsFree) return strip || null;
+        if (notLoaded || view !== 'mine' || query || hasFiltersActive || selectedDay) return strip || null;
+        if (!mineData.dayIsFree) {
+            const howMany = (key: string) => mineData.sections.find((s) => s.key === key)?.data.length ?? 0;
+            return (
+                <>
+                {strip}
+                <DaySummary figures={[
+                    { value: howMany('confirmar'), label: 'Por responder', tone: 'accent' },
+                    { value: howMany('atrasado'), label: 'Atrasados', tone: 'danger' },
+                    { value: howMany('hoy'), label: 'Para hoy' },
+                ]} />
+                </>
+            );
+        }
         return (
             <>
             {strip}
@@ -792,7 +806,7 @@ export default function HoyScreen() {
                 <View style={styles.headerTop}>
                     <View style={{ flex: 1 }}>
                         {!isSideView && <Text style={type.overline} numberOfLines={1}>{todayLabel}</Text>}
-                        <Text style={isSideView ? styles.sideTitle : styles.headerTitle}>
+                        <Text style={isSideView ? styles.sideTitle : styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                             {isSideView ? 'Terminados y cancelados' : 'Pendientes'}
                         </Text>
                     </View>
@@ -826,7 +840,7 @@ export default function HoyScreen() {
                 {!isSideView && <TrialBanner />}
 
                 {searchVisible && (
-                    <Glass style={styles.searchBar} intensity={40}>
+                    <Glass style={styles.searchBar}>
                         <Ionicons name="search" size={16} color={colors.textFaint} />
                         <TextInput
                             style={[styles.searchInput, { color: colors.text }]}
@@ -851,7 +865,7 @@ export default function HoyScreen() {
                         ))}
                     </ScrollView>
                 ) : (
-                    <Glass style={styles.segmentContainer} intensity={40} tint={colors.glassDim}>
+                    <Glass style={styles.segmentContainer} tint={colors.glassDim}>
                         {([['mine', 'Yo debo', mineData.pendingCount], ['theirs', 'Me deben', theirsData.pendingCount]] as const).map(([v, label, count]) => (
                             <TouchableOpacity
                                 key={v}
@@ -905,7 +919,7 @@ export default function HoyScreen() {
                             entering={index < 8 ? FadeInDown.delay(index * 40).duration(380) : undefined}
                             style={[styles.band, isFirst && styles.bandFirst, isLast && styles.bandLast]}
                         >
-                            <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} intensity={22} tint={colors.glassTintLight} />
+                            <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} tint={colors.glassTintLight} sheen={isFirst} />
                             {!isFirst && <View pointerEvents="none" style={styles.bandSeparator} />}
                     <CommitmentRow
                         commitment={item}

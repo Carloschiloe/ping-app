@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Glass } from '../design/Glass';
-import { colors, space, themed } from '../design/tokens';
+import { colors, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { awaitingMyAnswer } from '../utils/commitmentPrimaryAction';
 import { summarize } from '../utils/commitmentOutcome';
@@ -25,10 +25,10 @@ export function CommitmentsStrip({ items, onPress, userId }: { items: any[]; onP
     if (!label) return null;
     const waiting = awaitingMyAnswer(items, userId);
     if (waiting > 0) {
-        const text = waiting === 1 ? '1 compromiso espera tu respuesta' : `${waiting} compromisos esperan tu respuesta`;
+        const text = waiting === 1 ? '1 compromiso por responder' : `${waiting} compromisos por responder`;
         return (
             <TouchableOpacity activeOpacity={0.8} onPress={onPress} accessibilityRole="button" accessibilityLabel={text}>
-                <Glass style={[styles.strip, styles.stripAwaiting]} intensity={40}>
+                <Glass style={[styles.strip, styles.stripAwaiting]} frost>
                     <Ionicons name="hand-left-outline" size={16} color={colors.accentBright} />
                     <Text style={[styles.text, styles.title]} numberOfLines={1}>{text}</Text>
                     <View style={styles.more}>
@@ -41,7 +41,7 @@ export function CommitmentsStrip({ items, onPress, userId }: { items: any[]; onP
     }
     return (
         <TouchableOpacity activeOpacity={0.8} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Compromisos: ${label.text}`}>
-            <Glass style={styles.strip} intensity={40}>
+            <Glass style={styles.strip} frost>
                 <Ionicons name="checkmark-circle-outline" size={16} color={colors.accentBright} />
                 <Text style={styles.text} numberOfLines={1}>
                     {label.pending || label.late ? (
@@ -66,10 +66,14 @@ const styles = themed(() => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.sm,
-        paddingHorizontal: space.lg,
+        marginHorizontal: space.sm + 2,
+        marginTop: space.sm,
+        paddingLeft: space.lg,
+        paddingRight: space.md,
         paddingVertical: 9,
-        borderWidth: 0,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderRadius: radius.full,
+        borderWidth: 1,
+        borderColor: colors.bubbleEdge,
     },
     stripAwaiting: { backgroundColor: colors.accentTint },
     text: { flex: 1 },

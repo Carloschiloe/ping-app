@@ -19,7 +19,11 @@ import Swipeable from 'react-native-gesture-handler/Swipeable';
 import * as Haptics from 'expo-haptics';
 import AudioPlayer from './AudioPlayer';
 import GroupTaskCard from './GroupTaskCard';
+import { BubbleLight } from './chat/BubbleLight';
 import { DeliveryTicks } from './chat/DeliveryTicks';
+import { deliveryStateOf, deliveryWords } from '../utils/deliveryState';
+import { isLooseEmoji } from '../utils/looseEmoji';
+import { fileLine } from '../utils/fileLine';
 import { initialsOf } from '../utils/initials';
 import { isMessageTombstoned, resolvableAttachmentId, resolveDeletedMessageLabel, resolveMessageAttachmentPresentation, resolveReactionEmoji } from '../utils/messageCompat';
 import {
@@ -135,8 +139,8 @@ function InlineLinkText({
 const TICK_SIZE = 15;
 // Blank room at the end of a text, so the time fits on its last line.
 const ROOM = '\u00A0';
-const ROOM_MINE = ` ${ROOM.repeat(13)}`;
-const ROOM_THEIRS = ` ${ROOM.repeat(8)}`;
+const ROOM_MINE = ` ${ROOM.repeat(20)}`;
+const ROOM_THEIRS = ` ${ROOM.repeat(11)}`;
 
 interface MessageItemProps {
     item: any;
@@ -145,6 +149,8 @@ interface MessageItemProps {
     // The message right above or below is from the same person, moments apart.
     joinsAbove?: boolean;
     joinsBelow?: boolean;
+    // The newest message of the chat says in words how far it got.
+    isNewest?: boolean;
     isMultiSelecting: boolean;
     isSelected: boolean;
     highlightedMsgId: string | null;
@@ -164,7 +170,7 @@ interface MessageItemProps {
 }
 
 const MessageItemComponent = ({
-    item, user, isGroup, joinsAbove = false, joinsBelow = false, isMultiSelecting, isSelected,
+    item, user, isGroup, joinsAbove = false, joinsBelow = false, isNewest = false, isMultiSelecting, isSelected,
     highlightedMsgId, groupTasks, onPress, onLongPress,
     onToggleSelect, onSwipeLeft, onViewReactions,
     onAvatarPress,
@@ -285,7 +291,7 @@ const MessageItemComponent = ({
     // ones appear in place when the list scrolls back to them.
     const createdAt = Date.parse(item.created_at);
     const entering = Number.isFinite(createdAt) && Date.now() - createdAt < 6000
-        ? FadeInDown.duration(280)
+        ? FadeInDown.springify().damping(15).stiffness(170)
         : undefined;
     const isOperationMode = conversationMode === 'operation';
     const time = formatTime(item.created_at);
@@ -386,6 +392,11 @@ const MessageItemComponent = ({
     const timeInline = !isTombstoned && !pendingAttachmentState && !hasPrivateAttachment
         && !isImage && !isVideo && !isAudio && !isDocument && !isLocationShare;
 
+    // One to three emojis alone go big and loose, with no bubble around them.
+    const looseEmoji = timeInline && !item.reply_to && !meta?.forwarded && isLooseEmoji(trimmedText);
+    const flat = isTombstoned || looseEmoji;
+    const words = isNewest && isMe && !isTombstoned ? deliveryWords(item, isGroup) : null;
+
     const closeSwipeable = () => {
         if (item.id && swipeableRowRefs.current.has(item.id)) {
             swipeableRowRefs.current.get(item.id)?.close();
@@ -479,24 +490,19 @@ const MessageItemComponent = ({
                         delayLongPress={350}
                         style={[
                             styles.bubble,
-                            isTombstoned ? styles.bubbleGone : isMe ? styles.bubbleMe : styles.bubbleThem,
+                            isTombstoned ? styles.bubbleGone : looseEmoji ? styles.bubbleLoose : isMe ? styles.bubbleMe : styles.bubbleThem,
                             joinsAbove && (isMe ? styles.joinAboveMe : styles.joinAboveThem),
                             !joinsBelow && (isMe ? styles.tailMe : styles.tailThem),
-                            (isImage || isVideo) ? styles.bubbleVisual : isAudio && styles.bubbleMedia,
+                            (isImage || isVideo) ? styles.bubbleVisual : isAudio && styles.bubbleAudio,
                             isSelected && styles.bubbleSelected,
                             item.id === highlightedMsgId && styles.bubbleHighlighted,
                             { overflow: 'hidden' }
                         ]}
                     >
-                        {isMe && !isTombstoned && (
-                            <LinearGradient
-                                pointerEvents="none"
-                                colors={gradients.bubbleMe}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 1 }}
-                                style={StyleSheet.absoluteFill}
-                            />
+                        {!isMe && !flat && (
+                            <LinearGradient pointerEvents="none" colors={gradients.paneSheen} style={StyleSheet.absoluteFill} />
                         )}
+                        {isMe && !flat && <BubbleLight />}
                         {meta?.forwarded && (
                             <View style={styles.forwardedLabel}>
                                 <Ionicons
@@ -615,12 +621,12 @@ const MessageItemComponent = ({
                         ) : isDocument && mediaUrl ? (
                             <View>
                                 <View style={styles.documentBubble}>
-                                    <View style={[styles.docIconWrap, { backgroundColor: isMe ? colors.onAccentTint : colors.glassRaised }]}>
-                                        <Ionicons name="document-text" size={24} color={isMe ? colors.onAccent : colors.textSoft} />
+                                    <View style={[styles.docIconWrap, { backgroundColor: isMe ? colors.onAccentTint : colors.accentTint }]}>
+                                        <Ionicons name="document-text" size={24} color={isMe ? colors.onAccent : colors.accentBright} />
                                     </View>
                                     <View style={{ flex: 1 }}>
-                                        <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { fontWeight: '500' }]} numberOfLines={1}>{documentName}</Text>
-                                        <Text style={[styles.timeText, isMe ? styles.timeMe : styles.timeThem, { fontSize: 12 }]}>Documento</Text>
+                                        <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { fontFamily: fonts.semibold, fontSize: 15 }]} numberOfLines={1}>{documentName}</Text>
+                                        <Text style={[styles.timeText, isMe ? styles.timeMe : styles.timeThem, { fontSize: 12, marginTop: 2 }]}>{fileLine(documentName, item?.attachment?.sizeBytes)}</Text>
                                     </View>
                                 </View>
                                 {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { paddingHorizontal: 8, paddingBottom: 4, fontSize: 14 }]}>{description}</Text> : null}
@@ -686,25 +692,27 @@ const MessageItemComponent = ({
                                     isMe ? styles.msgTextMe : styles.msgTextThem,
                                     isOperationMode && styles.msgTextOperation,
                                     isTombstoned && styles.msgTextGone,
+                                    looseEmoji && styles.msgTextLoose,
                                 ]}
                                 linkColor={isMe ? colors.onAccent : colors.accentBright}
-                                endRoom={timeInline ? (isMe ? ROOM_MINE : ROOM_THEIRS) : ''}
+                                endRoom={timeInline && !looseEmoji ? (isMe ? ROOM_MINE : ROOM_THEIRS) : ''}
                             />
                         )}
-                        <View style={[styles.metaRow, metaOnMedia ? styles.metaOverlay : (isImage || isVideo) && styles.metaInline, timeInline && styles.metaLastLine]}>
-                                                        <Text style={[styles.timeText, isMe ? styles.timeMe : styles.timeThem, metaOnMedia && { color: colors.onAccent }]}>{time}</Text>
+                        <View style={[styles.metaRow, metaOnMedia ? styles.metaOverlay : (isImage || isVideo) && styles.metaInline, timeInline && !looseEmoji && styles.metaLastLine, isAudio && styles.metaAudio]}>
+                            <Text style={[styles.timeText, isMe && !flat ? styles.timeMe : styles.timeThem, metaOnMedia && { color: colors.onAccent }]}>{time}</Text>
                             {isMe && !isTombstoned && (
                                 <View style={{ marginLeft: 4 }}>
                             {(item.status === 'sending' || item.status === 'pending_local' || item.status === 'pending_offline') ? (
-                                <Ionicons name="time-outline" size={TICK_SIZE} color={metaOnMedia ? colors.onAccent : colors.onAccentSoft} />
+                                <Ionicons name="time-outline" size={TICK_SIZE} color={metaOnMedia ? colors.onAccent : looseEmoji ? colors.listTick : colors.onAccentSoft} />
                             ) : item.status === 'result_unknown' ? (
                                 <Ionicons name="help-circle-outline" size={TICK_SIZE} color={colors.warning} />
                             ) : item.status === 'rejected_offline' ? (
                                 <Ionicons name="alert-circle-outline" size={TICK_SIZE} color={colors.danger} />
                             ) : (
                                 <DeliveryTicks
-                                    state={item.status === 'read' ? 'read' : (item.status === 'delivered' || item.status === 'received') ? 'delivered' : 'sent'}
+                                    state={deliveryStateOf(item)}
                                     onMedia={metaOnMedia}
+                                    onList={looseEmoji}
                                 />
                             )}
                                 </View>
@@ -733,6 +741,7 @@ const MessageItemComponent = ({
                             })()}
                         </View>
                     )}
+                    {words && <Text style={styles.deliveryWords}>{words}</Text>}
                     {meta?.suggestedTask && canInitiateSuggestion && (
                         <TouchableOpacity
                             style={[styles.suggestionChip, isMe && { alignSelf: 'flex-end' }]}
@@ -783,6 +792,8 @@ export const MessageItem = memo(MessageItemComponent, (prev, next) => {
         prev.isSelected === next.isSelected &&
         prev.joinsAbove === next.joinsAbove &&
         prev.joinsBelow === next.joinsBelow &&
+        prev.isNewest === next.isNewest &&
+        prev.item.receipt_summary?.read_count === next.item.receipt_summary?.read_count &&
         prev.isMultiSelecting === next.isMultiSelecting &&
         prev.highlightedMsgId === next.highlightedMsgId &&
         prev.item.status === next.item.status &&
@@ -805,11 +816,13 @@ export const MessageItem = memo(MessageItemComponent, (prev, next) => {
 
 export default MessageItem;
 
+const BUBBLE = 22;
+
 const styles = themed(() => StyleSheet.create({
     dateDivider: { alignItems: 'center', marginVertical: space.sm + 2 },
     dateDividerText: {
         fontFamily: fonts.medium,
-        backgroundColor: colors.glassDim,
+        backgroundColor: colors.bubbleThem,
         color: colors.textSoft,
         fontSize: 12,
         paddingHorizontal: 10,
@@ -817,30 +830,33 @@ const styles = themed(() => StyleSheet.create({
         borderRadius: radius.sm,
         overflow: 'hidden',
     },
-    msgRow: { marginTop: 7, marginBottom: 2, flexDirection: 'row' },
+    msgRow: { marginTop: 8, marginBottom: 2, flexDirection: 'row' },
     msgRowMe: { justifyContent: 'flex-end' },
     msgRowThem: { justifyContent: 'flex-start' },
     bubble: {
-        borderRadius: radius.lg,
-        paddingHorizontal: 13,
-        paddingTop: 8,
-        paddingBottom: 8,
+        borderRadius: BUBBLE,
+        borderWidth: 1,
+        borderColor: colors.bubbleEdge,
+        paddingHorizontal: 14,
+        paddingTop: 9,
+        paddingBottom: 9,
     },
-    // Mine: the brand's blue, drawn inside the bubble. Theirs: a clean surface.
-    bubbleMe: { borderBottomRightRadius: 7 },
+    // Mine: the brand's blue under a bright edge. Theirs: clear glass.
+    bubbleMe: { borderColor: colors.bubbleMeEdge },
     // Messages in a row from the same person read as one block.
-    joinAboveMe: { borderTopRightRadius: 7 },
-    joinAboveThem: { borderTopLeftRadius: 7 },
-    tailMe: { borderBottomRightRadius: radius.lg },
-    tailThem: { borderBottomLeftRadius: radius.lg },
+    joinAboveMe: { borderTopRightRadius: 8 },
+    joinAboveThem: { borderTopLeftRadius: 8 },
+    // The last one of a block points at who wrote it.
+    tailMe: { borderBottomRightRadius: 6 },
+    tailThem: { borderBottomLeftRadius: 6 },
     msgRowJoined: { marginBottom: 1 },
     msgRowJoins: { marginTop: 1 },
     bubbleThem: {
         backgroundColor: colors.bubbleThem,
-        borderBottomLeftRadius: 7,
     },
+    bubbleLoose: { borderWidth: 0, paddingHorizontal: 4, paddingTop: 0, paddingBottom: 2 },
     // A deleted message is a trace, not a message: no bubble.
-    bubbleGone: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 4, paddingBottom: 4 },
+    bubbleGone: { borderWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 4, paddingBottom: 4 },
     msgTextGone: { fontSize: 14, fontStyle: 'italic', color: colors.textFaint },
     bubbleHighlighted: { borderWidth: 1, borderColor: colors.accentBright },
     senderAvatarContainer: {
@@ -848,7 +864,9 @@ const styles = themed(() => StyleSheet.create({
     },
     senderAvatar: { width: 30, height: 30, borderRadius: 15 },
     senderAvatarText: { fontFamily: fonts.semibold, color: colors.onAccent, fontSize: 11 },
-    bubbleMedia: { padding: 3, overflow: 'hidden' },
+    bubbleAudio: { paddingHorizontal: 10, paddingTop: 9, paddingBottom: 8 },
+    // The time of a voice note sits on the line of its length.
+    metaAudio: { marginTop: -14, paddingHorizontal: 2 },
     // Photos and videos fill the whole bubble, edge to edge.
     bubbleVisual: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, overflow: 'hidden' },
     metaOverlay: {
@@ -856,7 +874,7 @@ const styles = themed(() => StyleSheet.create({
         backgroundColor: colors.mediaVeil, borderRadius: radius.sm, paddingHorizontal: 7, paddingVertical: 2,
     },
     metaInline: { paddingHorizontal: 8, paddingBottom: 4 },
-    metaLastLine: { position: 'absolute', right: 12, bottom: 8, marginTop: 0, paddingHorizontal: 0 },
+    metaLastLine: { position: 'absolute', right: 12, bottom: 9, marginTop: 0, paddingHorizontal: 0 },
     privateMediaLoading: {
         minWidth: 190,
         minHeight: 54,
@@ -877,7 +895,9 @@ const styles = themed(() => StyleSheet.create({
     pendingMediaText: { fontFamily: fonts.semibold, color: colors.onAccent, fontSize: 12 },
     privateMediaLoadingText: { fontFamily: fonts.medium, color: colors.textSoft, fontSize: 12 },
     senderName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.silver, marginBottom: 2 },
-    msgText: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22, letterSpacing: -0.15 },
+    msgText: { fontFamily: fonts.medium, fontSize: 15.5, lineHeight: 22 },
+    msgTextLoose: { fontSize: 42, lineHeight: 54 },
+    deliveryWords: { alignSelf: 'flex-end', marginTop: 4, marginRight: 6, fontFamily: fonts.semibold, fontSize: 11.5, color: colors.textFaint },
     msgTextMe: { color: colors.onAccent },
     msgTextThem: { color: colors.text },
     forwardedLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 3 },
@@ -885,7 +905,7 @@ const styles = themed(() => StyleSheet.create({
     forwardedTextMe: { color: colors.onAccentSoft },
     msgTextOperation: { letterSpacing: 0.1 },
     metaRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 3, paddingHorizontal: 4 },
-    timeText: { fontFamily: fonts.regular, fontSize: 11.5 },
+    timeText: { fontFamily: fonts.medium, fontSize: 11 },
     timeMe: { color: colors.onAccentSoft },
     timeThem: { color: colors.textFaint },
     msgImage: { width: 250, height: 250 },
@@ -912,7 +932,7 @@ const styles = themed(() => StyleSheet.create({
     locationCardBody: {
         paddingTop: 8,
     },
-    docIconWrap: { width: 44, height: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+    docIconWrap: { width: 46, height: 46, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
     checkbox: { justifyContent: 'center', paddingRight: 8, paddingLeft: 2 },
     checkCircle: {
         width: 22,
@@ -926,9 +946,9 @@ const styles = themed(() => StyleSheet.create({
     },
     checkCircleOn: { backgroundColor: colors.accent, borderColor: colors.accent },
     bubbleSelected: { opacity: 0.9 },
-    quotedContainer: { padding: 8, borderRadius: radius.sm, marginBottom: 6, borderLeftWidth: 3 },
+    quotedContainer: { paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, marginBottom: 7, marginHorizontal: -4, borderLeftWidth: 3 },
     quotedName: { fontFamily: fonts.semibold, fontSize: 12, marginBottom: 2 },
-    quotedText: { fontFamily: fonts.regular, fontSize: 12 },
+    quotedText: { fontFamily: fonts.regular, fontSize: 12.5 },
     // Reactions sit on the bubble's bottom edge, right under the message.
     reactionsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: -8, marginBottom: 2, zIndex: 2 },
     reactionsMe: { alignSelf: 'flex-end', marginRight: 10 },

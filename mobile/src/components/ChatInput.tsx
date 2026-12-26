@@ -54,7 +54,7 @@ function Breath() {
     }, [t]);
     const halo = useAnimatedStyle(() => ({
         opacity: 0.12 + t.value * 0.3,
-        transform: [{ scale: 1 + t.value * 0.24 }],
+        transform: [{ scale: 1 + t.value * 0.14 }],
     }));
     return <Reanimated.View pointerEvents="none" style={[styles.breath, halo]} />;
 }
@@ -175,7 +175,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
                 >
                     <Ionicons name="trash-outline" size={20} color={colors.danger} />
                 </TouchableOpacity>
-                <Glass style={styles.field} intensity={50}>
+                <Glass style={styles.field} frost>
                     <View style={styles.audioPreview}>
                         <AudioPlayer url={recordingUri} isMe={false} durationMs={recordingDurationMs} />
                     </View>
@@ -197,7 +197,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
     return (
         <View style={[styles.container, { paddingBottom: bottomPadding }]}>
             {showActions && (
-                <Glass style={styles.attachPanel} intensity={60}>
+                <Glass style={styles.attachPanel} frost>
                     {attachments.map((item) => (
                         <TouchableOpacity
                             key={item.label}
@@ -215,17 +215,17 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
                     ))}
                 </Glass>
             )}
-            <View style={styles.inputBar}>
+            <View style={styles.float}>
+            <Glass style={[styles.capsule, isRecording && styles.fieldRecording]} frost>
                 <TouchableOpacity
+                    style={styles.addBtn}
                     onPress={toggleActions}
                     disabled={sendingMedia || isPending}
                     accessibilityLabel={showActions ? 'Cerrar adjuntos' : 'Adjuntar'}
                 >
-                    <Glass style={styles.roundBtn} intensity={50}>
-                        <Ionicons name={showActions ? 'close' : 'add'} size={22} color={colors.text} />
-                    </Glass>
+                    <Ionicons name={showActions ? 'close' : 'add'} size={26} color={colors.accentBright} />
                 </TouchableOpacity>
-                <Glass style={[styles.field, isRecording && styles.fieldRecording]} intensity={50}>
+                <View style={styles.capsuleField}>
                     {isRecording ? (
                         <View style={styles.recordingStatus}>
                             <View style={styles.recordingDot} />
@@ -254,7 +254,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
                             selectionColor={colors.accent}
                         />
                     )}
-                </Glass>
+                </View>
                 {text.trim() ? (
                     <TouchableOpacity
                         style={[styles.sendBtn, isPending && styles.sendDisabled]}
@@ -263,7 +263,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
                         accessibilityLabel="Enviar mensaje"
                     >
                         <AccentCircle>
-                            {isPending ? <ActivityIndicator size="small" color={colors.onAccent} /> : <Ionicons name="send" size={18} color={colors.onAccent} />}
+                            {isPending ? <ActivityIndicator size="small" color={colors.onAccent} /> : <Ionicons name="arrow-up" size={23} color={colors.onAccent} />}
                         </AccentCircle>
                     </TouchableOpacity>
                 ) : sendingMedia ? (
@@ -283,13 +283,15 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
                         </AccentCircle>
                     </Pressable>
                 )}
+            </Glass>
             </View>
         </View>
     );
 });
 ChatInput.displayName = 'ChatInput';
 
-const FIELD_HEIGHT = 46;
+const FIELD_HEIGHT = 44;
+const CAPSULE = 56;
 // A press shorter than this counts as a tap: recording keeps going until
 // the mic is tapped again.
 const TAP_TO_RECORD_MS = 450;
@@ -321,6 +323,19 @@ const styles = themed(() => StyleSheet.create({
         gap: space.sm,
         paddingVertical: space.xs,
     },
+    // One pane of glass holds everything: add, write, and talk or send.
+    float: { borderRadius: CAPSULE / 2, boxShadow: `0px 8px 24px ${colors.floatShadow}` },
+    capsule: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        minHeight: CAPSULE,
+        borderRadius: CAPSULE / 2,
+        borderWidth: 1,
+        borderColor: colors.bubbleEdge,
+        padding: (CAPSULE - FIELD_HEIGHT) / 2 - 1,
+    },
+    capsuleField: { flex: 1, minHeight: FIELD_HEIGHT, justifyContent: 'center' },
+    addBtn: { width: FIELD_HEIGHT, height: FIELD_HEIGHT, alignItems: 'center', justifyContent: 'center' },
     roundBtn: {
         width: FIELD_HEIGHT,
         height: FIELD_HEIGHT,
@@ -341,8 +356,8 @@ const styles = themed(() => StyleSheet.create({
     },
     fieldRecording: { borderColor: colors.danger },
     input: {
-        fontFamily: fonts.regular,
-        paddingHorizontal: space.lg,
+        fontFamily: fonts.medium,
+        paddingHorizontal: space.xs,
         paddingTop: Platform.OS === 'android' ? 12 : 13,
         paddingBottom: Platform.OS === 'android' ? 10 : 12,
         fontSize: 15,
@@ -365,7 +380,7 @@ const styles = themed(() => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    circleDanger: { backgroundColor: colors.danger },
+    circleDanger: { backgroundColor: colors.dangerFill },
     breath: {
         position: 'absolute',
         width: FIELD_HEIGHT,

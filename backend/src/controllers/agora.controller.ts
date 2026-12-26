@@ -330,8 +330,8 @@ export const renderCallPage = (req: Request, res: Response): void => {
 <title>Vorian Call</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
-  body { background:#0f1b33; width:100vw; height:100vh; overflow:hidden; font-family:-apple-system,sans-serif; }
-  #stage { position:fixed; inset:0; background:linear-gradient(160deg,#1b2b48,#0f1b33); }
+  body { background:#091540; width:100vw; height:100vh; overflow:hidden; font-family:-apple-system,sans-serif; }
+  #stage { position:fixed; inset:0; background:radial-gradient(90% 42% at 50% -4%,#5a5060 0%,rgba(90,80,96,0) 100%),radial-gradient(75% 46% at 102% 40%,#1a47b0 0%,rgba(26,71,176,0) 100%),radial-gradient(70% 40% at -8% 66%,#403b5e 0%,rgba(64,59,94,0) 100%),radial-gradient(80% 34% at 84% 104%,#1a3c9c 0%,rgba(26,60,156,0) 100%),#0b1746; }
   .person { position:absolute; inset:0; overflow:hidden; }
   .person .media { position:absolute; inset:0; }
   .person video { width:100%; height:100%; object-fit:cover; }

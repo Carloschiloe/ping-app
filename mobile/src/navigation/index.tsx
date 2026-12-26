@@ -1,4 +1,5 @@
-import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef, type NavigationState } from '@react-navigation/native';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef, type NavigationState, ThemeProvider } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../context/AuthContext';
@@ -14,7 +15,7 @@ import { useWakeWord } from '../hooks/useWakeWord';
 import { useInviteLinks } from '../hooks/useInviteLinks';
 import type { ConversationsStackParamList, MainTabParamList, ProfileStackParamList, RootStackParamList } from './types';
 import { FloatingTabBar } from '../design/FloatingTabBar';
-import { GlassBackdrop } from '../design/Glass';
+import { GlassBackdrop, GlassStage } from '../design/Glass';
 import { setLookBusyCheck, settleLook, useLook } from '../design/lookChoice';
 import { PingOrb } from '../design/PingOrb';
 import { colors, currentLook, themed } from '../design/tokens';
@@ -60,6 +61,9 @@ const navigationTheme = themed(() => ({
         notification: colors.accent,
     },
 }));
+
+// Inside the tabs the light of the page has to come through.
+const clearTheme = themed(() => ({ ...navigationTheme, colors: { ...navigationTheme.colors, background: 'transparent' } }));
 
 const ConversationsStack = () => {
     return (
@@ -129,9 +133,11 @@ const ProfileStack = () => (
 );
 
 const MainTabs = () => (
-    <GlassBackdrop calm>
+    <GlassBackdrop>
     <Tab.Navigator
-        tabBar={(props) => <FloatingTabBar {...props} />}
+        // The bar floats over every screen, and what scrolls melts away under it.
+        layout={({ children, ...bar }) => <GlassStage over={<FloatingTabBar {...(bar as unknown as BottomTabBarProps)} />}><ThemeProvider value={clearTheme}>{children}</ThemeProvider></GlassStage>}
+        tabBar={() => null}
         screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true, sceneStyle: { backgroundColor: 'transparent' } }}
     >
         <Tab.Screen name="Chats" component={ConversationsStack} options={{ title: 'Chats' }} />

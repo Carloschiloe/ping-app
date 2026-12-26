@@ -262,8 +262,8 @@ const styles = StyleSheet.create({
         shadowColor: colors.ink, shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.4, shadowRadius: 12, elevation: 10,
     },
-    declineBtn: { backgroundColor: colors.danger },
-    acceptBtn: { backgroundColor: colors.success },
+    declineBtn: { backgroundColor: colors.dangerFill },
+    acceptBtn: { backgroundColor: colors.successFill },
     actionLabel: { fontFamily: fonts.semibold, color: colors.textSoft, fontSize: 13 },
 });
 

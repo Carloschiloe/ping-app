@@ -2,7 +2,6 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Glass } from './Glass';
 import { colors, gradients, space, themed } from './tokens';
 import { fonts } from './typography';
 
@@ -20,11 +19,11 @@ type ScreenHeaderProps = {
     right?: React.ReactNode;
 };
 
-// Frosted top bar for the screens you open from a chat or the chat list.
+// Top bar for the screens you open from a chat or the chat list.
 export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderProps) {
     const insets = useSafeAreaInsets();
     return (
-        <Glass style={[styles.bar, { paddingTop: insets.top + space.xs }]} intensity={60}>
+        <View style={[styles.bar, { paddingTop: insets.top + space.xs }]}>
             <TouchableOpacity
                 onPress={onBack}
                 style={styles.backBtn}
@@ -39,7 +38,7 @@ export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderPro
                 {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
             </View>
             {right}
-        </Glass>
+        </View>
     );
 }
 
@@ -71,8 +70,6 @@ const styles = themed(() => StyleSheet.create({
         gap: space.sm,
         paddingHorizontal: space.sm,
         paddingBottom: space.sm + 2,
-        borderWidth: 0,
-        borderBottomWidth: StyleSheet.hairlineWidth,
         zIndex: 10,
     },
     backBtn: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },

@@ -17,6 +17,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, { FadeInDown } from 'react-native-reanimated';
 
 import { EditProfileSheet } from '../components/perfil/EditProfileSheet';
+import { DaySummary } from '../components/hoy/DaySummary';
+import { useCommitmentsDashboard } from '../hooks/useCommitmentsDashboard';
+import { dayFigures } from '../utils/dayFigures';
 import { Row, Section } from '../components/perfil/SettingsKit';
 import type { ProfileStackParamList } from '../navigation/types';
 import { TAB_BAR_CLEARANCE } from '../design/FloatingTabBar';
@@ -33,6 +36,8 @@ export default function ProfileScreen() {
     const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
     const { user, refreshProfile } = useAuth();
     const { data: access } = useAccess(!!user);
+    const { data: commitments } = useCommitmentsDashboard(!!user);
+    const figures = commitments && dayFigures(commitments, user?.id);
     const [phone, setPhone] = useState('');
     const [fullName, setFullName] = useState('');
     const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -130,7 +135,7 @@ export default function ProfileScreen() {
                     <Text style={styles.headerTitle}>Perfil</Text>
                 </View>
                 <TouchableOpacity onPress={openSettings} accessibilityLabel="Abrir ajustes" hitSlop={10}>
-                    <Glass style={styles.gear} intensity={30} tint={colors.glassTintLight}>
+                    <Glass style={styles.gear} tint={colors.glassTintLight}>
                         <Ionicons name="settings-outline" size={20} color={colors.text} />
                     </Glass>
                 </TouchableOpacity>
@@ -138,7 +143,7 @@ export default function ProfileScreen() {
 
             {/* IDENTITY */}
             <Reanimated.View entering={FadeInDown.duration(380)} style={styles.heroWrap}>
-                <Glass style={styles.hero} intensity={30} tint={colors.glassTintLight}>
+                <Glass style={styles.hero} tint={colors.glassTintLight}>
                     {/* The cover sits behind, dimmed toward the bottom so the name stays readable. */}
                     {!!coverUrl && (
                         <>
@@ -150,7 +155,9 @@ export default function ProfileScreen() {
                             />
                         </>
                     )}
+                    {!coverUrl && <LinearGradient pointerEvents="none" colors={gradients.heroGlow} style={StyleSheet.absoluteFill} />}
                     <View style={styles.avatarRing}>
+                        <LinearGradient colors={gradients.pill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatarHalo} />
                         <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
                             {avatarUrl ? (
                                 <CachedImage uri={avatarUrl} style={styles.avatarImage} />
@@ -178,6 +185,16 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
                 </Glass>
             </Reanimated.View>
+
+            {!!figures && (
+                <View style={styles.figures}>
+                    <DaySummary figures={[
+                        { value: figures.done, label: 'Cumplidos', tone: 'accent' },
+                        { value: figures.mine, label: 'Yo debo' },
+                        { value: figures.theirs, label: 'Me deben' },
+                    ]} />
+                </View>
+            )}
 
             <Section order={1}>
                 <Row
@@ -250,7 +267,7 @@ export function planLine(access: Access | undefined): PlanLine | null {
     }
 }
 
-const AVATAR = 84;
+const AVATAR = 104;
 
 const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
@@ -267,10 +284,13 @@ const styles = themed(() => StyleSheet.create({
         paddingHorizontal: space.xl,
     },
     avatarRing: {
-        padding: 3,
+        padding: 7,
         borderRadius: radius.full,
         marginBottom: space.md,
     },
+    // A ring of light around the photo.
+    avatarHalo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.full, opacity: 0.45 },
+    figures: { marginTop: space.md },
     avatar: {
         width: AVATAR,
         height: AVATAR,
@@ -282,7 +302,7 @@ const styles = themed(() => StyleSheet.create({
     avatarImage: { width: AVATAR, height: AVATAR },
     cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
     avatarText: { fontFamily: fonts.bold, fontSize: 34, color: colors.onAccent },
-    heroName: { ...type.title, fontSize: 22, maxWidth: '100%' },
+    heroName: { ...type.title, fontFamily: fonts.bold, fontSize: 26, letterSpacing: -0.7, maxWidth: '100%' },
     heroEmail: { ...type.subhead, marginTop: 3, maxWidth: '100%' },
     heroPhone: { ...type.caption, color: colors.textFaint, marginTop: 2 },
     editBtn: {

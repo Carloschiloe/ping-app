@@ -103,7 +103,7 @@ const styles = themed(() => StyleSheet.create({
     description: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.textSoft, marginBottom: 6 },
     body: { flexGrow: 0, marginBottom: 16 },
     action: { borderRadius: radius.md, padding: 15, alignItems: 'center', overflow: 'hidden' },
-    actionDanger: { backgroundColor: colors.danger },
+    actionDanger: { backgroundColor: colors.dangerFill },
     actionDisabled: { opacity: 0.45 },
     actionText: { color: colors.onAccent, fontFamily: fonts.bold, fontSize: 15 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

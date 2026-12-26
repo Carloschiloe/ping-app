@@ -14,7 +14,7 @@ export function Section({ order, label, children }: { order: number; label?: str
         <Reanimated.View entering={FadeInDown.delay(order * 50).duration(380)} style={kit.section}>
             {!!label && <Text style={kit.sectionLabel}>{label}</Text>}
             <View style={kit.card}>
-                <Glass style={[StyleSheet.absoluteFill, kit.cardGlass]} intensity={22} tint={colors.glassTintLight} />
+                <Glass style={[StyleSheet.absoluteFill, kit.cardGlass]} tint={colors.glassTintLight} />
                 {children}
             </View>
         </Reanimated.View>
