@@ -37,6 +37,7 @@ import { useAuth } from '../context/AuthContext';
 import MentionPopup from '../components/MentionPopup';
 import Reanimated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import MessageItemCard from '../components/MessageItem';
+import { SelectionBar } from '../components/chat/SelectionBar';
 import { ChatScrollProvider } from '../components/chat/BubbleLight';
 import { LiveActivityBubble } from '../components/LiveActivityBubble';
 import { apiClient } from '../api/client';
@@ -176,6 +177,10 @@ export default function ChatScreen({ route }: ChatScreenProps) {
     const summaryRequestRef = useRef(0);
     const [multiSelect, setMultiSelect] = useState<string[]>([]);
     const [forwardModalVisible, setForwardModalVisible] = useState(false);
+    // Forwarding one message from its menu picks it only while the list of chats is
+    // open. Left picked after closing, the chat stayed in picking mode, where
+    // holding a message no longer opens its menu.
+    const forwardingFromMenu = useRef(false);
     const [isForwarding, setIsForwarding] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [isAttachmentActionBusy, setIsAttachmentActionBusy] = useState(false);
@@ -526,7 +531,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
     const toggleSelect = React.useCallback((id: string) => {
         setMultiSelect(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
     }, []);
-    const cancelMultiSelect = () => setMultiSelect([]);
+    const cancelMultiSelect = React.useCallback(() => setMultiSelect([]), []);
 
     const selectedMessages = messages.filter((message) => selectedMessageIds.has(message.id));
     const canDeleteSelection = canDeleteMessages(selectedMessages, user?.id);
@@ -683,6 +688,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
             );
             return;
         }
+        forwardingFromMenu.current = false;
         setForwardModalVisible(true);
     };
 
@@ -906,7 +912,15 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     <EdgeCover edge="top" middle={safeAreaInsets.top + 34} end={barsTop} />
                     <EdgeCover edge="bottom" middle={safeAreaInsets.bottom + 36} end={barsBottom} />
                     <View pointerEvents="box-none" style={styles.barsTop} onLayout={(e) => setBarsTop(Math.round(e.nativeEvent.layout.height))}>
-            <ChatHeader
+            {isMultiSelecting ? (
+                <SelectionBar
+                    count={multiSelect.length}
+                    canDelete={canDeleteSelection && !isDeleting}
+                    onCancel={cancelMultiSelect}
+                    onForward={forwardSelected}
+                    onDelete={deleteSelected}
+                />
+            ) : <ChatHeader
                 chatTitle={isSelf ? 'Para mí' : (isGroup ? groupMetadata?.name : otherUser?.full_name)}
                 subtitle={headerSubtitle}
                 online={isOtherOnline}
@@ -921,7 +935,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                 onVoiceCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'voice' })}
                 onVideoCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'video' })}
                 onAvatarPress={(url) => setViewerMedia({ url, type: 'image' })}
-            />
+            />}
             <CommitmentsStrip
                 items={groupTasks}
                 userId={user?.id}
@@ -1122,29 +1136,6 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                 />
 
 
-                {isMultiSelecting && (
-                    <View style={[styles.selectBar, { height: 60 + safeAreaInsets.top, paddingTop: safeAreaInsets.top }]}>
-                        <TouchableOpacity onPress={cancelMultiSelect} style={styles.selectBarBtn}>
-                            <Ionicons name="close" size={22} color={colors.onAccent} />
-                        </TouchableOpacity>
-                        <Text style={styles.selectBarText}>{multiSelect.length} seleccionado(s)</Text>
-                        <TouchableOpacity onPress={forwardSelected} style={styles.selectBarForward}>
-                            <Ionicons name="arrow-redo" size={18} color={colors.onAccent} />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            disabled={isDeleting || !canDeleteSelection}
-                            onPress={deleteSelected}
-                            style={[
-                                styles.selectBarDelete,
-                                (!canDeleteSelection || isDeleting) && styles.selectBarActionDisabled,
-                            ]}
-                        >
-                            <Ionicons name="trash" size={20} color={colors.onAccent} />
-                            <Text style={styles.selectBarDeleteText}>Eliminar</Text>
-                        </TouchableOpacity>
-                    </View>
-                )}
-
                 {/* Media Viewer Modal */}
                 <Modal visible={!!viewerMedia} transparent animationType="fade" onRequestClose={() => setViewerMedia(null)}>
                     <View style={styles.viewerBackdrop}>
@@ -1237,6 +1228,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                             );
                             return;
                         }
+                        forwardingFromMenu.current = true;
                         setMultiSelect([message.id]);
                         setForwardModalVisible(true);
                     }}
@@ -1309,7 +1301,9 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     selectedCount={selectedMessages.length}
                     isForwarding={isForwarding}
                     onClose={() => {
-                        if (!isForwarding) setForwardModalVisible(false);
+                        if (isForwarding) return;
+                        setForwardModalVisible(false);
+                        if (forwardingFromMenu.current) setMultiSelect([]);
                     }}
                     onSelectConversation={forwardToConversation}
                 />
@@ -1378,18 +1372,6 @@ const styles = themed(() => StyleSheet.create({
     draftCancelBtn: { backgroundColor: colors.glassRaised },
     draftSendBtn: { backgroundColor: colors.accent },
     draftActionText: { fontFamily: fonts.semibold, color: colors.onAccent, fontSize: 15 },
-    selectBar: {
-        position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1000,
-        flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15,
-        backgroundColor: colors.surfaceSolid,
-        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.glassBorder,
-    },
-    selectBarBtn: { padding: 8 },
-    selectBarText: { flex: 1, fontFamily: fonts.semibold, color: colors.text, fontSize: 16, textAlign: 'center' },
-    selectBarForward: { padding: 8 },
-    selectBarDelete: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 8, backgroundColor: colors.glassRaised, borderRadius: radius.sm },
-    selectBarDeleteText: { fontFamily: fonts.semibold, color: colors.danger },
-    selectBarActionDisabled: { opacity: 0.4 },
     replyPreview: {
         flexDirection: 'row',
         alignItems: 'center',

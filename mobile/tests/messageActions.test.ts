@@ -97,8 +97,9 @@ describe('PING — USER-WRITTEN TEXT COPY / PASTE: normal chat own-message bubbl
     const modalSource = fs.readFileSync(path.join(__dirname, '../src/components/MessageActionsModal.tsx'), 'utf-8');
 
     it('MessageItem.tsx wires onLongPress on the message bubble unconditionally -- not gated on isMe/isOwn', () => {
-        expect(itemSource).toMatch(/onLongPress=\{\(\) => onLongPress\(item\)\}/);
-        expect(itemSource).toMatch(/delayLongPress=\{350\}/);
+        expect(itemSource).toContain('const openMenu = () => onLongPress(item);');
+        expect(itemSource).toMatch(/onLongPress=\{openMenu\}\s+delayLongPress=\{HOLD_MS\}\s+style=\{\[\s+styles\.bubble,/);
+        expect(itemSource).toContain('const HOLD_MS = 350;');
     });
 
     it('ChatScreen.tsx opens MessageActionsModal from the SAME onLongPress handler for any selected message, own or not', () => {

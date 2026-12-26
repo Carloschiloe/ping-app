@@ -108,11 +108,13 @@ function InlineLinkText({
     textStyle,
     linkColor,
     endRoom = '',
+    onLongPress,
 }: {
     text: string;
     textStyle: object | object[];
     linkColor: string;
     endRoom?: string;
+    onLongPress?: () => void;
 }) {
     const parts = text.split(URL_REGEX);
     return (
@@ -123,6 +125,7 @@ function InlineLinkText({
                         key={i}
                         style={{ color: linkColor, textDecorationLine: 'underline' }}
                         onPress={() => void Linking.openURL(part)}
+                        onLongPress={onLongPress}
                     >
                         {part}
                     </Text>
@@ -134,6 +137,11 @@ function InlineLinkText({
         </Text>
     );
 }
+
+// Holding any part of a message opens its menu. A part with its own tap
+// (audio, link, map, reaction, card) takes the touch from the bubble, so it
+// has to pass the hold on itself.
+const HOLD_MS = 350;
 
 // Delivery ticks are sized to be read at a glance.
 const TICK_SIZE = 15;
@@ -397,6 +405,8 @@ const MessageItemComponent = ({
     const flat = isTombstoned || looseEmoji;
     const words = isNewest && isMe && !isTombstoned ? deliveryWords(item, isGroup) : null;
 
+    const openMenu = () => onLongPress(item);
+
     const closeSwipeable = () => {
         if (item.id && swipeableRowRefs.current.has(item.id)) {
             swipeableRowRefs.current.get(item.id)?.close();
@@ -486,8 +496,8 @@ const MessageItemComponent = ({
                             ...item,
                             ...(privateMediaUrl ? { _resolvedMediaUrl: privateMediaUrl } : {}),
                         })}
-                        onLongPress={() => onLongPress(item)}
-                        delayLongPress={350}
+                        onLongPress={openMenu}
+                        delayLongPress={HOLD_MS}
                         style={[
                             styles.bubble,
                             isTombstoned ? styles.bubbleGone : looseEmoji ? styles.bubbleLoose : isMe ? styles.bubbleMe : styles.bubbleThem,
@@ -615,7 +625,7 @@ const MessageItemComponent = ({
                             </View>
                         ) : isAudio && mediaUrl ? (
                             <View>
-                                <AudioPlayer url={mediaUrl as string} isMe={isMe} durationMs={audioDurationMs ? Number(audioDurationMs) : null} />
+                                <AudioPlayer url={mediaUrl as string} isMe={isMe} durationMs={audioDurationMs ? Number(audioDurationMs) : null} onLongPress={openMenu} delayLongPress={HOLD_MS} />
                                 {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { paddingHorizontal: 12, paddingBottom: 4, fontSize: 13, opacity: 0.8 }]}>{description}</Text> : null}
                             </View>
                         ) : isDocument && mediaUrl ? (
@@ -636,6 +646,7 @@ const MessageItemComponent = ({
                                 <TouchableOpacity
                                     activeOpacity={0.9}
                                     style={styles.locationMapWrapper}
+                                    onLongPress={openMenu} delayLongPress={HOLD_MS}
                                     onPress={async () => {
                                         const location = meta?.location;
                                         if (!location?.latitude || !location?.longitude) return;
@@ -660,6 +671,7 @@ const MessageItemComponent = ({
                                     <View style={{ height: 8 }} />
                                     <View style={{ flexDirection: 'row', gap: 12 }}>
                                         <TouchableOpacity
+                                            onLongPress={openMenu} delayLongPress={HOLD_MS}
                                             onPress={async () => {
                                                 const location = meta?.location;
                                                 if (!location?.latitude || !location?.longitude) return;
@@ -671,6 +683,7 @@ const MessageItemComponent = ({
                                             <Text style={[styles.timeText, isMe ? styles.timeMe : styles.timeThem, { fontWeight: '600' }]}>Ver mapa</Text>
                                         </TouchableOpacity>
                                         <TouchableOpacity
+                                            onLongPress={openMenu} delayLongPress={HOLD_MS}
                                             onPress={async () => {
                                                 const location = meta?.location;
                                                 if (!location?.latitude || !location?.longitude) return;
@@ -696,6 +709,7 @@ const MessageItemComponent = ({
                                 ]}
                                 linkColor={isMe ? colors.onAccent : colors.accentBright}
                                 endRoom={timeInline && !looseEmoji ? (isMe ? ROOM_MINE : ROOM_THEIRS) : ''}
+                                onLongPress={openMenu}
                             />
                         )}
                         <View style={[styles.metaRow, metaOnMedia ? styles.metaOverlay : (isImage || isVideo) && styles.metaInline, timeInline && !looseEmoji && styles.metaLastLine, isAudio && styles.metaAudio]}>
@@ -733,6 +747,7 @@ const MessageItemComponent = ({
                                         key={emoji}
                                         style={styles.reactionPill}
                                         onPress={() => onViewReactions(item)}
+                                        onLongPress={openMenu} delayLongPress={HOLD_MS}
                                     >
                                         <Text style={styles.reactionEmoji}>{emoji}</Text>
                                         {counts[emoji] > 1 && <Text style={styles.reactionCount}>{counts[emoji]}</Text>}
@@ -778,6 +793,7 @@ const MessageItemComponent = ({
                         groupParticipants={groupParticipants}
                         conversationMode={conversationMode}
                         activeCommitmentId={activeCommitmentId}
+                        onLongPress={openMenu}
                     />
                 );
             })()}
