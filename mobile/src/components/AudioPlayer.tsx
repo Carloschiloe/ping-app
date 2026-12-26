@@ -13,6 +13,8 @@ interface AudioPlayerProps {
     style?: any;
     transcript?: string;
     durationMs?: number | null;
+    onLongPress?: () => void;
+    delayLongPress?: number;
 }
 
 // Keep the decorative waveform stable across renders. Generating heights with
@@ -25,7 +27,7 @@ const AUDIO_WAVEFORM_HEIGHTS = [5, 9, 14, 8, 18, 12, 22, 15, 9, 19, 24, 14, 8, 1
 // desmontar (antes requería un useEffect manual con unloadAsync) y
 // `useAudioPlayerStatus` refleja `playing` de forma reactiva -- ya no hace
 // falta un listener manual para saber cuándo terminó la reproducción.
-export default function AudioPlayer({ url, isMe = false, style, transcript, durationMs }: AudioPlayerProps) {
+export default function AudioPlayer({ url, isMe = false, style, transcript, durationMs, onLongPress, delayLongPress }: AudioPlayerProps) {
     const palette = getAudioMessagePalette(isMe);
     const player = useAudioPlayer(url);
     const status = useAudioPlayerStatus(player);
@@ -73,7 +75,7 @@ export default function AudioPlayer({ url, isMe = false, style, transcript, dura
 
     return (
         <View style={style}>
-            <TouchableOpacity style={styles.audioPlayer} onPress={toggle} accessibilityRole="button" accessibilityLabel={status.playing ? 'Pausar audio' : 'Escuchar audio'}>
+            <TouchableOpacity style={styles.audioPlayer} onPress={toggle} onLongPress={onLongPress} delayLongPress={delayLongPress} accessibilityRole="button" accessibilityLabel={status.playing ? 'Pausar audio' : 'Escuchar audio'}>
                 <View style={[styles.play, { backgroundColor: palette.iconColor }]}>
                     <Ionicons name={status.playing ? 'pause' : 'play'} size={19} color={palette.onIconColor} style={!status.playing && styles.playNudge} />
                 </View>

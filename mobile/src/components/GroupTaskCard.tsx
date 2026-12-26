@@ -43,6 +43,7 @@ interface GroupTaskCardProps {
     conversationMode?: 'chat' | 'operation';
     activeCommitmentId?: string | null;
     hideActions?: boolean;
+    onLongPress?: () => void;
 }
 
 export default function GroupTaskCard({ 
@@ -54,6 +55,7 @@ export default function GroupTaskCard({
     conversationMode = 'chat',
     activeCommitmentId = null,
     hideActions = false,
+    onLongPress,
 }: GroupTaskCardProps) {
     const queryClient = useQueryClient();
     // V2: conversation_id es la columna real; group_conversation_id se
@@ -426,6 +428,7 @@ export default function GroupTaskCard({
         <TouchableOpacity
             activeOpacity={0.92}
             onPress={() => setShowDetails(true)}
+            onLongPress={onLongPress}
             accessibilityRole="button"
             accessibilityLabel={`${typeLabel}: ${commitment.title}`}
             style={[
