@@ -36,6 +36,7 @@ import { CloseCommitmentSheet, type CloseOutcome } from '../components/compromis
 import { fetchCommitmentsDashboard } from '../hooks/useCommitmentsDashboard';
 import { useCloseCommitment, type ClosedNotice } from '../hooks/useCloseCommitment';
 import { WeekStrip } from '../components/hoy/WeekStrip';
+import { DaySummary } from '../components/hoy/DaySummary';
 import { TrialBanner } from '../components/hoy/TrialBanner';
 import { buildDayMarks } from '../utils/calendarDays';
 import { colors, gradients, radius, space, currentLook, themed } from '../design/tokens';
@@ -625,7 +626,20 @@ export default function HoyScreen() {
                 <WeekStrip marks={dayMarks} selectedDay={selectedDay} onSelectDay={setSelectedDay} />
             </View>
         );
-        if (notLoaded || view !== 'mine' || query || hasFiltersActive || selectedDay || !mineData.dayIsFree) return strip || null;
+        if (notLoaded || view !== 'mine' || query || hasFiltersActive || selectedDay) return strip || null;
+        if (!mineData.dayIsFree) {
+            const howMany = (key: string) => mineData.sections.find((s) => s.key === key)?.data.length ?? 0;
+            return (
+                <>
+                {strip}
+                <DaySummary figures={[
+                    { value: howMany('confirmar'), label: 'Por responder', tone: 'accent' },
+                    { value: howMany('atrasado'), label: 'Atrasados', tone: 'danger' },
+                    { value: howMany('hoy'), label: 'Para hoy' },
+                ]} />
+                </>
+            );
+        }
         return (
             <>
             {strip}
@@ -792,7 +806,7 @@ export default function HoyScreen() {
                 <View style={styles.headerTop}>
                     <View style={{ flex: 1 }}>
                         {!isSideView && <Text style={type.overline} numberOfLines={1}>{todayLabel}</Text>}
-                        <Text style={isSideView ? styles.sideTitle : styles.headerTitle}>
+                        <Text style={isSideView ? styles.sideTitle : styles.headerTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                             {isSideView ? 'Terminados y cancelados' : 'Pendientes'}
                         </Text>
                     </View>

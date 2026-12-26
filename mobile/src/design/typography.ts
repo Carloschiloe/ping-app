@@ -19,7 +19,7 @@ export const fonts = {
 // One type scale for the whole app. Weight comes from the font family, so
 // these styles never set fontWeight.
 const scale = (colors: Palette) => ({
-    display: { fontFamily: fonts.bold, fontSize: 33, letterSpacing: -1.1, color: colors.text },
+    display: { fontFamily: fonts.extrabold, fontSize: 36, letterSpacing: -1.5, color: colors.text },
     title: { fontFamily: fonts.semibold, fontSize: 19, letterSpacing: -0.3, color: colors.text },
     headline: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: -0.2, color: colors.text },
     body: { fontFamily: fonts.regular, fontSize: 15, color: colors.text },

@@ -152,11 +152,16 @@ export const day: Palette = {
 };
 
 type Pair = readonly [string, string];
+type Trio = readonly [string, string, string];
 
 export const nightGradients = {
     accent: ['#3B7BFA', '#2F6BF2'] as Pair,
-    // My messages: blue glass, the light of the page shows through it.
-    bubbleMe: ['rgba(74,130,255,0.58)', 'rgba(52,84,240,0.50)'] as Pair,
+    // My messages, from the top of the screen to its bottom (see BubbleLight).
+    bubbleMe: ['rgba(20,116,214,0.74)', 'rgba(52,84,240,0.68)', 'rgba(128,66,232,0.70)'] as Trio,
+    // What is chosen, and the one button to press: blue turning violet.
+    pill: ['#2F6BF2', '#5A48E0'] as Pair,
+    // The sphere lights up the card it leans out of.
+    heroGlow: ['rgba(84,140,255,0.42)', 'rgba(84,140,255,0)'] as Pair,
     // The light that falls on a pane from above.
     paneSheen: ['rgba(224,232,255,0.13)', 'rgba(224,232,255,0.01)'] as Pair,
     // Sheets: navy glass, lighter at the top.
@@ -182,7 +187,9 @@ export const nightGradients = {
 
 export const dayGradients: typeof nightGradients = {
     accent: ['#3B7BFA', '#2F6BF2'],
-    bubbleMe: ['rgba(28,82,226,0.87)', 'rgba(56,62,214,0.82)'],
+    bubbleMe: ['rgba(8,98,190,0.92)', 'rgba(36,82,232,0.92)', 'rgba(112,52,216,0.90)'],
+    pill: ['#2F6BF2', '#5A48E0'],
+    heroGlow: ['rgba(92,146,255,0.38)', 'rgba(92,146,255,0)'],
     paneSheen: ['rgba(255,255,255,0.46)', 'rgba(255,255,255,0.04)'],
     sheet: ['rgba(252,253,255,1)', 'rgba(226,235,254,1)'],
     sheetGlow: ['rgba(91,155,255,0.07)', 'rgba(91,155,255,0)'],

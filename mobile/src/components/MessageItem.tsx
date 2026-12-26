@@ -19,6 +19,7 @@ import Swipeable from 'react-native-gesture-handler/Swipeable';
 import * as Haptics from 'expo-haptics';
 import AudioPlayer from './AudioPlayer';
 import GroupTaskCard from './GroupTaskCard';
+import { BubbleLight } from './chat/BubbleLight';
 import { DeliveryTicks } from './chat/DeliveryTicks';
 import { deliveryStateOf, deliveryWords } from '../utils/deliveryState';
 import { isLooseEmoji } from '../utils/looseEmoji';
@@ -290,7 +291,7 @@ const MessageItemComponent = ({
     // ones appear in place when the list scrolls back to them.
     const createdAt = Date.parse(item.created_at);
     const entering = Number.isFinite(createdAt) && Date.now() - createdAt < 6000
-        ? FadeInDown.duration(280)
+        ? FadeInDown.springify().damping(15).stiffness(170)
         : undefined;
     const isOperationMode = conversationMode === 'operation';
     const time = formatTime(item.created_at);
@@ -501,15 +502,7 @@ const MessageItemComponent = ({
                         {!isMe && !flat && (
                             <LinearGradient pointerEvents="none" colors={gradients.paneSheen} style={StyleSheet.absoluteFill} />
                         )}
-                        {isMe && !flat && (
-                            <LinearGradient
-                                pointerEvents="none"
-                                colors={gradients.bubbleMe}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 1 }}
-                                style={StyleSheet.absoluteFill}
-                            />
-                        )}
+                        {isMe && !flat && <BubbleLight />}
                         {meta?.forwarded && (
                             <View style={styles.forwardedLabel}>
                                 <Ionicons

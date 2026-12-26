@@ -35,7 +35,9 @@ import {
 import { ReportSheet, type ReportTarget } from '../components/safety/ReportSheet';
 import { useAuth } from '../context/AuthContext';
 import MentionPopup from '../components/MentionPopup';
+import Reanimated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import MessageItemCard from '../components/MessageItem';
+import { ChatScrollProvider } from '../components/chat/BubbleLight';
 import { LiveActivityBubble } from '../components/LiveActivityBubble';
 import { apiClient } from '../api/client';
 import { useMediaPicker, LocalMediaDraft } from '../hooks/useMediaPicker';
@@ -187,6 +189,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
     const menuAnim = useRef(new Animated.Value(300)).current;
     const listRef = useRef<FlatList>(null);
     const swipeableRowRefs = useRef(new Map());
+    const chatScroll = useSharedValue(0);
+    const onChatScroll = useAnimatedScrollHandler((event) => { chatScroll.value = event.contentOffset.y; });
 
     const isMultiSelecting = multiSelect.length > 0;
     const selectedMessageIds = React.useMemo(() => new Set(multiSelect), [multiSelect]);
@@ -1071,10 +1075,15 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                         </View>
                     ) : (
                         <>
-                            <FlatList
+                            <ChatScrollProvider value={chatScroll}>
+                            <Reanimated.FlatList
                                 ref={listRef}
                                 data={messages}
                                 inverted
+                                onScroll={onChatScroll}
+                                scrollEventThrottle={16}
+                                // A new message moves the rest without any scrolling.
+                                onContentSizeChange={() => { chatScroll.value += 0.01; }}
                                 keyExtractor={(item) => item.id}
                                 renderItem={renderMessage}
                                 onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
@@ -1097,6 +1106,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                                 // Upside down: its top is the bottom of the screen.
                                 contentContainerStyle={{ paddingTop: barsBottom + 10, paddingBottom: barsTop + 10, paddingHorizontal: 12 }}
                             />
+                            </ChatScrollProvider>
                         </>
                     )}
                 </View>

@@ -137,6 +137,7 @@ describe('both looks read well', () => {
         for (const look of [day, night]) for (const fill of [look.dangerFill, look.successFill]) expect(contrast('#FFFFFF', fill), fill).toBeGreaterThanOrEqual(4.5);
         // My bubble lets the page through: white has to read over its lightest corner.
         for (const tone of dayGradients.bubbleMe) expect(contrast(day.onAccent, over(tone, '#FEF4E9')), tone).toBeGreaterThanOrEqual(4.5);
+        for (const tone of [...nightGradients.pill, ...dayGradients.pill]) expect(contrast('#FFFFFF', tone), tone).toBeGreaterThanOrEqual(4.5);
         for (const tone of nightGradients.bubbleMe) expect(contrast(night.onAccent, over(tone, '#4F475F')), tone).toBeGreaterThanOrEqual(4.5);
     });
 });

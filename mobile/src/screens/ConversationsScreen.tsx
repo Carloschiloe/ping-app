@@ -17,7 +17,7 @@ import {
     BackHandler,
 } from 'react-native';
 import { CachedImage } from '../design/CachedImage';
-import Reanimated, { Extrapolation, FadeInDown, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Reanimated, { Extrapolation, FadeInDown, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, ZoomIn, type SharedValue } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useConversations, useGetOrCreateSelfConversation, useMarkConversationAsRead, useMarkConversationAsUnread, useToggleArchive, useCreateConversation } from '../api/queries';
@@ -34,6 +34,9 @@ import type { ConversationsListScreenProps } from '../navigation/types';
 import { apiClient } from '../api/client';
 import { ConversationRow } from '../components/ConversationRow';
 import { GlobalSearchSection } from '../components/GlobalSearchSection';
+import { DayHero, useHeroGone } from '../components/DayHero';
+import { useCommitmentsDashboard } from '../hooks/useCommitmentsDashboard';
+import { dayFigures } from '../utils/dayFigures';
 import { NewConversationSheet } from '../components/NewConversationSheet';
 import { deriveIsSelf } from '../utils/conversationCompat';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
@@ -92,7 +95,9 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const isFocused = useIsFocused();
     const insets = useSafeAreaInsets();
     const { data, isLoading, isError, refetch } = useConversations();
-    const { user } = useAuth();
+    const { user, profile } = useAuth();
+    const { data: commitments } = useCommitmentsDashboard(!!user);
+    const figures = React.useMemo(() => (commitments ? dayFigures(commitments, user?.id) : null), [commitments, user?.id]);
     const [searchQuery, setSearchQuery] = React.useState('');
     const [filter, setFilter] = React.useState<'all' | 'unread' | 'groups' | 'private' | 'archived'>('all');
     const [typingUsers, setTypingUsers] = React.useState<Record<string, { name: string, isRecording: boolean }[]>>({});
@@ -383,6 +388,9 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const onScroll = useAnimatedScrollHandler((event) => { scrollY.value = event.contentOffset.y; });
     const showingArchived = filter === 'archived';
     React.useEffect(() => { scrollY.value = 0; }, [showingArchived, scrollY]);
+    const heroShown = filter === 'all' && !isGlobalSearchActive && !isLoading && !(isError && !data);
+    const openVorian = React.useCallback(() => navigation.navigate('PingAI', { surface: publicPingSurface(), startWith: 'voice' }), [navigation]);
+    const openDay = React.useCallback(() => (navigation as any).navigate('Hoy'), [navigation]);
     // Archivados reads as its own page, so the phone's back button leaves it.
     React.useEffect(() => {
         if (!showingArchived || !isFocused) return;
@@ -413,6 +421,12 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                             <Reanimated.Text style={[type.display, styles.title, titleStyle]}>Chats</Reanimated.Text>
                         </View>
                         <View style={styles.headerActions}>
+                            <HeaderOrb
+                                scroll={scrollY}
+                                always={!heroShown}
+                                isFocused={isFocused}
+                                onPress={() => navigation.navigate('PingAI', { surface: publicPingSurface(), startWith: 'voice' })}
+                            />
                             <Pressable
                                 onPress={() => { Haptics.selectionAsync(); (navigation as any).navigate('Driving'); }}
                                 accessibilityRole="button"
@@ -430,14 +444,6 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                                 <View style={styles.iconButton}>
                                     <Ionicons name="add" size={24} color={colors.text} />
                                 </View>
-                            </Pressable>
-                            <Pressable
-                                style={styles.orbButton}
-                                onPress={() => navigation.navigate('PingAI', { surface: publicPingSurface(), startWith: 'voice' })}
-                                accessibilityRole="button"
-                                accessibilityLabel="Abrir Vorian"
-                            >
-                                <PingOrb size={44} paused={!isFocused} />
                             </Pressable>
                         </View>
                     </View>
@@ -516,8 +522,20 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                         removeClippedSubviews={Platform.OS === 'android'}
                         showsVerticalScrollIndicator={false}
                         contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: listPaddingBottom }}
-                        ListHeaderComponent={() => (
+                        // An element, not a component: made anew on every render, the
+                        // sphere would start over each time.
+                        ListHeaderComponent={(
                             <View>
+                                {heroShown && (
+                                    <DayHero
+                                        firstName={profile?.full_name?.trim().split(/\s+/)[0]}
+                                        figures={figures}
+                                        scroll={scrollY}
+                                        paused={!isFocused}
+                                        onTalk={openVorian}
+                                        onSeeDay={openDay}
+                                    />
+                                )}
                                 {filter === 'archived' ? (
                                     <Pressable
                                         style={styles.archivedHeader}
@@ -617,6 +635,20 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                 </Modal>
             </View>
         </GestureHandlerRootView>
+    );
+}
+
+// On the first screen the sphere is in its card; it comes up here as that card
+// scrolls away. It keeps that to itself, so the list is not drawn again.
+function HeaderOrb({ scroll, always, isFocused, onPress }: { scroll: SharedValue<number>; always: boolean; isFocused: boolean; onPress: () => void }) {
+    const shown = useHeroGone(scroll) || always;
+    if (!shown) return null;
+    return (
+        <Reanimated.View entering={ZoomIn.duration(220)}>
+            <Pressable style={styles.orbButton} onPress={onPress} accessibilityRole="button" accessibilityLabel="Abrir Vorian">
+                <PingOrb size={44} paused={!isFocused} />
+            </Pressable>
+        </Reanimated.View>
     );
 }
 

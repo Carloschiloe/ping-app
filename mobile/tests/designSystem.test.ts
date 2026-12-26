@@ -68,7 +68,8 @@ describe('Conversation in the new design', () => {
 
     it('my bubbles are steel blue: the bright one is only for what you tap', () => {
         const source = read('components/MessageItem.tsx');
-        expect(source).toContain('colors={gradients.bubbleMe}');
+        expect(source).toContain('{isMe && !flat && <BubbleLight />}');
+        expect(read('components/chat/BubbleLight.tsx')).toContain('colors={gradients.bubbleMe}');
         expect(source).not.toContain('colors={gradients.accent}');
     });
 });
