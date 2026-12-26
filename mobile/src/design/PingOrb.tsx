@@ -1,14 +1,19 @@
-import React, { memo, useEffect, useId, useMemo } from 'react';
+import React, { memo, useEffect, useId, useMemo, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
+    FadeIn,
+    FadeOut,
     SharedValue,
     useAnimatedProps,
     useAnimatedStyle,
     useFrameCallback,
+    useReducedMotion,
     useSharedValue,
     withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
+import { scheduleOnRN } from 'react-native-worklets';
+import { LATE_MS, onOrbLevel, ORB_LOOKS, orbLevel, reportOrbSample, SAMPLE_MS } from './orbPace';
 import { comets, LIGHTS, lightAt, silkThreads } from './sphere';
 
 export type PingOrbState = 'idle' | 'listening' | 'thinking' | 'speaking';
@@ -33,18 +38,13 @@ const INSIDE = [
 const GLOW = '#4C86F5';
 const WHITE = '#FFFFFF';
 
-// How often the drawing changes. Every change costs the phone real work, and a
-// busy phone loses taps: the big sphere, calm at rest, needs few, and the small
-// one, always on screen in the lists, hardly any.
-const FRAME_MS = { large: 48, calm: 80, small: 200 };
-
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 type Drawing = { turn: number; clock: number; wave: number; threads: string; tail: string; heads: string; backTail: string; backHeads: string };
 
-function draw(c: number, R: number, turn: number, clock: number, wave: number, large: boolean): Drawing {
+function draw(c: number, R: number, turn: number, clock: number, wave: number, large: boolean, lines: number, steps: number): Drawing {
     'worklet';
-    const threads = silkThreads(c, R, turn, clock, wave, large ? 22 : 9, large ? 16 : 10).join('');
+    const threads = silkThreads(c, R, turn, clock, wave, large ? lines : 9, large ? steps : 10).join('');
     if (!large) return { turn, clock, wave, threads, tail: '', heads: '', backTail: '', backHeads: '' };
     const { front, back } = comets(c, R, turn);
     return { turn, clock, wave, threads, tail: front.tail, heads: front.heads, backTail: back.tail, backHeads: back.heads };
@@ -55,19 +55,26 @@ function draw(c: number, R: number, turn: number, clock: number, wave: number, l
 // everything moves faster while it thinks.
 //
 // What never changes (the glow, the body, the rim) is drawn once; the lights
-// inside only slide; the threads and the comets are the only thing redrawn.
+// inside only slide; the threads and the comets are the only thing redrawn. How
+// often, and how many, depends on what this phone can afford (see orbPace).
 export function PingOrb({ size = 34, state = 'idle', paused = false }: { size?: number; state?: PingOrbState; paused?: boolean }) {
     const c = size / 2;
     const R = size * 0.36;
     // A small sphere has fewer, thicker threads and no comets, or it turns into a smudge.
     const large = size >= 80;
-    const every = !large && state === 'idle' ? FRAME_MS.small : state === 'idle' ? FRAME_MS.calm : FRAME_MS.large;
+    const level = useSyncExternalStore(onOrbLevel, orbLevel);
+    const { lines, steps, comets: withComets, halo, every: pace } = ORB_LOOKS[level];
+    const every = state !== 'idle' ? pace.voice : large ? pace.rest : pace.small;
+    // Whoever asked the phone for less movement gets a still sphere.
+    const still = useReducedMotion() || paused;
 
-    const first = useMemo(() => draw(c, R, 0, 0, 0, large), [c, R, large]);
+    const first = useMemo(() => draw(c, R, 0, 0, 0, large, lines, steps), [c, R, large, lines, steps]);
     const drawing = useSharedValue<Drawing>(first);
     const turn = useSharedValue(0);
     const clock = useSharedValue(0);
     const since = useSharedValue(0);
+    // What this phone managed since the last report.
+    const seen = useSharedValue({ ms: 0, frames: 0, late: 0, drawMs: 0, draws: 0 });
     const speed = useSharedValue(SPEED[state]);
     const wave = useSharedValue(WAVE[state]);
 
@@ -78,18 +85,37 @@ export function PingOrb({ size = 34, state = 'idle', paused = false }: { size?: 
 
     const frames = useFrameCallback((frame) => {
         // Coming back from another app must not make the light jump.
-        const ms = Math.min(50, frame.timeSincePreviousFrame ?? 16);
+        const gap = frame.timeSincePreviousFrame ?? 16;
+        const ms = Math.min(50, gap);
         turn.value += (ms / 1000) * speed.value;
         clock.value += ms / 1000;
         since.value += ms;
-        if (since.value < every) return;
-        since.value = 0;
-        drawing.value = draw(c, R, turn.value, clock.value, wave.value, large);
-    }, !paused);
+        const now = seen.value;
+        // A gap of a second is the app coming back, not a slow phone.
+        let { ms: total, frames: count, late, drawMs, draws } = now;
+        if (gap < 1000) { total += gap; count += 1; late += gap > LATE_MS ? 1 : 0; }
+        if (since.value >= every) {
+            since.value = 0;
+            const start = performance.now();
+            drawing.value = draw(c, R, turn.value, clock.value, wave.value, large, lines, steps);
+            drawMs += performance.now() - start;
+            draws += 1;
+        }
+        if (total < SAMPLE_MS) {
+            seen.value = { ms: total, frames: count, late, drawMs, draws };
+            return;
+        }
+        seen.value = { ms: 0, frames: 0, late: 0, drawMs: 0, draws: 0 };
+        scheduleOnRN(reportOrbSample, count, late, large && draws > 0 ? drawMs / draws : null);
+    }, !still);
     // A screen kept underneath another one stops animating its sphere.
     useEffect(() => {
-        frames.setActive(!paused);
-    }, [frames, paused]);
+        frames.setActive(!still);
+    }, [frames, still]);
+    // A still sphere that changes size or detail must be drawn again to fit.
+    useEffect(() => {
+        drawing.value = draw(c, R, turn.value, clock.value, wave.value, large, lines, steps);
+    }, [R, c, clock, drawing, large, lines, steps, turn, wave]);
 
     const breath = useAnimatedStyle(() => {
         const { wave: sway, clock: at } = drawing.value;
@@ -100,14 +126,14 @@ export function PingOrb({ size = 34, state = 'idle', paused = false }: { size?: 
     return (
         <Animated.View style={[{ width: size, height: size }, breath]}>
             <Glow size={size} large={large} />
-            {large && <Comets side="back" drawing={drawing} first={first} size={size} />}
+            {large && withComets && <Comets side="back" halo={halo} drawing={drawing} first={first} size={size} />}
             <Body size={size} large={large} />
             <View style={inside}>
                 {INSIDE.map((light, i) => <Light key={light.color} index={i} R={R} large={large} drawing={drawing} />)}
             </View>
             <Threads size={size} large={large} drawing={drawing} first={first} />
             <Rim size={size} large={large} />
-            {large && <Comets side="front" drawing={drawing} first={first} size={size} />}
+            {large && withComets && <Comets side="front" halo={halo} drawing={drawing} first={first} size={size} />}
         </Animated.View>
     );
 }
@@ -208,16 +234,19 @@ function Threads({ size, large, drawing, first }: Moving & { size: number; large
     );
 }
 
-function Comets({ side, drawing, first, size }: Moving & { side: 'front' | 'back'; first: Drawing; size: number }) {
+function Comets({ side, halo, drawing, first, size }: Moving & { side: 'front' | 'back'; halo: boolean; first: Drawing; size: number }) {
     const front = side === 'front';
     const dim = front ? 1 : 0.45;
     const tail = useAnimatedProps(() => ({ d: front ? drawing.value.tail : drawing.value.backTail }));
     const heads = useAnimatedProps(() => ({ d: front ? drawing.value.heads : drawing.value.backHeads }));
     const line = { stroke: WHITE, fill: 'none', strokeLinecap: 'round' as const };
     return (
-        <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-            <AnimatedPath {...line} d={front ? first.tail : first.backTail} animatedProps={tail} strokeOpacity={0.35 * dim} strokeWidth={size * 0.0045} />
-            <AnimatedPath {...line} d={front ? first.heads : first.backHeads} animatedProps={heads} strokeOpacity={dim} strokeWidth={size * 0.016} />
-        </Svg>
+        <Animated.View entering={FadeIn.duration(900)} exiting={FadeOut.duration(900)} style={StyleSheet.absoluteFill}>
+            <Svg width={size} height={size}>
+                <AnimatedPath {...line} d={front ? first.tail : first.backTail} animatedProps={tail} strokeOpacity={0.35 * dim} strokeWidth={size * 0.0045} />
+                {halo && <AnimatedPath {...line} d={front ? first.heads : first.backHeads} animatedProps={heads} strokeOpacity={0.28 * dim} strokeWidth={size * 0.03} />}
+                <AnimatedPath {...line} d={front ? first.heads : first.backHeads} animatedProps={heads} strokeOpacity={dim} strokeWidth={size * 0.016} />
+            </Svg>
+        </Animated.View>
     );
 }
