@@ -310,6 +310,24 @@ export async function markReceipt(
     return data;
 }
 
+// Whoever fetches their list of chats has a phone that received everything in
+// it. Before, «delivered» waited until the chat itself was opened, so the
+// sender went from one tick straight to read, or stayed at one for days.
+export async function markWaitingAsDelivered(actorUserId: string): Promise<number> {
+    const { data, error } = await supabaseAdmin
+        .from('message_receipts')
+        .select('message_id')
+        .eq('user_id', actorUserId)
+        .is('delivered_at', null)
+        .limit(200);
+    if (error) throw error;
+    const waiting = (data || []).map((receipt: any) => receipt.message_id as string);
+    for (let i = 0; i < waiting.length; i += 10) {
+        await Promise.all(waiting.slice(i, i + 10).map((id) => markReceipt(actorUserId, id, 'delivered')));
+    }
+    return waiting.length;
+}
+
 export async function markConversationRead(actorUserId: string, conversationId: string) {
     const { data, error } = await supabaseAdmin.rpc('mark_conversation_read', {
         p_conversation_id: conversationId,

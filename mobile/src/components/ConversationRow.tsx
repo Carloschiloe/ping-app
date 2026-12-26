@@ -18,6 +18,7 @@ import {
     useProfileAvatarUrl,
 } from '../hooks/useProfileAvatarUrl';
 import { DeliveryTicks } from './chat/DeliveryTicks';
+import { deliveryStateOf } from '../utils/deliveryState';
 import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { avatarGradient } from '../design/ScreenHeader';
@@ -105,9 +106,7 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
     const ticks = (() => {
         if (isTyping || !isByMe || !lastMsg) return null;
         if (lastMsg.status === 'pending_offline') return <Ionicons name="time-outline" size={15} color={colors.textFaint} style={styles.tickGap} />;
-        const state = lastMsg.status === 'read' ? 'read'
-            : (lastMsg.status === 'delivered' || lastMsg.status === 'received') ? 'delivered' : 'sent';
-        return <View style={styles.tickGap}><DeliveryTicks state={state} onList /></View>;
+        return <View style={styles.tickGap}><DeliveryTicks state={deliveryStateOf(lastMsg)} onList /></View>;
     })();
 
     return (

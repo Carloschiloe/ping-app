@@ -39,10 +39,12 @@ export function PingActivityCard({ conversationId, onOpen }: { conversationId: s
 }
 
 const styles = themed(() => StyleSheet.create({
-    wrap: { marginHorizontal: space.md, marginTop: space.sm + 2, marginBottom: space.xs },
+    wrap: { marginHorizontal: space.sm + 2, marginTop: space.sm + 2, marginBottom: space.xs },
     card: {
         padding: space.md - 1,
-        borderRadius: radius.md,
+        borderRadius: radius.xl,
+        borderWidth: 1,
+        borderColor: colors.bubbleEdge,
         flexDirection: 'row',
         alignItems: 'center',
     },

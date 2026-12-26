@@ -29,7 +29,14 @@ export const night = {
     // Inside a conversation the waves sit behind a light veil, so the
     // messages stay the main thing on screen.
     chatVeil: 'rgba(10,14,24,0)',
-    bubbleThem: 'rgba(38,49,73,0.97)',
+    // A bubble is a pane of glass: the light behind shows through it, and a
+    // thin bright edge draws it.
+    bubbleThem: 'rgba(72,94,146,0.42)',
+    // What is cut out of a light icon on the glass.
+    bubbleSolid: '#1B2A4E',
+    bubbleEdge: 'rgba(255,255,255,0.13)',
+    bubbleMeEdge: 'rgba(255,255,255,0.22)',
+    floatShadow: 'rgba(0,4,16,0.38)',
 
     text: '#F4F6F9',
     textSoft: 'rgba(244,246,249,0.88)',
@@ -47,7 +54,7 @@ export const night = {
     onAccentSoft: 'rgba(255,255,255,0.74)',
     onAccentTint: 'rgba(255,255,255,0.16)',
     // Read ticks sit on a blue bubble, so they are a light cyan, not blue.
-    readTick: '#9BE7FF',
+    readTick: '#7DF0FF',
 
     online: '#4ADE80',
     danger: '#F2735F',
@@ -96,7 +103,11 @@ export const day: Palette = {
     glassEdge: 'rgba(255,255,255,0.95)',
 
     chatVeil: 'rgba(222,231,244,0)',
-    bubbleThem: 'rgba(255,255,255,1)',
+    bubbleThem: 'rgba(255,255,255,0.72)',
+    bubbleSolid: '#FFFFFF',
+    bubbleEdge: 'rgba(255,255,255,0.95)',
+    bubbleMeEdge: 'rgba(255,255,255,0.34)',
+    floatShadow: 'rgba(44,76,140,0.16)',
 
     text: '#0F1B33',
     textSoft: 'rgba(20,34,60,0.84)',
@@ -112,7 +123,7 @@ export const day: Palette = {
     onAccent: '#FFFFFF',
     onAccentSoft: 'rgba(255,255,255,0.82)',
     onAccentTint: 'rgba(255,255,255,0.18)',
-    readTick: '#A9ECFF',
+    readTick: '#7DF0FF',
 
     online: '#22B45A',
     danger: '#B23220',
@@ -142,7 +153,9 @@ type Trio = readonly [string, string, string];
 export const nightGradients = {
     accent: ['#3B7BFA', '#2F6BF2'] as Pair,
     // My messages: the brand's blue, almost flat.
-    bubbleMe: ['#2F68EC', '#2A5FE0'] as Pair,
+    bubbleMe: ['#2C6BF0', '#3656E2'] as Pair,
+    // Messages melt away before they reach the header of the chat.
+    chatFade: ['rgba(19,32,64,1)', 'rgba(19,32,64,0)'] as Pair,
     // The list melts away before it reaches the tab bar.
     tabFade: ['rgba(13,20,36,0)', 'rgba(13,20,36,0.92)', 'rgba(13,20,36,1)'] as Trio,
     // Sheets: light graphite at the top falling into a deeper one.
@@ -168,7 +181,8 @@ export const nightGradients = {
 
 export const dayGradients: typeof nightGradients = {
     accent: ['#3B7BFA', '#2F6BF2'],
-    bubbleMe: ['#2F68EC', '#2A5FE0'],
+    bubbleMe: ['#2C6BF0', '#3656E2'],
+    chatFade: ['rgba(222,233,252,0.96)', 'rgba(222,233,252,0)'],
     tabFade: ['rgba(238,242,249,0)', 'rgba(238,242,249,0.92)', 'rgba(238,242,249,1)'],
     sheet: ['rgba(255,255,255,1)', 'rgba(251,252,255,1)'],
     sheetGlow: ['rgba(91,155,255,0.07)', 'rgba(91,155,255,0)'],

@@ -3,7 +3,7 @@ import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'reac
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
-import { Silk } from './Silk';
+import { ChatAurora, Silk } from './Silk';
 import { colors, currentLook, night as nightColors, themed } from './tokens';
 
 // On Android a blur needs to know which view it blurs. The silk background
@@ -13,7 +13,7 @@ const BlurTargetContext = createContext<React.RefObject<View | null> | null>(nul
 // Glass inside a place that is always dark (voice, calls, driving) stays dark.
 const NightContext = createContext(false);
 
-export function GlassBackdrop({ children, moving = false, calm = false, night = false }: { children: React.ReactNode; moving?: boolean; calm?: boolean; night?: boolean }) {
+export function GlassBackdrop({ children, moving = false, calm = false, chat = false, night = false }: { children: React.ReactNode; moving?: boolean; calm?: boolean; chat?: boolean; night?: boolean }) {
     const dark = night || currentLook() === 'dark';
     const target = useRef<View | null>(null);
     return (
@@ -22,7 +22,7 @@ export function GlassBackdrop({ children, moving = false, calm = false, night = 
             <NavigationBar style={dark ? 'light' : 'dark'} />
             <StatusBar style={dark ? 'light' : 'dark'} />
             <BlurTargetView ref={target} style={StyleSheet.absoluteFill}>
-                <Silk moving={moving} calm={calm} dark={dark} />
+                {chat ? <ChatAurora dark={dark} /> : <Silk moving={moving} calm={calm} dark={dark} />}
             </BlurTargetView>
             <NightContext.Provider value={night}>
                 <BlurTargetContext.Provider value={target}>{children}</BlurTargetContext.Provider>

@@ -23,6 +23,7 @@ import {
     forwardMessage as forwardMessageApplication,
     markConversationRead,
     markConversationUnread,
+    markWaitingAsDelivered,
 } from '../services/messagingApplication.service';
 import { getLegacyConversationMedia, getSharedContent } from '../services/sharedContent.service';
 import { TtlCache } from '../utils/ttlCache';
@@ -90,6 +91,10 @@ export const createSelf = async (req: Request, res: Response): Promise<void> => 
 export const list = async (req: Request, res: Response): Promise<void> => {
     try {
         const userId = req.user!.id;
+
+        // The list never waits for this, nor fails because of it.
+        void Promise.resolve().then(() => markWaitingAsDelivered(userId))
+            .catch((error) => console.warn('[receipts] delivery not marked:', error?.message));
 
         const cached = conversationListCacheEnabled ? conversationListCache.get(userId) : undefined;
         if (cached) {

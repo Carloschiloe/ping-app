@@ -17,6 +17,7 @@ import {
 import { CachedImage } from '../design/CachedImage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import {
@@ -751,6 +752,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     isGroup={!!isGroup}
                     joinsAbove={joined(item, messages[index + 1])}
                     joinsBelow={joined(item, messages[index - 1])}
+                    isNewest={index === 0}
                     isMultiSelecting={isMultiSelecting}
                     isSelected={selectedMessageIds.has(item.id)}
                     highlightedMsgId={highlightedMsgId}
@@ -840,7 +842,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
 
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>
-            <GlassBackdrop calm>
+            <GlassBackdrop chat>
             <View pointerEvents="none" style={styles.veil} />
             <StatusBar barStyle={currentLook() === 'dark' ? 'light-content' : 'dark-content'} />
             <ChatHeader
@@ -996,8 +998,9 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                                     }, 150);
                                 }}
                                 ListFooterComponent={() => isFetchingNextPage ? <ActivityIndicator size="small" color={colors.textFaint} /> : null}
-                                contentContainerStyle={{ paddingVertical: 12, paddingHorizontal: 10 }}
+                                contentContainerStyle={{ paddingVertical: 14, paddingHorizontal: 12 }}
                             />
+                            <LinearGradient pointerEvents="none" colors={gradients.chatFade} style={styles.fade} />
                         </>
                     )}
                 </View>
@@ -1305,6 +1308,7 @@ const styles = themed(() => StyleSheet.create({
     veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.chatVeil },
     container: { flex: 1 },
     chatBg: { flex: 1 },
+    fade: { position: 'absolute', top: 0, left: 0, right: 0, height: 22 },
     messageLoadError: {
         flex: 1,
         alignItems: 'center',
@@ -1329,12 +1333,14 @@ const styles = themed(() => StyleSheet.create({
     dateDivider: { alignItems: 'center', marginVertical: space.sm + 2 },
     dateDividerText: {
         fontFamily: fonts.medium,
-        backgroundColor: colors.glassDim,
+        backgroundColor: colors.bubbleThem,
+        borderWidth: 1,
+        borderColor: colors.bubbleEdge,
         color: colors.textSoft,
         fontSize: 12,
         paddingHorizontal: space.md,
         paddingVertical: 4,
-        borderRadius: radius.sm,
+        borderRadius: 13,
         overflow: 'hidden',
     },
     groupNotice: { marginHorizontal: space.xl, textAlign: 'center' },

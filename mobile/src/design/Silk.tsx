@@ -51,6 +51,37 @@ export function Silk({ moving = false, calm = false, dark = true }: { moving?: b
     );
 }
 
+// Behind a conversation: soft fields of blue, cyan and lilac light, so the glass
+// of the bubbles has something to let through. Drawn once, it never moves.
+const AURORA = {
+    dark: { top: '#132040', bottom: '#0B1122', lights: [['#3B7BFA', 0.42], ['#1FA4D6', 0.26], ['#4F63EA', 0.34], ['#2C5FD8', 0.30]] },
+    light: { top: '#E0EAFC', bottom: '#D9E4F9', lights: [['#5B9BFF', 0.46], ['#6FD6FF', 0.42], ['#8FA6FF', 0.42], ['#FFFFFF', 0.90]] },
+} as const;
+const AURORA_AT = [[410, 400, 250], [-10, 480, 250], [390, 760, 300], [90, 640, 210]] as const;
+
+export function ChatAurora({ dark }: { dark: boolean }) {
+    const { top, bottom, lights } = dark ? AURORA.dark : AURORA.light;
+    return (
+        <Svg pointerEvents="none" style={StyleSheet.absoluteFill} viewBox="0 0 400 860" preserveAspectRatio="none">
+            <Defs>
+                <LinearGradient id="aurora-base" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={top} />
+                    <Stop offset="1" stopColor={bottom} />
+                </LinearGradient>
+                {lights.map(([color, on], i) => (
+                    <RadialGradient key={i} id={`aurora-${i}`} gradientUnits="userSpaceOnUse" cx={AURORA_AT[i][0]} cy={AURORA_AT[i][1]} r={AURORA_AT[i][2]}>
+                        <Stop offset="0" stopColor={color} stopOpacity={on} />
+                        <Stop offset="0.5" stopColor={color} stopOpacity={on * 0.4} />
+                        <Stop offset="1" stopColor={color} stopOpacity={0} />
+                    </RadialGradient>
+                ))}
+            </Defs>
+            <Rect x="0" y="0" width="400" height="860" fill="url(#aurora-base)" />
+            {lights.map((_, i) => <Rect key={i} x="0" y="0" width="400" height="860" fill={`url(#aurora-${i})`} />)}
+        </Svg>
+    );
+}
+
 function CalmSilk({ tone }: { tone: Tone }) {
     return (
         <Svg pointerEvents="none" style={StyleSheet.absoluteFill} viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">

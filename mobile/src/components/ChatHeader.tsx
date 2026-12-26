@@ -63,7 +63,8 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
     );
 
     return (
-        <Glass style={[styles.bar, { paddingTop: insets.top + space.xs }]} intensity={60}>
+        <View style={[styles.float, { marginTop: insets.top + space.xs }]}>
+        <Glass style={styles.bar} intensity={60}>
             <TouchableOpacity
                 onPress={onBack}
                 style={styles.backBtn}
@@ -148,19 +149,30 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
                 </TouchableOpacity>
             </View>
         </Glass>
+        </View>
     );
 };
 
+const BAR = 60;
+
 const styles = themed(() => StyleSheet.create({
+    // The bar floats over the light as a single pane of glass.
+    float: {
+        marginHorizontal: space.sm + 2,
+        borderRadius: BAR / 2,
+        boxShadow: `0px 8px 24px ${colors.floatShadow}`,
+        zIndex: 10,
+    },
     bar: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.sm,
-        paddingHorizontal: space.sm,
-        paddingBottom: space.sm + 2,
-        borderWidth: 0,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        zIndex: 10,
+        height: BAR,
+        borderRadius: BAR / 2,
+        borderWidth: 1,
+        borderColor: colors.bubbleEdge,
+        paddingLeft: space.xs,
+        paddingRight: space.sm,
     },
     backBtn: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
     avatarWrap: { width: 40, height: 40 },

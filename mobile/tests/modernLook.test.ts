@@ -5,10 +5,14 @@ import path from 'node:path';
 const read = (file: string) => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8').replace(/\r\n/g, '\n');
 
 describe('a cleaner, more current look', () => {
-    it('one round mark says sent, delivered or read, never a double tick', () => {
+    it('one tick is sent, two is delivered, two lit up is read', () => {
         const mark = read('components/chat/DeliveryTicks.tsx');
-        expect(mark.match(/<Circle /g)).toHaveLength(1);
-        expect(mark.match(/<Path /g)).toHaveLength(1);
+        expect(mark).not.toContain('<Circle ');
+        const [sent, arrived] = mark.split("state === 'sent' ? (")[1].split(') : (');
+        expect(sent.match(/<Path /g)).toHaveLength(1);
+        expect(arrived.match(/<Path /g)).toHaveLength(2);
+        expect(mark).toContain('read ? colors.readTick');
+        expect(mark).toContain('read ? colors.listTickRead : colors.listTick');
         for (const word of ['Leído', 'Entregado', 'Enviado']) expect(mark).toContain(word);
         for (const file of ['components/CommitmentsStrip.tsx', 'components/GroupTaskCard.tsx', 'screens/SettingsScreen.tsx', 'screens/TaskHistoryScreen.tsx']) {
             expect(read(file), file).not.toContain('checkmark-done');
@@ -17,7 +21,7 @@ describe('a cleaner, more current look', () => {
 
     it('the time shares the last line of a plain text, and only there', () => {
         const item = read('components/MessageItem.tsx');
-        expect(item).toContain('timeInline && styles.metaLastLine');
+        expect(item).toContain('timeInline && !looseEmoji && styles.metaLastLine');
         for (const kind of ['isTombstoned', 'isImage', 'isVideo', 'isAudio', 'isDocument', 'isLocationShare', 'hasPrivateAttachment']) {
             expect(item.match(/const timeInline = [^;]*;/)![0], kind).toContain(`!${kind}`);
         }

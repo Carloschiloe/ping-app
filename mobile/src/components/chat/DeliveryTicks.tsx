@@ -1,36 +1,35 @@
 import React from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
-import { colors, gradients, night } from '../../design/tokens';
-
-export type DeliveryState = 'sent' | 'delivered' | 'read';
+import Svg, { Path } from 'react-native-svg';
+import { colors } from '../../design/tokens';
+import type { DeliveryState } from '../../utils/deliveryState';
 
 interface DeliveryTicksProps {
     state: DeliveryState;
-    // On top of a photo the mark is white so it reads over any picture.
+    // On top of a photo the marks are white so they read over any picture.
     onMedia?: boolean;
-    // In the chat list, outside any bubble.
+    // Outside any bubble: in the list of chats, or under a loose emoji.
     onList?: boolean;
 }
 
-// One small round mark instead of the usual double tick: an empty ring = sent,
-// a ring with a check = delivered, a full disc with a check = read.
+// One tick = sent, two = it reached the other phone, two lit up = read.
 export function DeliveryTicks({ state, onMedia = false, onList = false }: DeliveryTicksProps) {
     const read = state === 'read';
     const color = onList ? (read ? colors.listTickRead : colors.listTick)
-        : read || onMedia ? colors.onAccent : colors.onAccentSoft;
-    // On the full disc the check shows what is behind it.
-    const check = !read ? color : onList ? colors.ink : onMedia ? night.ink : gradients.bubbleMe[1];
+        : read ? colors.readTick : onMedia ? colors.onAccent : colors.onAccentSoft;
+    const line = { stroke: color, strokeWidth: read ? 2 : 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
     return (
         <View accessible accessibilityLabel={read ? 'Leído' : state === 'delivered' ? 'Entregado' : 'Enviado'}>
-            <Svg width={SIZE} height={SIZE} viewBox="0 0 14 14">
-                <Circle cx={7} cy={7} r={read ? 6.6 : 6} stroke={color} strokeWidth={read ? 0 : 1.2} fill={read ? color : 'none'} />
-                {state !== 'sent' && (
-                    <Path d="M4.3 7.3 L6.2 9.1 L9.7 5.1" stroke={check} strokeWidth={read ? 1.5 : 1.25} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            <Svg width={19} height={13} viewBox="0 0 19 13">
+                {state === 'sent' ? (
+                    <Path {...line} d="M5 7 L8.2 10.4 L14.8 2.8" />
+                ) : (
+                    <>
+                        <Path {...line} d="M1.6 7 L4.8 10.4 L11.4 2.8" />
+                        <Path {...line} d="M8.6 8.5 L10.4 10.4 L17 2.8" />
+                    </>
                 )}
             </Svg>
         </View>
     );
 }
-
-const SIZE = 14;

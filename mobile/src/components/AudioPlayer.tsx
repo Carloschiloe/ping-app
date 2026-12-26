@@ -18,7 +18,7 @@ interface AudioPlayerProps {
 // Keep the decorative waveform stable across renders. Generating heights with
 // Math.random() during render made every playback-status update redraw the
 // message with a different waveform and violated React's render purity rule.
-const AUDIO_WAVEFORM_HEIGHTS = [8, 14, 11, 18, 9, 16, 12, 20, 10, 15, 7, 13] as const;
+const AUDIO_WAVEFORM_HEIGHTS = [5, 9, 14, 8, 18, 12, 22, 15, 9, 19, 24, 14, 8, 16, 11, 20, 13, 7, 17, 23, 12, 9, 15, 6, 10, 5] as const;
 
 // SDK 57 hotfix: migrado de expo-av (Audio.Sound, retirado de Expo Go en SDK
 // 57) a expo-audio. `useAudioPlayer` libera el player automáticamente al
@@ -36,6 +36,10 @@ export default function AudioPlayer({ url, isMe = false, style, transcript, dura
         : Number.isFinite(status.duration) && Number(status.duration) > 0
             ? Math.round(Number(status.duration) * 1000)
             : null;
+
+    // How much has been heard, painted on the bars.
+    const total = Number(status.duration) || (resolvedDurationMs ?? 0) / 1000;
+    const heard = total > 0 ? Math.min(1, (Number(status.currentTime) || 0) / total) : 0;
 
     const toggle = async () => {
         if (status.playing) {
@@ -69,8 +73,11 @@ export default function AudioPlayer({ url, isMe = false, style, transcript, dura
 
     return (
         <View style={style}>
-            <TouchableOpacity style={styles.audioPlayer} onPress={toggle}>
-                <Ionicons name={status.playing ? 'pause-circle' : 'play-circle'} size={32} color={palette.iconColor} />
+            <TouchableOpacity style={styles.audioPlayer} onPress={toggle} accessibilityRole="button" accessibilityLabel={status.playing ? 'Pausar audio' : 'Escuchar audio'}>
+                <View style={[styles.play, { backgroundColor: palette.iconColor }]}>
+                    <Ionicons name={status.playing ? 'pause' : 'play'} size={19} color={palette.onIconColor} style={!status.playing && styles.playNudge} />
+                </View>
+                <View style={styles.audioBody}>
                 <View style={styles.audioWave}>
                     {AUDIO_WAVEFORM_HEIGHTS.map((height, i) => (
                         <View key={i} style={[
@@ -78,19 +85,17 @@ export default function AudioPlayer({ url, isMe = false, style, transcript, dura
                             {
                                 backgroundColor: palette.waveColor,
                                 height,
-                                opacity: status.playing ? 0.9 : 0.55,
+                                opacity: heard > 0 && i / AUDIO_WAVEFORM_HEIGHTS.length <= heard ? 1 : 0.42,
                             },
                         ]} />
                     ))}
                 </View>
-                <Text style={[styles.audioLabel, { color: palette.labelColor }]}>
-                    {status.playing ? 'Detener' : 'Audio'}
+                <Text style={[styles.audioDuration, { color: palette.labelColor }]}>
+                    {heard > 0 && heard < 1
+                        ? formatRecordingDuration(Number(status.currentTime) * 1000)
+                        : resolvedDurationMs !== null ? formatRecordingDuration(resolvedDurationMs) : ' '}
                 </Text>
-                {resolvedDurationMs !== null && (
-                    <Text style={[styles.audioDuration, { color: palette.labelColor }]}>
-                        {formatRecordingDuration(resolvedDurationMs)}
-                    </Text>
-                )}
+                </View>
             </TouchableOpacity>
             {transcript && (
                 <Text style={[styles.transcriptText, { color: palette.transcriptColor }]}>
@@ -102,11 +107,14 @@ export default function AudioPlayer({ url, isMe = false, style, transcript, dura
 }
 
 const styles = StyleSheet.create({
-    audioPlayer: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: 8, minWidth: 160 },
-    audioWave: { flexDirection: 'row', alignItems: 'center', gap: 2, flex: 1 },
+    audioPlayer: { flexDirection: 'row', alignItems: 'center', gap: 11, minWidth: 214 },
+    play: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+    // A triangle looks off-center in a circle unless it leans right.
+    playNudge: { marginLeft: 2 },
+    audioBody: { flex: 1, paddingTop: 3 },
+    audioWave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 25 },
     audioBar: { width: 3, borderRadius: 2 },
-    audioLabel: { fontFamily: fonts.medium, fontSize: 11, opacity: 0.78 },
-    audioDuration: { fontFamily: fonts.medium, fontSize: 11, fontVariant: ['tabular-nums'], opacity: 0.78 },
+    audioDuration: { marginTop: 2, fontFamily: fonts.medium, fontSize: 11, fontVariant: ['tabular-nums'], opacity: 0.78 },
     transcriptText: {
         fontFamily: fonts.regular,
         fontSize: 12,

@@ -23,7 +23,7 @@ describe('Silver and blue design', () => {
         expect(nav).not.toContain('tabBarStyle');
     });
 
-    it('the app waits for the Inter font before drawing', () => {
+    it('the app waits for its font before drawing', () => {
         expect(fs.readFileSync(path.join(__dirname, '../App.tsx'), 'utf8')).toContain('if (!fontsLoaded) return null;');
     });
 });
@@ -60,7 +60,7 @@ describe('Conversation in the new design', () => {
 
     it('draws its own glass header over the waves', () => {
         const chat = read('screens/ChatScreen.tsx');
-        expect(chat).toContain('<GlassBackdrop calm>');
+        expect(chat).toContain('<GlassBackdrop chat>');
         expect(chat).toContain('<ChatHeader');
         expect(chat).not.toContain('navigation.setOptions');
     });

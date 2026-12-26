@@ -29,7 +29,7 @@ describe('when a chat last moved', () => {
 describe('calm places to read', () => {
     it('lists and chats sit on the soft waves; voice keeps the bright ones', () => {
         expect(read('navigation/index.tsx')).toMatch(/<GlassBackdrop calm>\s*<Tab\.Navigator/);
-        expect(read('screens/ChatScreen.tsx')).toContain('<GlassBackdrop calm>');
+        expect(read('screens/ChatScreen.tsx')).toContain('<GlassBackdrop chat>');
         expect(read('components/agent/LiveVoiceSession.tsx')).toContain('<GlassBackdrop night>');
     });
 

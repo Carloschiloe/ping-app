@@ -7,6 +7,7 @@ export function getAudioMessagePalette(isOwnMessage: boolean) {
     const accent = isOwnMessage ? colors.onAccent : colors.accentBright;
     return {
         iconColor: accent,
+        onIconColor: isOwnMessage ? colors.accent : colors.bubbleSolid,
         waveColor: accent,
         labelColor: foreground,
         transcriptColor: foreground,
@@ -47,8 +48,8 @@ export function getQuotedMessagePalette(isOwnMessage: boolean) {
     }
     return {
         backgroundColor: colors.glassRaised,
-        borderLeftColor: colors.silver,
-        nameColor: colors.silver,
+        borderLeftColor: colors.accent,
+        nameColor: colors.accentBright,
         textColor: colors.textSoft,
     };
 }
