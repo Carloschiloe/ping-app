@@ -37,7 +37,7 @@ import { GlobalSearchSection } from '../components/GlobalSearchSection';
 import { NewConversationSheet } from '../components/NewConversationSheet';
 import { deriveIsSelf } from '../utils/conversationCompat';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
-import { Glass } from '../design/Glass';
+import { DepthCover } from '../design/Depth';
 import { conversationDate } from '../utils/conversationDate';
 import { PingOrb } from '../design/PingOrb';
 import { TAB_BAR_CLEARANCE } from '../design/FloatingTabBar';
@@ -405,7 +405,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                 <StatusBar barStyle={currentLook() === 'dark' ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
                 <View style={[styles.header, { paddingTop: contentPaddingTop }]} onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
                     <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, barStyle]}>
-                        <Glass style={[StyleSheet.absoluteFill, styles.headerGlass]} intensity={55} />
+                        <DepthCover dark={currentLook() === 'dark'} />
                     </Reanimated.View>
                     <View style={styles.headerTop}>
                         <View style={styles.headerTitles}>
@@ -680,7 +680,6 @@ function ConversationSkeleton() {
 const styles = themed(() => StyleSheet.create({
     container: { flex: 1 },
     header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingHorizontal: space.xl, paddingBottom: space.md },
-    headerGlass: { borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth },
     headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: space.lg },
     title: { marginTop: 2, transformOrigin: 'left bottom' },
     // With large text the title gives way, never the buttons.

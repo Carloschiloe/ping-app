@@ -28,7 +28,7 @@ export function PingActivityCard({ conversationId, onOpen }: { conversationId: s
             onPress={onOpen}
             activeOpacity={0.82}
         >
-            <Glass style={styles.card} intensity={40}>
+            <Glass frost style={styles.card}>
                 <View style={styles.iconWrap}><Ionicons name="sparkles" size={15} color={colors.accentBright} /></View>
                 <Text style={styles.text} numberOfLines={1}>{question}</Text>
                 <Text style={styles.answer}>Responder</Text>

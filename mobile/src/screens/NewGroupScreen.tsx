@@ -129,7 +129,7 @@ export default function NewGroupScreen({ navigation }: any) {
 
                         <View style={styles.groupNameContainer}>
                             <Text style={styles.label}>Nombre del grupo</Text>
-                            <Glass style={styles.field} intensity={40}>
+                            <Glass style={styles.field}>
                                 <TextInput
                                     style={styles.input}
                                     placeholder="Ej: Mantenimiento"
@@ -143,7 +143,7 @@ export default function NewGroupScreen({ navigation }: any) {
                     </View>
 
                     <Text style={[styles.label, styles.inviteLabel]}>Personas</Text>
-                    <Glass style={[styles.field, styles.searchContainer]} intensity={40}>
+                    <Glass style={[styles.field, styles.searchContainer]}>
                         <Ionicons name="search" size={17} color={colors.textFaint} />
                         <TextInput
                             style={styles.searchInput}
@@ -179,7 +179,7 @@ export default function NewGroupScreen({ navigation }: any) {
                             const last = index === users.length - 1;
                             return (
                                 <View style={[first && styles.bandFirst, last && styles.bandLast]}>
-                                    <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} intensity={22} tint={isSelected ? colors.accentTint : colors.glassTintLight} />
+                                    <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} tint={isSelected ? colors.accentTint : colors.glassTintLight} />
                                     <TouchableOpacity
                                         style={styles.userRow}
                                         onPress={() => handleToggleSelect(item.id)}

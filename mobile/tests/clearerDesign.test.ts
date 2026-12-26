@@ -27,16 +27,32 @@ describe('when a chat last moved', () => {
 });
 
 describe('calm places to read', () => {
-    it('lists and chats sit on the soft waves; voice keeps the bright ones', () => {
-        expect(read('navigation/index.tsx')).toMatch(/<GlassBackdrop calm>\s*<Tab\.Navigator/);
-        expect(read('screens/ChatScreen.tsx')).toContain('<GlassBackdrop chat>');
+    it('every screen sits on the same deep light; voice is always the dark one', () => {
+        expect(read('navigation/index.tsx')).toMatch(/<GlassBackdrop>\s*<Tab\.Navigator/);
+        expect(read('screens/ChatScreen.tsx')).toMatch(/<GlassBackdrop>[\s\S]*<GlassStage over=/);
         expect(read('components/agent/LiveVoiceSession.tsx')).toContain('<GlassBackdrop night>');
     });
 
-    it('nothing shows through the tab bar', () => {
+    it('what slides under the bars melts away, and never comes out by the edge', () => {
         const bar = read('design/FloatingTabBar.tsx');
-        expect(bar).toContain('tint={colors.tabBar}');
-        expect(bar).toContain('colors={gradients.tabFade}');
+        expect(bar).toContain('<Glass style={styles.bar} frost>');
+        expect(bar).toContain('<EdgeCover edge="bottom"');
+        const chat = read('screens/ChatScreen.tsx');
+        expect(chat).toContain('<EdgeCover edge="top"');
+        expect(chat).toContain('<EdgeCover edge="bottom"');
+        for (const file of ['components/ChatHeader.tsx', 'components/ChatInput.tsx', 'components/CommitmentsStrip.tsx']) expect(read(file), file).toMatch(/<Glass [^>]*frost/);
+        // Blurring what moves is only for phones with plenty to spare; the rest stop
+        // the content at the end of the bar, so text never runs over text.
+        const glass = read('design/Glass.tsx');
+        expect(glass).toContain("useSyncExternalStore(onOrbLevel, orbLevel) === 'rich'");
+        expect(glass).toContain('live ? middle - 10 : end - 8');
+    });
+
+    it('the newest message starts above the writing bar, and the oldest below the header', () => {
+        const chat = read('screens/ChatScreen.tsx');
+        expect(chat).toContain('paddingTop: barsBottom + 10, paddingBottom: barsTop + 10');
+        expect(chat).toContain('setBarsTop(Math.round(e.nativeEvent.layout.height))');
+        expect(chat).toContain('setBarsBottom(Math.round(e.nativeEvent.layout.height))');
     });
 
     it('a chat of two repeats no photo, and a deleted message has no bubble', () => {

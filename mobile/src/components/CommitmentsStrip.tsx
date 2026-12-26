@@ -28,7 +28,7 @@ export function CommitmentsStrip({ items, onPress, userId }: { items: any[]; onP
         const text = waiting === 1 ? '1 compromiso por responder' : `${waiting} compromisos por responder`;
         return (
             <TouchableOpacity activeOpacity={0.8} onPress={onPress} accessibilityRole="button" accessibilityLabel={text}>
-                <Glass style={[styles.strip, styles.stripAwaiting]} intensity={40}>
+                <Glass style={[styles.strip, styles.stripAwaiting]} frost>
                     <Ionicons name="hand-left-outline" size={16} color={colors.accentBright} />
                     <Text style={[styles.text, styles.title]} numberOfLines={1}>{text}</Text>
                     <View style={styles.more}>
@@ -41,7 +41,7 @@ export function CommitmentsStrip({ items, onPress, userId }: { items: any[]; onP
     }
     return (
         <TouchableOpacity activeOpacity={0.8} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Compromisos: ${label.text}`}>
-            <Glass style={styles.strip} intensity={40}>
+            <Glass style={styles.strip} frost>
                 <Ionicons name="checkmark-circle-outline" size={16} color={colors.accentBright} />
                 <Text style={styles.text} numberOfLines={1}>
                     {label.pending || label.late ? (

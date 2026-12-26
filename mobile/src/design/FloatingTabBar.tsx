@@ -1,13 +1,12 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Glass } from './Glass';
-import { colors, gradients, radius, themed } from './tokens';
+import { EdgeCover, Glass } from './Glass';
+import { colors, radius, themed } from './tokens';
 import { fonts } from './typography';
 
 const ICONS: Record<string, [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]> = {
@@ -50,7 +49,7 @@ function TabButton({ name, label, focused, onPress }: { name: string; label: str
 const TAB_HOME_SCREENS = new Set(['ConversationsList', 'ProfileHome']);
 
 // Floating bar; the active tab sits on a soft blue tint.
-export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarProps) {
+export function FloatingTabBar({ state, navigation, descriptors }: Pick<BottomTabBarProps, 'state' | 'navigation' | 'descriptors'>) {
     const insets = useSafeAreaInsets();
     const focusedOptions = state.routes[state.index];
     const nestedState = focusedOptions.state as any;
@@ -64,9 +63,9 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
 
     return (
         <>
-        <LinearGradient pointerEvents="none" colors={gradients.tabFade} locations={[0, 0.45, 1]} style={[styles.fade, { height: barBottom(insets.bottom) + 92 }]} />
+        <EdgeCover edge="bottom" middle={barBottom(insets.bottom) + 33} end={barBottom(insets.bottom) + 66} />
         <View pointerEvents="box-none" style={[styles.wrap, { bottom: barBottom(insets.bottom) }]}>
-            <Glass style={styles.bar} intensity={60} tint={colors.tabBar}>
+            <Glass style={styles.bar} frost>
                 {state.routes.map((route, index) => {
                     const focused = state.index === index;
                     return (
@@ -90,10 +89,9 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
 }
 
 const styles = themed(() => StyleSheet.create({
-    fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
     wrap: {
         position: 'absolute', left: 28, right: 28, borderRadius: radius.full,
-        shadowColor: colors.shadow, shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 6 },
+        boxShadow: `0px 10px 28px ${colors.floatShadow}`,
     },
     bar: { flexDirection: 'row', height: 66, borderRadius: radius.full, alignItems: 'center', justifyContent: 'space-around' },
     tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },

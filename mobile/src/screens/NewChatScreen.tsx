@@ -226,7 +226,7 @@ export default function NewChatScreen({ navigation }: any) {
         const last = index === filteredContacts.length - 1;
         return (
             <View style={[first && styles.bandFirst, last && styles.bandLast]}>
-                <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} intensity={22} tint={colors.glassTintLight} />
+                <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} tint={colors.glassTintLight} />
                 <TouchableOpacity
                     style={styles.row}
                     onPress={() => isRegistered ? openRegisteredContact(item) : inviteContact(item)}

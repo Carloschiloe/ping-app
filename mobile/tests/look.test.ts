@@ -116,22 +116,28 @@ describe('Claro, Oscuro and Automático', () => {
 });
 
 describe('both looks read well', () => {
+    // The lightest and darkest spots of the page's light, measured on the picture itself.
     it('every text color stands out on every surface', async () => {
         const { day, night } = await import('../src/design/tokens');
-        const { dayGradients } = await import('../src/design/tokens');
-        for (const [name, palette, page] of [['day', day, '#DBE4F1'], ['night', night, '#222D43']] as const) {
-            for (const surface of ['bubbleThem', 'tabBar', 'surfaceSolid'] as const) {
+        const { dayGradients, nightGradients } = await import('../src/design/tokens');
+        for (const [name, palette, page] of [['day', day, '#93BAFE'], ['day', day, '#FEF4E9'], ['night', night, '#45405D'], ['night', night, '#153B90'], ['night', night, '#091540']] as const) {
+            for (const surface of ['bubbleThem', 'glassTint', 'glassTintLight', 'glassFallback', 'surfaceSolid'] as const) {
                 const back = over(palette[surface], page);
                 for (const ink of ['text', 'textSoft', 'textFaint', 'accentBright', 'danger', 'warning', 'success', 'silver'] as const) {
-                    if (name === 'night' && ink === 'danger') continue; // the coral of the dark look is as it was
                     expect(contrast(palette[ink], back), `${name} ${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
                 }
             }
         }
         for (const ink of ['text', 'textSoft', 'textFaint', 'danger', 'accentBright'] as const) {
-            expect(contrast(day[ink], '#DBE4F1'), ink).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(day[ink], '#93BAFE'), ink).toBeGreaterThanOrEqual(4.5);
         }
-        for (const tone of dayGradients.bubbleMe) expect(contrast(day.onAccent, tone)).toBeGreaterThanOrEqual(4.5);
+        for (const ink of ['text', 'textSoft', 'textFaint', 'danger', 'accentBright'] as const) {
+            expect(contrast(night[ink], '#4F475F'), `night ${ink}`).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const look of [day, night]) for (const fill of [look.dangerFill, look.successFill]) expect(contrast('#FFFFFF', fill), fill).toBeGreaterThanOrEqual(4.5);
+        // My bubble lets the page through: white has to read over its lightest corner.
+        for (const tone of dayGradients.bubbleMe) expect(contrast(day.onAccent, over(tone, '#FEF4E9')), tone).toBeGreaterThanOrEqual(4.5);
+        for (const tone of nightGradients.bubbleMe) expect(contrast(night.onAccent, over(tone, '#4F475F')), tone).toBeGreaterThanOrEqual(4.5);
     });
 });
 

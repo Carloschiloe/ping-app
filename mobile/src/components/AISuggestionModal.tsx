@@ -574,7 +574,7 @@ const styles = themed(() => StyleSheet.create({
         borderRadius: 12,
         paddingVertical: 12,
         alignItems: 'center',
-        backgroundColor: colors.danger,
+        backgroundColor: colors.dangerFill,
     },
     confirmCancellationBtnText: {
         color: colors.onAccent,

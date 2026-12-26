@@ -224,7 +224,7 @@ export default function TaskHistoryScreen() {
 
     const renderItem = ({ item, index, section }: { item: any; index: number; section: { data: any[] } }) => (
         <View style={[styles.row, index === 0 && styles.rowFirst, index === section.data.length - 1 && styles.rowLast]}>
-            <Glass style={[StyleSheet.absoluteFill, styles.rowGlass]} intensity={22} tint={colors.glassTintLight} />
+            <Glass style={[StyleSheet.absoluteFill, styles.rowGlass]} tint={colors.glassTintLight} sheen={index === 0} />
             {index > 0 && <View pointerEvents="none" style={styles.divider} />}
             <CommitmentRow
                 commitment={item}

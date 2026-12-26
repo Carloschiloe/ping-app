@@ -638,7 +638,7 @@ const styles = StyleSheet.create({
     controlBtnRecording: { backgroundColor: colors.dangerTint, borderColor: colors.danger },
     recordingHeader: { borderColor: colors.danger },
     recordingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.danger },
-    hangupBtn: { width: 68, height: 68, borderRadius: 34, backgroundColor: colors.danger, borderColor: colors.danger },
+    hangupBtn: { width: 68, height: 68, borderRadius: 34, backgroundColor: colors.dangerFill, borderColor: colors.dangerFill },
     controlLabel: { fontFamily: fonts.semibold, color: colors.textSoft, fontSize: 11 },
 });
 

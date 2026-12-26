@@ -47,7 +47,7 @@ function ActionsButton({ onPress }: { onPress: () => void }) {
 function Band({ first, last, children }: { first: boolean; last: boolean; children: React.ReactNode }) {
     return (
         <View style={[first && styles.bandFirst, last && styles.bandLast]}>
-            <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} intensity={22} tint={colors.glassTintLight} />
+            <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} tint={colors.glassTintLight} />
             {children}
             {!last && <View pointerEvents="none" style={styles.bandSeparator} />}
         </View>

@@ -17,7 +17,6 @@ import {
 import { CachedImage } from '../design/CachedImage';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import {
@@ -63,7 +62,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatCompositeNavigationProp, ChatScreenProps } from '../navigation/types';
 import { useChatOperation } from '../hooks/useChatOperation';
 import LocationConfirmModal from '../components/LocationConfirmModal';
-import { Glass, GlassBackdrop } from '../design/Glass';
+import { Glass, GlassBackdrop, GlassStage, EdgeCover } from '../design/Glass';
 import { colors, gradients, radius, space, currentLook, night, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { SheetFill, sheetSurface } from '../design/Sheet';
@@ -721,6 +720,10 @@ export default function ChatScreen({ route }: ChatScreenProps) {
         }
     };
 
+    // How much room the bars over the messages take.
+    const [barsTop, setBarsTop] = useState(safeAreaInsets.top + 72);
+    const [barsBottom, setBarsBottom] = useState(safeAreaInsets.bottom + 76);
+
     // ─── Rendering ───────────────────────────────────────────────────────────
 
     // Two neighbours from the same person, within three minutes and the same day.
@@ -842,30 +845,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
 
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>
-            <GlassBackdrop chat>
-            <View pointerEvents="none" style={styles.veil} />
+            <GlassBackdrop>
             <StatusBar barStyle={currentLook() === 'dark' ? 'light-content' : 'dark-content'} />
-            <ChatHeader
-                chatTitle={isSelf ? 'Para mí' : (isGroup ? groupMetadata?.name : otherUser?.full_name)}
-                subtitle={headerSubtitle}
-                online={isOtherOnline}
-                avatarUrl={isGroup ? groupMetadata?.avatar_url : otherUser?.avatar_url}
-                profileId={!isGroup && !isSelf ? otherUser?.id : undefined}
-                isGroup={!!isGroup}
-                isSelf={!!isSelf}
-                onBack={() => navigation.goBack()}
-                onInfo={() => navigation.navigate('ChatInfo', { conversationId, otherUser, isGroup: !!isGroup, isSelf: !!isSelf, mode: conversationMode })}
-                onSummary={handleSummarize}
-                summarizing={isSummarizing}
-                onVoiceCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'voice' })}
-                onVideoCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'video' })}
-                onAvatarPress={(url) => setViewerMedia({ url, type: 'image' })}
-            />
-            <CommitmentsStrip
-                items={groupTasks}
-                userId={user?.id}
-                onPress={() => navigation.navigate('TaskHistory', taskHistoryParams)}
-            />
             <KeyboardAvoidingView
                 behavior={getChatKeyboardBehavior(Platform.OS)}
                 style={styles.container}
@@ -916,7 +897,32 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     avatarColor={avatarColor}
                 />
 
-                <View style={styles.chatBg}>
+                {/* Messages slide under the bars and melt away there. */}
+                <GlassStage over={<>
+                    <EdgeCover edge="top" middle={safeAreaInsets.top + 34} end={barsTop} />
+                    <EdgeCover edge="bottom" middle={safeAreaInsets.bottom + 36} end={barsBottom} />
+                    <View pointerEvents="box-none" style={styles.barsTop} onLayout={(e) => setBarsTop(Math.round(e.nativeEvent.layout.height))}>
+            <ChatHeader
+                chatTitle={isSelf ? 'Para mí' : (isGroup ? groupMetadata?.name : otherUser?.full_name)}
+                subtitle={headerSubtitle}
+                online={isOtherOnline}
+                avatarUrl={isGroup ? groupMetadata?.avatar_url : otherUser?.avatar_url}
+                profileId={!isGroup && !isSelf ? otherUser?.id : undefined}
+                isGroup={!!isGroup}
+                isSelf={!!isSelf}
+                onBack={() => navigation.goBack()}
+                onInfo={() => navigation.navigate('ChatInfo', { conversationId, otherUser, isGroup: !!isGroup, isSelf: !!isSelf, mode: conversationMode })}
+                onSummary={handleSummarize}
+                summarizing={isSummarizing}
+                onVoiceCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'voice' })}
+                onVideoCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'video' })}
+                onAvatarPress={(url) => setViewerMedia({ url, type: 'image' })}
+            />
+            <CommitmentsStrip
+                items={groupTasks}
+                userId={user?.id}
+                onPress={() => navigation.navigate('TaskHistory', taskHistoryParams)}
+            />
                     {/* One notice at a time: Vorian's waits until no commitment does. */}
                     {awaitingMyAnswer(groupTasks, user?.id) === 0 && (
                         <PingActivityCard
@@ -942,27 +948,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                         />
                     )}
 
-                    {isMessagesLoading && messages.length === 0 ? (
-                        <ActivityIndicator style={{ marginTop: 40 }} size="large" color={colors.accentBright} />
-                    ) : isMessagesError && messages.length === 0 ? (
-                        <View style={styles.messageLoadError}>
-                            <Text style={styles.messageLoadErrorText}>No se pudieron cargar los mensajes.</Text>
-                            <TouchableOpacity
-                                onPress={() => { void retryMessages(); }}
-                                disabled={isMessagesFetching}
-                                accessibilityRole="button"
-                                accessibilityLabel="Reintentar cargar mensajes"
-                            >
-                                {isMessagesFetching ? (
-                                    <ActivityIndicator size="small" color={colors.accentBright} />
-                                ) : (
-                                    <Text style={styles.messageLoadRetry}>Reintentar</Text>
-                                )}
-                            </TouchableOpacity>
-                        </View>
-                    ) : (
-                        <>
-                            {isMessagesError && (
+                            {isMessagesError && messages.length > 0 && (
                                 <View style={styles.messageLoadWarning}>
                                     <Text style={styles.messageLoadWarningText}>No se pudo actualizar el chat.</Text>
                                     <TouchableOpacity
@@ -975,36 +961,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                                     </TouchableOpacity>
                                 </View>
                             )}
-                            <FlatList
-                                ref={listRef}
-                                data={messages}
-                                inverted
-                                keyExtractor={(item) => item.id}
-                                renderItem={renderMessage}
-                                onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
-                                onEndReachedThreshold={0.3}
-                                initialNumToRender={20}
-                                maxToRenderPerBatch={12}
-                                windowSize={10}
-                                removeClippedSubviews={Platform.OS === 'android'}
-                                keyboardShouldPersistTaps="handled"
-                                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-                                onScrollToIndexFailed={(info) => {
-                                    setTimeout(() => {
-                                        listRef.current?.scrollToOffset({
-                                            offset: Math.max(0, info.averageItemLength * info.index),
-                                            animated: true,
-                                        });
-                                    }, 150);
-                                }}
-                                ListFooterComponent={() => isFetchingNextPage ? <ActivityIndicator size="small" color={colors.textFaint} /> : null}
-                                contentContainerStyle={{ paddingVertical: 14, paddingHorizontal: 12 }}
-                            />
-                            <LinearGradient pointerEvents="none" colors={gradients.chatFade} style={styles.fade} />
-                        </>
-                    )}
-                </View>
-
+                    </View>
+                    <View pointerEvents="box-none" style={styles.barsBottom} onLayout={(e) => setBarsBottom(Math.round(e.nativeEvent.layout.height))}>
                 {activeTypers.length > 0 && (
                     <LiveActivityBubble
                         names={(remoteRecorder ? activeTypers.filter((t) => t.isRecording) : activeTypers).map((t) => t.name)}
@@ -1021,7 +979,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                 )}
 
                 {replyingToMsg && (
-                    <Glass style={styles.replyPreview} intensity={50}>
+                    <Glass style={styles.replyPreview} frost>
                         <View style={styles.replyPreviewContent}>
                             <Text style={styles.replyPreviewName} numberOfLines={1}>
                                 {replyingToMsg.profiles?.full_name || replyingToMsg.profiles?.email?.split('@')[0] || 'Usuario'}
@@ -1090,6 +1048,60 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                 )}
 
 
+                    </View>
+                </>}>
+                <View style={styles.chatBg}>
+                    {isMessagesLoading && messages.length === 0 ? (
+                        <ActivityIndicator style={{ marginTop: barsTop + 40 }} size="large" color={colors.accentBright} />
+                    ) : isMessagesError && messages.length === 0 ? (
+                        <View style={styles.messageLoadError}>
+                            <Text style={styles.messageLoadErrorText}>No se pudieron cargar los mensajes.</Text>
+                            <TouchableOpacity
+                                onPress={() => { void retryMessages(); }}
+                                disabled={isMessagesFetching}
+                                accessibilityRole="button"
+                                accessibilityLabel="Reintentar cargar mensajes"
+                            >
+                                {isMessagesFetching ? (
+                                    <ActivityIndicator size="small" color={colors.accentBright} />
+                                ) : (
+                                    <Text style={styles.messageLoadRetry}>Reintentar</Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    ) : (
+                        <>
+                            <FlatList
+                                ref={listRef}
+                                data={messages}
+                                inverted
+                                keyExtractor={(item) => item.id}
+                                renderItem={renderMessage}
+                                onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
+                                onEndReachedThreshold={0.3}
+                                initialNumToRender={20}
+                                maxToRenderPerBatch={12}
+                                windowSize={10}
+                                removeClippedSubviews={Platform.OS === 'android'}
+                                keyboardShouldPersistTaps="handled"
+                                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+                                onScrollToIndexFailed={(info) => {
+                                    setTimeout(() => {
+                                        listRef.current?.scrollToOffset({
+                                            offset: Math.max(0, info.averageItemLength * info.index),
+                                            animated: true,
+                                        });
+                                    }, 150);
+                                }}
+                                ListFooterComponent={() => isFetchingNextPage ? <ActivityIndicator size="small" color={colors.textFaint} /> : null}
+                                // Upside down: its top is the bottom of the screen.
+                                contentContainerStyle={{ paddingTop: barsBottom + 10, paddingBottom: barsTop + 10, paddingHorizontal: 12 }}
+                            />
+                        </>
+                    )}
+                </View>
+                </GlassStage>
+
                 <LocationConfirmModal
                     visible={!!(pendingLocation || locationLoading || locationError)}
                     location={pendingLocation}
@@ -1101,7 +1113,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
 
 
                 {isMultiSelecting && (
-                    <View style={styles.selectBar}>
+                    <View style={[styles.selectBar, { height: 60 + safeAreaInsets.top, paddingTop: safeAreaInsets.top }]}>
                         <TouchableOpacity onPress={cancelMultiSelect} style={styles.selectBarBtn}>
                             <Ionicons name="close" size={22} color={colors.onAccent} />
                         </TouchableOpacity>
@@ -1304,11 +1316,10 @@ export default function ChatScreen({ route }: ChatScreenProps) {
 }
 
 const styles = themed(() => StyleSheet.create({
-    // Darkens the waves behind the messages so the bubbles lead.
-    veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.chatVeil },
     container: { flex: 1 },
     chatBg: { flex: 1 },
-    fade: { position: 'absolute', top: 0, left: 0, right: 0, height: 22 },
+    barsTop: { position: 'absolute', top: 0, left: 0, right: 0 },
+    barsBottom: { position: 'absolute', left: 0, right: 0, bottom: 0 },
     messageLoadError: {
         flex: 1,
         alignItems: 'center',
@@ -1324,9 +1335,8 @@ const styles = themed(() => StyleSheet.create({
         gap: 10,
         paddingHorizontal: space.md,
         paddingVertical: 7,
-        backgroundColor: colors.glassDim,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: colors.glassBorder,
+        backgroundColor: colors.surfaceSolid,
+        marginHorizontal: space.sm + 2, marginTop: space.sm, borderRadius: radius.full,
     },
     messageLoadWarningText: { fontFamily: fonts.regular, color: colors.textSoft, fontSize: 12 },
     messageLoadRetry: { fontFamily: fonts.semibold, color: colors.accentBright, fontSize: 13 },
@@ -1359,7 +1369,7 @@ const styles = themed(() => StyleSheet.create({
     draftSendBtn: { backgroundColor: colors.accent },
     draftActionText: { fontFamily: fonts.semibold, color: colors.onAccent, fontSize: 15 },
     selectBar: {
-        position: 'absolute', top: 0, left: 0, right: 0, height: 60, zIndex: 1000,
+        position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1000,
         flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15,
         backgroundColor: colors.surfaceSolid,
         borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.glassBorder,
@@ -1383,6 +1393,7 @@ const styles = themed(() => StyleSheet.create({
     replyPreviewName: { fontFamily: fonts.semibold, fontSize: 13, color: colors.accentBright, marginBottom: 2 },
     replyPreviewText: { fontFamily: fonts.regular, fontSize: 13, color: colors.textSoft },
     sendStatusBar: {
+        alignSelf: 'center', borderRadius: radius.full, backgroundColor: colors.surfaceSolid, marginBottom: space.xs,
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.sm,
@@ -1390,6 +1401,6 @@ const styles = themed(() => StyleSheet.create({
         paddingVertical: 6,
     },
     sendStatusText: { fontFamily: fonts.medium, fontSize: 12, color: colors.textFaint },
-    blockedBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder, backgroundColor: colors.glassRaised },
+    blockedBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder, backgroundColor: colors.surfaceSolid },
     blockedText: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 19, color: colors.textSoft },
 }));

@@ -64,7 +64,7 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({
 
     return (
         <View style={[styles.float, { marginTop: insets.top + space.xs }]}>
-        <Glass style={styles.bar} intensity={60}>
+        <Glass style={styles.bar} frost>
             <TouchableOpacity
                 onPress={onBack}
                 style={styles.backBtn}

@@ -202,7 +202,7 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
             <ScreenHeader title={isGroup ? 'Info del grupo' : 'Info del chat'} onBack={() => navigation.goBack()} />
             <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, space.lg) + space.xl }]}>
                 <View style={styles.heroWrap}>
-                    <Glass style={styles.hero} intensity={30} tint={colors.glassTintLight}>
+                    <Glass style={styles.hero} tint={colors.glassTintLight}>
                         <TouchableOpacity onPress={handlePickGroupImage} disabled={!isAdmin || isUpdatingAvatar} style={styles.avatarRing} accessibilityLabel={isAdmin ? 'Cambiar imagen del grupo' : undefined}>
                             <LinearGradient colors={avatarGradient(name)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
                                 {isUpdatingAvatar ? <ActivityIndicator color={colors.onAccent} /> : avatarUrl
@@ -247,7 +247,7 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
 
                 {/* Grouped cards, like Perfil: the rows say what they are. */}
                 <View style={styles.card}>
-                    <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} intensity={22} tint={colors.glassTintLight} />
+                    <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} tint={colors.glassTintLight} />
                     {summaryQuery.isError && (
                         <TouchableOpacity style={styles.errorRow} onPress={() => summaryQuery.refetch()}>
                             <Ionicons name="refresh" size={15} color={colors.danger} />
@@ -286,7 +286,7 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
 
                 {isDirect && (
                     <View style={[styles.card, styles.deleteWrap]}>
-                        <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} intensity={22} tint={colors.glassTintLight} />
+                        <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} tint={colors.glassTintLight} />
                         <TouchableOpacity style={styles.deleteButton} onPress={toggleBlock} disabled={setBlocked.isPending} accessibilityLabel={chatBlock?.blockedByMe ? `Desbloquear a ${name}` : `Bloquear a ${name}`}>
                             <Ionicons name="hand-left-outline" size={19} color={colors.danger} />
                             <Text style={styles.deleteText}>{chatBlock?.blockedByMe ? `Desbloquear a ${name}` : `Bloquear a ${name}`}</Text>
@@ -301,7 +301,7 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
 
                 {!!currentMembership && (
                     <View style={[styles.card, styles.deleteWrap]}>
-                        <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} intensity={22} tint={colors.glassTintLight} />
+                        <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} tint={colors.glassTintLight} />
                         <TouchableOpacity style={styles.deleteButton} onPress={leaveGroup} disabled={isRemoving || isDeleting} accessibilityRole="button">
                             <Ionicons name="exit-outline" size={19} color={colors.danger} />
                             <Text style={styles.deleteText}>Salir del grupo</Text>

@@ -2,9 +2,10 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { Glass } from './Glass';
+import { DepthCover } from './Depth';
+import { currentLook } from './tokens';
 
-// A frosted strip under the phone's clock and battery. It fades in as the
+// A strip of the page itself under the phone's clock and battery. It fades in as the
 // screen scrolls, so the content never runs under the status bar.
 export function useTopGlass() {
     const insets = useSafeAreaInsets();
@@ -13,7 +14,7 @@ export function useTopGlass() {
     const fade = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [0, 24], [0, 1], Extrapolation.CLAMP) }));
     const glass = (
         <Reanimated.View pointerEvents="none" style={[styles.bar, { height: Math.max(insets.top, 16) + 8 }, fade]}>
-            <Glass style={[StyleSheet.absoluteFill, styles.glass]} intensity={55} />
+            <DepthCover dark={currentLook() === 'dark'} />
         </Reanimated.View>
     );
     return { onScroll, glass };
@@ -21,5 +22,4 @@ export function useTopGlass() {
 
 const styles = StyleSheet.create({
     bar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 },
-    glass: { borderWidth: 0, borderRadius: 0, borderBottomWidth: StyleSheet.hairlineWidth },
 });

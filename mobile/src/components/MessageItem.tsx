@@ -498,6 +498,9 @@ const MessageItemComponent = ({
                             { overflow: 'hidden' }
                         ]}
                     >
+                        {!isMe && !flat && (
+                            <LinearGradient pointerEvents="none" colors={gradients.paneSheen} style={StyleSheet.absoluteFill} />
+                        )}
                         {isMe && !flat && (
                             <LinearGradient
                                 pointerEvents="none"

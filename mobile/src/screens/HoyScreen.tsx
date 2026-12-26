@@ -826,7 +826,7 @@ export default function HoyScreen() {
                 {!isSideView && <TrialBanner />}
 
                 {searchVisible && (
-                    <Glass style={styles.searchBar} intensity={40}>
+                    <Glass style={styles.searchBar}>
                         <Ionicons name="search" size={16} color={colors.textFaint} />
                         <TextInput
                             style={[styles.searchInput, { color: colors.text }]}
@@ -851,7 +851,7 @@ export default function HoyScreen() {
                         ))}
                     </ScrollView>
                 ) : (
-                    <Glass style={styles.segmentContainer} intensity={40} tint={colors.glassDim}>
+                    <Glass style={styles.segmentContainer} tint={colors.glassDim}>
                         {([['mine', 'Yo debo', mineData.pendingCount], ['theirs', 'Me deben', theirsData.pendingCount]] as const).map(([v, label, count]) => (
                             <TouchableOpacity
                                 key={v}
@@ -905,7 +905,7 @@ export default function HoyScreen() {
                             entering={index < 8 ? FadeInDown.delay(index * 40).duration(380) : undefined}
                             style={[styles.band, isFirst && styles.bandFirst, isLast && styles.bandLast]}
                         >
-                            <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} intensity={22} tint={colors.glassTintLight} />
+                            <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} tint={colors.glassTintLight} sheen={isFirst} />
                             {!isFirst && <View pointerEvents="none" style={styles.bandSeparator} />}
                     <CommitmentRow
                         commitment={item}

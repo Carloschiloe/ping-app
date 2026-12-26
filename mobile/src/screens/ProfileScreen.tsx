@@ -130,7 +130,7 @@ export default function ProfileScreen() {
                     <Text style={styles.headerTitle}>Perfil</Text>
                 </View>
                 <TouchableOpacity onPress={openSettings} accessibilityLabel="Abrir ajustes" hitSlop={10}>
-                    <Glass style={styles.gear} intensity={30} tint={colors.glassTintLight}>
+                    <Glass style={styles.gear} tint={colors.glassTintLight}>
                         <Ionicons name="settings-outline" size={20} color={colors.text} />
                     </Glass>
                 </TouchableOpacity>
@@ -138,7 +138,7 @@ export default function ProfileScreen() {
 
             {/* IDENTITY */}
             <Reanimated.View entering={FadeInDown.duration(380)} style={styles.heroWrap}>
-                <Glass style={styles.hero} intensity={30} tint={colors.glassTintLight}>
+                <Glass style={styles.hero} tint={colors.glassTintLight}>
                     {/* The cover sits behind, dimmed toward the bottom so the name stays readable. */}
                     {!!coverUrl && (
                         <>

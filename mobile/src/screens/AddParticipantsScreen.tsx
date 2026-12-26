@@ -96,7 +96,7 @@ export default function AddParticipantsScreen() {
                     const last = index === displayResults.length - 1;
                     return (
                         <View style={[first && styles.bandFirst, last && styles.bandLast]}>
-                            <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} intensity={22} tint={isSelected ? colors.accentTint : colors.glassTintLight} />
+                            <Glass style={[StyleSheet.absoluteFill, styles.bandGlass]} tint={isSelected ? colors.accentTint : colors.glassTintLight} />
                             <TouchableOpacity style={styles.userRow} activeOpacity={0.7} onPress={() => toggleUser(item)} accessibilityState={{ selected: isSelected }}>
                                 <LinearGradient colors={avatarGradient(displayName)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
                                     <Text style={styles.avatarText}>{initialsOf(displayName)}</Text>

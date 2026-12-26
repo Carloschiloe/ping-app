@@ -73,7 +73,7 @@ export function ConfirmHost() {
                         <Ionicons
                             name={pending?.icon ?? (notice ? 'checkmark-circle-outline' : destructive ? 'trash-outline' : 'help-circle-outline')}
                             size={22}
-                            color={destructive ? colors.danger : colors.accentBright}
+                            color={destructive ? colors.dangerFill : colors.accentBright}
                         />
                     </View>
                     <Text style={styles.title}>{pending?.title}</Text>
@@ -85,7 +85,7 @@ export function ConfirmHost() {
                             </TouchableOpacity>
                         )}
                         <TouchableOpacity
-                            style={[styles.button, { backgroundColor: destructive ? colors.danger : colors.accent }]}
+                            style={[styles.button, { backgroundColor: destructive ? colors.dangerFill : colors.accent }]}
                             onPress={() => answer(true)}
                             accessibilityRole="button"
                         >

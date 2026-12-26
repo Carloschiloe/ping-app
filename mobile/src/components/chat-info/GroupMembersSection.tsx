@@ -28,7 +28,7 @@ export function GroupMembersSection({
 
     return (
         <View style={styles.card}>
-            <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} intensity={22} tint={colors.glassTintLight} />
+            <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} tint={colors.glassTintLight} />
             {/* The title lives inside the card, as its first line. */}
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Participantes</Text>

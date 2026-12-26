@@ -482,10 +482,8 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
     return (
         <View style={styles.container}>
             <StatusBar barStyle={currentLook() === 'dark' ? 'light-content' : 'dark-content'} />
-            {/* Darkens the waves behind the messages so the bubbles lead. */}
-            <View pointerEvents="none" style={styles.veil} />
 
-            <Glass style={[styles.header, { paddingTop: insets.top + space.xs }]} intensity={60}>
+            <View style={[styles.header, { paddingTop: insets.top + space.xs }]}>
                 <View style={styles.headerRow} onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={8}>
                         <Ionicons name="chevron-back" size={26} color={colors.text} />
@@ -510,7 +508,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                         )}
                     </TouchableOpacity>
                 </View>
-            </Glass>
+            </View>
 
             {/* Entering straight into voice, the chat stays unmounted so it cannot show for a frame. */}
             {!(liveVoiceVisible && voiceEntryRef.current) && <KeyboardAvoidingView
@@ -586,7 +584,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                             >
                                 <Ionicons name="trash-outline" size={20} color={colors.danger} />
                             </TouchableOpacity>
-                            <Glass style={[styles.field, styles.fieldRecording]} intensity={50}>
+                            <Glass style={[styles.field, styles.fieldRecording]}>
                                 <View style={styles.recordingStatus}>
                                     <View style={styles.recordingDot} />
                                     <View style={styles.recordingCopy}>
@@ -610,7 +608,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                         </View>
                     ) : voice.state === 'transcribing' ? (
                         <View style={styles.inputContainer}>
-                            <Glass style={styles.field} intensity={50}>
+                            <Glass style={styles.field}>
                                 <View style={styles.recordingStatus}>
                                     <ActivityIndicator size="small" color={colors.accentBright} />
                                     <Text style={styles.transcribingText}>Transcribiendo…</Text>
@@ -621,14 +619,14 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                                 accessibilityRole="button"
                                 accessibilityLabel="Cancelar transcripción"
                             >
-                                <Glass style={styles.roundBtn} intensity={50}>
+                                <Glass style={styles.roundBtn}>
                                     <Ionicons name="close" size={20} color={colors.text} />
                                 </Glass>
                             </TouchableOpacity>
                         </View>
                     ) : (
                         <View style={styles.inputContainer}>
-                            <Glass style={styles.field} intensity={50}>
+                            <Glass style={styles.field}>
                                 <TextInput
                                     ref={inputRef}
                                     style={styles.input}
@@ -730,12 +728,9 @@ const FIELD_HEIGHT = 46;
 
 const styles = themed(() => StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
-    veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.chatVeil },
     header: {
         paddingHorizontal: space.sm,
         paddingBottom: space.sm + 2,
-        borderWidth: 0,
-        borderBottomWidth: StyleSheet.hairlineWidth,
         zIndex: 10,
     },
     headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

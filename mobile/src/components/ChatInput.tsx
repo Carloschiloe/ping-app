@@ -175,7 +175,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
                 >
                     <Ionicons name="trash-outline" size={20} color={colors.danger} />
                 </TouchableOpacity>
-                <Glass style={styles.field} intensity={50}>
+                <Glass style={styles.field} frost>
                     <View style={styles.audioPreview}>
                         <AudioPlayer url={recordingUri} isMe={false} durationMs={recordingDurationMs} />
                     </View>
@@ -197,7 +197,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
     return (
         <View style={[styles.container, { paddingBottom: bottomPadding }]}>
             {showActions && (
-                <Glass style={styles.attachPanel} intensity={60}>
+                <Glass style={styles.attachPanel} frost>
                     {attachments.map((item) => (
                         <TouchableOpacity
                             key={item.label}
@@ -216,7 +216,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
                 </Glass>
             )}
             <View style={styles.float}>
-            <Glass style={[styles.capsule, isRecording && styles.fieldRecording]} intensity={60}>
+            <Glass style={[styles.capsule, isRecording && styles.fieldRecording]} frost>
                 <TouchableOpacity
                     style={styles.addBtn}
                     onPress={toggleActions}
@@ -380,7 +380,7 @@ const styles = themed(() => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    circleDanger: { backgroundColor: colors.danger },
+    circleDanger: { backgroundColor: colors.dangerFill },
     breath: {
         position: 'absolute',
         width: FIELD_HEIGHT,
