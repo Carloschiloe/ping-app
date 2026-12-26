@@ -282,6 +282,30 @@ describe("Vorian's sphere", () => {
     });
 });
 
+describe('The moving waves behind driving mode', () => {
+    const silk = read('design/Silk.tsx');
+
+    it('move in small steps from one clock, so the glass is not blurred on every frame', () => {
+        expect(silk).toContain('const STEP_MS = 100;');
+        expect(silk).toContain('if (since.value < STEP_MS) return;');
+        expect(silk.match(/useFrameCallback\(/g)).toHaveLength(1);
+        expect(silk).not.toContain('withRepeat');
+    });
+
+    it('stay still for whoever asked the phone for less movement', () => {
+        expect(silk).toContain('}, !useReducedMotion());');
+    });
+
+    it('no step is big enough to be seen as a jump', () => {
+        const sways = [...silk.matchAll(/duration: (\d+), x: (-?\d+), y: (-?\d+)/g)].map((m) => m.slice(1).map(Number));
+        expect(sways).toHaveLength(3);
+        for (const [duration, x] of sways) {
+            // The fastest moment of a sway, in points per step.
+            expect((Math.PI / 2) * (Math.abs(x) / duration) * 100).toBeLessThan(1);
+        }
+    });
+});
+
 describe('Sign-in screens in the glass design', () => {
     const files = ['components/auth/AuthKit.tsx', 'screens/AuthScreen.tsx', 'screens/CompleteProfileScreen.tsx', 'screens/PasswordRecoveryScreen.tsx'];
     for (const file of files) {

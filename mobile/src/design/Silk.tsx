@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { StyleSheet } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { SharedValue, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 // Brushed-silver waves: broad satin bands that catch the light in the middle
@@ -30,6 +30,9 @@ const SWAY = [
     { duration: 12000, x: -40, y: 20 },
     { duration: 15000, x: 30, y: -18 },
 ];
+// The waves travel a few points per second, so ten small steps a second look the
+// same as sixty, and each step makes the phone blur again every glass on top.
+const STEP_MS = 100;
 
 // `calm` is behind anything there is to read: a clean page with two soft lights, no waves.
 export function Silk({ moving = false, calm = false, dark = true }: { moving?: boolean; calm?: boolean; dark?: boolean }) {
@@ -99,6 +102,15 @@ function SilkDefs({ tone }: { tone: Tone }) {
 }
 
 function MovingSilk({ tone }: { tone: Tone }) {
+    // One clock for the three bands: they move in the same step, not in three.
+    const clock = useSharedValue(0);
+    const since = useSharedValue(0);
+    useFrameCallback((frame) => {
+        since.value += Math.min(STEP_MS, frame.timeSincePreviousFrame ?? 16);
+        if (since.value < STEP_MS) return;
+        clock.value += since.value;
+        since.value = 0;
+    }, !useReducedMotion());
     return (
         <>
             <Svg pointerEvents="none" style={StyleSheet.absoluteFill} viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
@@ -106,7 +118,7 @@ function MovingSilk({ tone }: { tone: Tone }) {
                 <Rect x="0" y="0" width="400" height="860" fill="url(#silk-base)" />
             </Svg>
             {BANDS.map((band, i) => (
-                <SwayingBand key={i} index={i} d={band.d} tone={tone} />
+                <SwayingBand key={i} index={i} d={band.d} tone={tone} clock={clock} />
             ))}
             <Svg pointerEvents="none" style={StyleSheet.absoluteFill} viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
                 <SilkDefs tone={tone} />
@@ -116,19 +128,18 @@ function MovingSilk({ tone }: { tone: Tone }) {
     );
 }
 
-function SwayingBand({ index, d, tone }: { index: number; d: string; tone: Tone }) {
+function SwayingBand({ index, d, tone, clock }: { index: number; d: string; tone: Tone; clock: SharedValue<number> }) {
     const sway = SWAY[index];
-    const p = useSharedValue(0);
-    useEffect(() => {
-        p.value = withRepeat(withTiming(1, { duration: sway.duration, easing: Easing.inOut(Easing.sin) }), -1, true);
-    }, [p, sway.duration]);
-    const style = useAnimatedStyle(() => ({
-        transform: [
-            { translateX: (p.value - 0.5) * sway.x },
-            { translateY: (p.value - 0.5) * sway.y },
-            { scaleY: 1 + 0.06 * p.value },
-        ],
-    }));
+    const style = useAnimatedStyle(() => {
+        const p = 0.5 - 0.5 * Math.cos((Math.PI * clock.value) / sway.duration);
+        return {
+            transform: [
+                { translateX: (p - 0.5) * sway.x },
+                { translateY: (p - 0.5) * sway.y },
+                { scaleY: 1 + 0.06 * p },
+            ],
+        };
+    });
     return (
         <Animated.View pointerEvents="none" style={[styles.band, style]}>
             <Svg style={StyleSheet.absoluteFill} viewBox="0 0 400 860" preserveAspectRatio="xMidYMid slice">
