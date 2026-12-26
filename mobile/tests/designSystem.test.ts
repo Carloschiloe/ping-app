@@ -244,8 +244,11 @@ describe("Vorian's sphere", () => {
         expect(read('screens/DrivingScreen.tsx')).toContain("state.phase === 'speaking' ? state.phase : 'idle'");
     });
 
-    it('draws at thirty frames a second and never jumps after a pause', () => {
-        expect(orb).toContain('if (since.value < FRAME_MS) return;');
+    it('redraws only what moves, few times a second, so the phone never loses a tap', () => {
+        expect(orb).toContain('FRAME_MS = { large: 48, calm: 80, small: 200 }');
+        expect(orb).toContain('if (since.value < every) return;');
+        expect(orb.match(/<AnimatedPath/g)).toHaveLength(3);
+        for (const still of ['Glow', 'Body', 'Rim']) expect(orb).toContain(`const ${still} = memo(`);
         expect(orb).toContain('Math.min(50, frame.timeSincePreviousFrame ?? 16)');
     });
 
