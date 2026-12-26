@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { comets, silkThreads } from '../src/design/sphere';
 
 const read = (file: string) => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
 
@@ -231,26 +232,44 @@ describe('Lock screen, Ping Voz and calls in the new design', () => {
     }
 });
 
-describe("Vorian's pearl", () => {
+describe("Vorian's sphere", () => {
     const orb = read('design/PingOrb.tsx');
     const ping = read('screens/AgentPreviewScreen.tsx');
 
-    it('is a matte pearl whose light turns every frame, calm at rest and quick while thinking', () => {
+    it('is made of silk: calm at rest, rippling with a voice, quick while thinking', () => {
         expect(orb).toContain('useFrameCallback');
-        expect(orb).toContain('const PEARL');
-        expect(orb).toContain('idle: 0.4, listening: 0.7, thinking: 2.8, speaking: 1');
-        expect(orb).not.toContain('ARCS');
-    });
-
-    it('is drawn with room around it, so Android never trims it flat', () => {
-        expect(orb).not.toContain('<Svg width={R * 2}');
-        expect(orb).toContain('<Circle cx={c} cy={c} r={R} fill={`url(#${id}pearl)`} />');
-    });
-
-    it('sends out rings only while there is a voice, also when Vorian speaks in driving mode', () => {
-        expect(orb).toContain("const talking = state === 'listening' || state === 'speaking'");
-        expect(orb).toContain('voice.value = withTiming(talking ? 1 : 0');
+        expect(orb).toContain('idle: 0.3, listening: 0.55, thinking: 1.8, speaking: 0.8');
+        expect(orb).toContain('idle: 0.004, listening: 0.03, thinking: 0.01, speaking: 0.055');
+        expect(orb).not.toContain('PEARL');
         expect(read('screens/DrivingScreen.tsx')).toContain("state.phase === 'speaking' ? state.phase : 'idle'");
+    });
+
+    it('draws at thirty frames a second and never jumps after a pause', () => {
+        expect(orb).toContain('if (since.value < FRAME_MS) return;');
+        expect(orb).toContain('Math.min(50, frame.timeSincePreviousFrame ?? 16)');
+    });
+
+    it('the voice screen moves at the same pace as the app', () => {
+        const voice = fs.readFileSync(path.join(__dirname, '../../backend/src/services/m8LiveVoiceClient.service.ts'), 'utf-8');
+        expect(voice).toContain('SP={idle:.3,listening:.55,thinking:1.8,speaking:.8}');
+        expect(voice).toContain('WV={idle:.004,listening:.03,thinking:.01,speaking:.055}');
+    });
+
+    it('keeps every thread and comet inside its square, so Android never trims it', () => {
+        const size = 100, c = size / 2, R = size * 0.36;
+        for (let turn = 0; turn < 12; turn += 0.37) {
+            const { front, back } = comets(c, R, turn);
+            const all = [...silkThreads(c, R, turn, turn * 2, 0.055, 26, 24), front.tail, front.heads, back.tail, back.heads].filter((d) => d !== 'M0 0');
+            const numbers = all.join(' ').match(/-?\d+(\.\d+)? -?\d+(\.\d+)?/g)!.flatMap((pair) => pair.split(' ').map(Number));
+            expect(numbers.every((n) => n > 1 && n < size - 1)).toBe(true);
+        }
+    });
+
+    it('has six comets, each on one side of the sphere at a time', () => {
+        for (let turn = 0; turn < 12; turn += 0.37) {
+            const { front, back } = comets(50, 36, turn);
+            expect(((front.heads + back.heads).match(/h0\.01/g) ?? []).length).toBe(6);
+        }
     });
 
     it('rests while its screen is covered by another one', () => {
