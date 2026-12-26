@@ -1,5 +1,5 @@
-import React, { memo, useEffect, useId, useMemo, useSyncExternalStore } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { memo, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 import Animated, {
     FadeIn,
     FadeOut,
@@ -35,6 +35,29 @@ const INSIDE = [
     { color: '#FFFFFF', opacity: 0.95 },
     { color: '#8FA8FF', opacity: 0.45 },
 ];
+// Nobody watches a sphere at rest for long, and moving it for ever kept half a
+// processor busy on an ordinary phone. It greets, then settles until something
+// happens: a voice, coming back to the screen or to the app.
+export const SETTLE_AFTER_MS = 10_000;
+const SETTLE_MS = 1_800;
+
+function useSettled(awake: boolean, ease: SharedValue<number>): boolean {
+    const [settled, setSettled] = useState(false);
+    const [visit, setVisit] = useState(0);
+    useEffect(() => {
+        const back = AppState.addEventListener('change', (now) => { if (now === 'active') setVisit((n) => n + 1); });
+        return () => back.remove();
+    }, []);
+    useEffect(() => {
+        setSettled(false);
+        ease.value = withTiming(1, { duration: 400 });
+        if (!awake) return;
+        const slow = setTimeout(() => { ease.value = withTiming(0, { duration: SETTLE_MS }); }, SETTLE_AFTER_MS);
+        const stop = setTimeout(() => setSettled(true), SETTLE_AFTER_MS + SETTLE_MS);
+        return () => { clearTimeout(slow); clearTimeout(stop); };
+    }, [awake, ease, visit]);
+    return settled;
+}
 const GLOW = '#4C86F5';
 const WHITE = '#FFFFFF';
 
@@ -66,7 +89,10 @@ export function PingOrb({ size = 34, state = 'idle', paused = false }: { size?: 
     const { lines, steps, comets: withComets, halo, every: pace } = ORB_LOOKS[level];
     const every = state !== 'idle' ? pace.voice : large ? pace.rest : pace.small;
     // Whoever asked the phone for less movement gets a still sphere.
-    const still = useReducedMotion() || paused;
+    const asked = useReducedMotion() || paused;
+    const ease = useSharedValue(1);
+    const settled = useSettled(!asked && state === 'idle', ease);
+    const still = asked || settled;
 
     const first = useMemo(() => draw(c, R, 0, 0, 0, large, lines, steps), [c, R, large, lines, steps]);
     const drawing = useSharedValue<Drawing>(first);
@@ -87,8 +113,8 @@ export function PingOrb({ size = 34, state = 'idle', paused = false }: { size?: 
         // Coming back from another app must not make the light jump.
         const gap = frame.timeSincePreviousFrame ?? 16;
         const ms = Math.min(50, gap);
-        turn.value += (ms / 1000) * speed.value;
-        clock.value += ms / 1000;
+        turn.value += (ms / 1000) * speed.value * ease.value;
+        clock.value += (ms / 1000) * ease.value;
         since.value += ms;
         const now = seen.value;
         // A gap of a second is the app coming back, not a slow phone.

@@ -2,7 +2,6 @@ import React from 'react';
 import { View, TextInput, TouchableOpacity, ActivityIndicator, Pressable, StyleSheet, Platform, Text, Keyboard } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import Reanimated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AudioPlayer from './AudioPlayer';
 import { Glass } from '../design/Glass';
@@ -45,18 +44,10 @@ export type ChatInputHandle = {
     blurComposer: () => void;
 };
 
-// A soft halo that slowly swells and fades around the mic, so the composer
-// feels alive while it waits.
-function Breath() {
-    const t = useSharedValue(0);
-    React.useEffect(() => {
-        t.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) }), -1, true);
-    }, [t]);
-    const halo = useAnimatedStyle(() => ({
-        opacity: 0.12 + t.value * 0.3,
-        transform: [{ scale: 1 + t.value * 0.14 }],
-    }));
-    return <Reanimated.View pointerEvents="none" style={[styles.breath, halo]} />;
+// A soft halo around the mic. It stays still: one that swelled for ever kept an
+// ordinary phone redrawing the open chat ninety times a second.
+function Halo() {
+    return <View pointerEvents="none" style={[styles.breath, styles.halo]} />;
 }
 
 function AccentCircle({ children, danger = false }: { children: React.ReactNode; danger?: boolean }) {
@@ -277,7 +268,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
                         onPressOut={handleMicPressOut}
                         accessibilityLabel={isRecording ? 'Terminar audio' : 'Grabar audio'}
                     >
-                        {!isRecording && <Breath />}
+                        {!isRecording && <Halo />}
                         <AccentCircle danger={isRecording}>
                             <Ionicons name={isRecording ? 'radio-button-on' : 'mic'} size={20} color={colors.onAccent} />
                         </AccentCircle>
@@ -381,6 +372,7 @@ const styles = themed(() => StyleSheet.create({
         justifyContent: 'center',
     },
     circleDanger: { backgroundColor: colors.dangerFill },
+    halo: { opacity: 0.26, transform: [{ scale: 1.07 }] },
     breath: {
         position: 'absolute',
         width: FIELD_HEIGHT,

@@ -195,7 +195,12 @@ export default function ChatScreen({ route }: ChatScreenProps) {
     const listRef = useRef<FlatList>(null);
     const swipeableRowRefs = useRef(new Map());
     const chatScroll = useSharedValue(0);
-    const onChatScroll = useAnimatedScrollHandler((event) => { chatScroll.value = event.contentOffset.y; });
+    const chatMoves = useSharedValue(0);
+    const bubbleSky = React.useMemo(() => ({ scroll: chatScroll, moves: chatMoves }), [chatMoves, chatScroll]);
+    const onChatScroll = useAnimatedScrollHandler({
+        onScroll: (event) => { chatScroll.value = event.contentOffset.y; },
+        onMomentumEnd: () => { chatMoves.value += 1; },
+    });
 
     const isMultiSelecting = multiSelect.length > 0;
     const selectedMessageIds = React.useMemo(() => new Set(multiSelect), [multiSelect]);
@@ -1089,7 +1094,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                         </View>
                     ) : (
                         <>
-                            <ChatScrollProvider value={chatScroll}>
+                            <ChatScrollProvider value={bubbleSky}>
                             <Reanimated.FlatList
                                 ref={listRef}
                                 data={messages}
@@ -1097,7 +1102,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                                 onScroll={onChatScroll}
                                 scrollEventThrottle={16}
                                 // A new message moves the rest without any scrolling.
-                                onContentSizeChange={() => { chatScroll.value += 0.01; }}
+                                onContentSizeChange={() => { chatMoves.value += 1; }}
+                                onLayout={() => { chatMoves.value += 1; }}
                                 keyExtractor={(item) => item.id}
                                 renderItem={renderMessage}
                                 onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}

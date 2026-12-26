@@ -30,7 +30,8 @@ export function LocationArt({ latitude, longitude, pinSize = 32 }: { latitude: n
         const loop = Animated.loop(Animated.sequence([
             Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: true }),
             Animated.delay(400),
-        ]));
+            // Three beats to point at the place; for ever, it kept the phone redrawing the chat.
+        ]), { iterations: 3 });
         loop.start();
         return () => loop.stop();
     }, [pulse]);
