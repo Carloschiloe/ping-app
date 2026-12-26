@@ -245,11 +245,10 @@ describe("Vorian's sphere", () => {
     });
 
     it('redraws only what moves, few times a second, so the phone never loses a tap', () => {
-        expect(orb).toContain('FRAME_MS = { large: 48, calm: 80, small: 200 }');
-        expect(orb).toContain('if (since.value < every) return;');
-        expect(orb.match(/<AnimatedPath/g)).toHaveLength(3);
+        expect(orb).toContain('if (since.value >= every)');
+        expect(orb.match(/<AnimatedPath/g)).toHaveLength(4);
         for (const still of ['Glow', 'Body', 'Rim']) expect(orb).toContain(`const ${still} = memo(`);
-        expect(orb).toContain('Math.min(50, frame.timeSincePreviousFrame ?? 16)');
+        expect(orb).toContain('Math.min(50, gap)');
     });
 
     it('the voice screen moves at the same pace as the app', () => {
@@ -276,7 +275,8 @@ describe("Vorian's sphere", () => {
     });
 
     it('rests while its screen is covered by another one', () => {
-        expect(orb).toContain('frames.setActive(!paused)');
+        expect(orb).toContain('useReducedMotion() || paused');
+        expect(orb).toContain('frames.setActive(!still)');
         expect(ping).toContain('paused={liveVoiceVisible}');
         expect(read('screens/ConversationsScreen.tsx')).toContain('<PingOrb size={44} paused={!isFocused} />');
     });
