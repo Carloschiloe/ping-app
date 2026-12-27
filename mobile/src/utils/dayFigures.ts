@@ -39,11 +39,12 @@ export function dayHeadline({ answer, late, today, mine }: DayFigures): string {
     return mine > 0 ? 'Hoy estás libre' : 'Todo al día';
 }
 
-// What else there is, under the headline.
-export function dayDetail({ answer, late, today }: DayFigures): string | null {
-    const rest = [
-        answer > 0 && late > 0 ? `${late} ${late === 1 ? 'atrasado' : 'atrasados'}` : null,
-        (answer > 0 || late > 0) && today > 0 ? `${today} para hoy` : null,
-    ].filter(Boolean);
-    return rest.length > 0 ? rest.join(' · ') : null;
+// The same in the size of a chip, or nothing when nothing is waiting: `spoken`
+// is for who listens to the screen.
+export function dayChip(figures: DayFigures): { label: string; spoken: string } | null {
+    const { answer, late, today } = figures;
+    const label = answer > 0 ? answer === 1 ? '1 espera' : `${answer} esperan`
+        : late > 0 ? `${late} ${late === 1 ? 'atrasado' : 'atrasados'}`
+        : today > 0 ? `${today} para hoy` : null;
+    return label ? { label, spoken: dayHeadline(figures) } : null;
 }

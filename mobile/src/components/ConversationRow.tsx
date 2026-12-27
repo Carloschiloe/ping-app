@@ -26,7 +26,7 @@ import { avatarGradient } from '../design/ScreenHeader';
 import { groupInitialsOf, initialsOf } from '../utils/initials';
 import { messagePreview } from '../utils/messagePreview';
 
-const AVATAR_SIZE = 54;
+const AVATAR_SIZE = 52;
 
 type ConversationRowProps = {
     item: any;
@@ -176,7 +176,7 @@ const styles = themed(() => StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: space.xl,
-        paddingVertical: 12,
+        paddingVertical: 8,
         gap: 14,
     },
     // What waits to be read stands out on its own pane of glass.

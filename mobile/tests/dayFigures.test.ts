@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayDetail, dayFigures, dayHeadline } from '../src/utils/dayFigures';
+import { dayChip, dayFigures, dayHeadline } from '../src/utils/dayFigures';
 
 const now = new Date(2026, 11, 26, 12);
 const at = (day: number, hour = 18) => new Date(2026, 11, day, hour).toISOString();
@@ -27,7 +27,9 @@ describe('the figures of the day', () => {
         expect(dayHeadline({ ...none, late: 1, mine: 1 })).toBe('Tienes 1 atrasado');
         const busy = { ...none, answer: 2, late: 1, today: 3, mine: 6 };
         expect(dayHeadline(busy)).toBe('2 esperan tu respuesta');
-        expect(dayDetail(busy)).toBe('1 atrasado · 3 para hoy');
-        expect(dayDetail({ ...none, today: 3, mine: 3 })).toBeNull();
+        expect(dayChip(busy)).toEqual({ label: '2 esperan', spoken: '2 esperan tu respuesta' });
+        expect(dayChip({ ...none, late: 1, mine: 1 })?.label).toBe('1 atrasado');
+        expect(dayChip({ ...none, today: 3, mine: 3 })?.label).toBe('3 para hoy');
+        expect(dayChip({ ...none, mine: 2 })).toBeNull();
     });
 });

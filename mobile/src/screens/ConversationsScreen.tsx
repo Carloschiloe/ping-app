@@ -17,7 +17,7 @@ import {
     BackHandler,
 } from 'react-native';
 import { CachedImage } from '../design/CachedImage';
-import Reanimated, { Extrapolation, FadeInDown, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, ZoomIn, type SharedValue } from 'react-native-reanimated';
+import Reanimated, { Extrapolation, FadeInDown, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useConversations, useGetOrCreateSelfConversation, useMarkConversationAsRead, useMarkConversationAsUnread, useToggleArchive, useCreateConversation } from '../api/queries';
@@ -26,17 +26,15 @@ import { releaseChannel, takeChannel } from '../lib/realtimeChannels';
 import { Swipeable, GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns/format';
-import { es } from 'date-fns/locale/es';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import type { ConversationsListScreenProps } from '../navigation/types';
 import { apiClient } from '../api/client';
 import { ConversationRow } from '../components/ConversationRow';
 import { GlobalSearchSection } from '../components/GlobalSearchSection';
-import { DayHero, useHeroGone } from '../components/DayHero';
+import { useConnection } from '../components/ConnectionNotice';
 import { useCommitmentsDashboard } from '../hooks/useCommitmentsDashboard';
-import { dayFigures } from '../utils/dayFigures';
+import { dayChip, dayFigures } from '../utils/dayFigures';
 import { NewConversationSheet } from '../components/NewConversationSheet';
 import { deriveIsSelf } from '../utils/conversationCompat';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
@@ -51,6 +49,7 @@ import { fonts, type } from '../design/typography';
 // while dragging (a lateral button, not a full-width wipe). On a typical
 // ~390-428px wide phone this leaves ~74-77% of the row on screen.
 const SWIPE_ACTION_WIDTH = 100;
+const ORB = 60;
 
 // isUnread combines the real, server-computed unreadCount with the private
 // per-user "manuallyUnread" preference (conversation_participants.marked_unread_at)
@@ -95,7 +94,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const isFocused = useIsFocused();
     const insets = useSafeAreaInsets();
     const { data, isLoading, isError, refetch } = useConversations();
-    const { user, profile } = useAuth();
+    const { user } = useAuth();
     const { data: commitments } = useCommitmentsDashboard(!!user);
     const figures = React.useMemo(() => (commitments ? dayFigures(commitments, user?.id) : null), [commitments, user?.id]);
     const [searchQuery, setSearchQuery] = React.useState('');
@@ -380,7 +379,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
         });
     }, [openSelf, navigation]);
 
-    const contentPaddingTop = Math.max(insets.top, 16) + 8;
+    const contentPaddingTop = Math.max(insets.top, 16) + 4;
     // The header floats over the list: as the list scrolls, the big title
     // shrinks and a frosted bar fades in behind it.
     const [headerHeight, setHeaderHeight] = React.useState(0);
@@ -388,7 +387,9 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const onScroll = useAnimatedScrollHandler((event) => { scrollY.value = event.contentOffset.y; });
     const showingArchived = filter === 'archived';
     React.useEffect(() => { scrollY.value = 0; }, [showingArchived, scrollY]);
-    const heroShown = filter === 'all' && !isGlobalSearchActive && !isLoading && !(isError && !data);
+    // It takes the place of the title, so nothing on the screen moves.
+    const connection = useConnection(isFocused);
+    const day = figures && dayChip(figures);
     const openVorian = React.useCallback(() => navigation.navigate('PingAI', { surface: publicPingSurface(), startWith: 'voice' }), [navigation]);
     const openDay = React.useCallback(() => (navigation as any).navigate('Hoy'), [navigation]);
     // Archivados reads as its own page, so the phone's back button leaves it.
@@ -398,12 +399,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
         return () => sub.remove();
     }, [showingArchived, isFocused]);
     const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [0, 36], [0, 1], Extrapolation.CLAMP) }));
-    const overlineStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [0, 28], [1, 0], Extrapolation.CLAMP) }));
-    const titleStyle = useAnimatedStyle(() => ({
-        transform: [{ scale: interpolate(scrollY.value, [0, 90], [1, 0.74], Extrapolation.CLAMP) }],
-    }));
-    const listPaddingBottom = Math.max(insets.bottom, 12) + TAB_BAR_CLEARANCE;
-    const todayLabel = format(new Date(), 'EEEE d MMM', { locale: es }).replace('.', '').replace(/^./, (c) => c.toUpperCase());
+    const listPaddingBottom = Math.max(insets.bottom, 12) + TAB_BAR_CLEARANCE + ORB / 2;
 
     const emptyStateCopy = EMPTY_STATE_COPY[filter];
 
@@ -417,16 +413,11 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                     </Reanimated.View>
                     <View style={styles.headerTop}>
                         <View style={styles.headerTitles}>
-                            <Reanimated.Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[type.overline, overlineStyle]}>{todayLabel}</Reanimated.Text>
-                            <Reanimated.Text style={[type.display, styles.title, titleStyle]}>Chats</Reanimated.Text>
+                            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[type.display, styles.title, connection !== 'connected' && styles.unconnected]}>
+                                {connection === 'offline' ? 'Sin conexión' : connection === 'waking' ? 'Conectando…' : 'Chats'}
+                            </Text>
                         </View>
                         <View style={styles.headerActions}>
-                            <HeaderOrb
-                                scroll={scrollY}
-                                always={!heroShown}
-                                isFocused={isFocused}
-                                onPress={() => navigation.navigate('PingAI', { surface: publicPingSurface(), startWith: 'voice' })}
-                            />
                             <Pressable
                                 onPress={() => { Haptics.selectionAsync(); (navigation as any).navigate('Driving'); }}
                                 accessibilityRole="button"
@@ -526,16 +517,6 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                         // sphere would start over each time.
                         ListHeaderComponent={(
                             <View>
-                                {heroShown && (
-                                    <DayHero
-                                        firstName={profile?.full_name?.trim().split(/\s+/)[0]}
-                                        figures={figures}
-                                        scroll={scrollY}
-                                        paused={!isFocused}
-                                        onTalk={openVorian}
-                                        onSeeDay={openDay}
-                                    />
-                                )}
                                 {filter === 'archived' ? (
                                     <Pressable
                                         style={styles.archivedHeader}
@@ -555,6 +536,17 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                                     <FilterChip label="Todos" active={filter === 'all'} onPress={() => setFilter('all')} />
                                     <FilterChip label="No leídos" active={filter === 'unread'} onPress={() => setFilter('unread')} />
                                     <FilterChip label="Grupos" active={filter === 'groups'} onPress={() => setFilter('groups')} />
+                                    {day && (
+                                        <Pressable
+                                            onPress={() => { Haptics.selectionAsync(); openDay(); }}
+                                            style={[styles.chip, styles.chipDay]}
+                                            hitSlop={{ top: 8, bottom: 8 }}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${day.spoken}. Ver mis pendientes`}
+                                        >
+                                            <Text style={[styles.chipText, styles.chipTextDay]}>{day.label}</Text>
+                                        </Pressable>
+                                    )}
                                 </ScrollView>
                                 )}
                                 {pinnedSelf && (
@@ -608,6 +600,17 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                         )}
                     />
                 )}
+                {/* The sphere waits in the corner, over the list: the page is for the chats. */}
+                {!isGlobalSearchActive && (
+                    <Pressable
+                        style={({ pressed }) => [styles.orbButton, { bottom: Math.max(insets.bottom, 12) + TAB_BAR_CLEARANCE - 12 }, pressed && styles.orbPressed]}
+                        onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); openVorian(); }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Hablar con Vorian"
+                    >
+                        <PingOrb size={ORB} paused={!isFocused} />
+                    </Pressable>
+                )}
                 <NewConversationSheet
                     visible={createSheetVisible}
                     onClose={() => setCreateSheetVisible(false)}
@@ -635,20 +638,6 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                 </Modal>
             </View>
         </GestureHandlerRootView>
-    );
-}
-
-// On the first screen the sphere is in its card; it comes up here as that card
-// scrolls away. It keeps that to itself, so the list is not drawn again.
-function HeaderOrb({ scroll, always, isFocused, onPress }: { scroll: SharedValue<number>; always: boolean; isFocused: boolean; onPress: () => void }) {
-    const shown = useHeroGone(scroll) || always;
-    if (!shown) return null;
-    return (
-        <Reanimated.View entering={ZoomIn.duration(220)}>
-            <Pressable style={styles.orbButton} onPress={onPress} accessibilityRole="button" accessibilityLabel="Abrir Vorian">
-                <PingOrb size={44} paused={!isFocused} />
-            </Pressable>
-        </Reanimated.View>
     );
 }
 
@@ -711,25 +700,29 @@ function ConversationSkeleton() {
 
 const styles = themed(() => StyleSheet.create({
     container: { flex: 1 },
-    header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingHorizontal: space.xl, paddingBottom: space.md },
-    headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: space.lg },
-    title: { marginTop: 2, transformOrigin: 'left bottom' },
+    header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingHorizontal: space.xl, paddingBottom: 10 },
+    headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+    unconnected: { color: colors.textSoft },
+    title: { fontSize: 28, letterSpacing: -1 },
     // With large text the title gives way, never the buttons.
     headerTitles: { flexShrink: 1, marginRight: space.sm },
-    headerActions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingBottom: 4 },
+    headerActions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: space.md },
     iconButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.glassDim, alignItems: 'center', justifyContent: 'center' },
-    orbButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.full, paddingHorizontal: space.lg, height: 46, gap: 10, backgroundColor: colors.glassDim },
+    orbButton: { position: 'absolute', right: space.lg, width: ORB, height: ORB, alignItems: 'center', justifyContent: 'center' },
+    orbPressed: { transform: [{ scale: 0.94 }] },
+    searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.full, paddingHorizontal: space.lg, height: 42, gap: 10, backgroundColor: colors.glassDim },
     searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text },
     archivedHeader: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: space.lg, marginBottom: space.xs },
     archivedTitle: { fontFamily: fonts.bold, fontSize: 17, color: colors.text },
     archivedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52 },
     archivedText: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.textFaint },
-    filterBar: { flexDirection: 'row', paddingHorizontal: space.xl, paddingTop: space.xs, paddingBottom: space.md, gap: space.sm },
-    chip: { paddingHorizontal: 15, height: 34, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+    filterBar: { flexDirection: 'row', paddingHorizontal: space.lg, paddingBottom: 6, gap: 6 },
+    chip: { paddingHorizontal: 11, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
     chipIdle: { backgroundColor: colors.glassDim },
     chipActive: { backgroundColor: colors.accentTint },
     chipText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.textSoft },
+    chipDay: { backgroundColor: colors.warningTint },
+    chipTextDay: { color: colors.warning },
     chipTextActive: { color: colors.accentBright },
     swipeAction: { height: '100%', backgroundColor: colors.glassRaised },
     swipeActionButton: { flex: 1, justifyContent: 'center', alignItems: 'center' },

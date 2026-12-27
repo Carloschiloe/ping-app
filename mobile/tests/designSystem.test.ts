@@ -280,7 +280,7 @@ describe("Vorian's sphere", () => {
         expect(orb).toContain('useReducedMotion() || paused');
         expect(orb).toContain('frames.setActive(!still)');
         expect(ping).toContain('paused={liveVoiceVisible}');
-        expect(read('screens/ConversationsScreen.tsx')).toContain('<PingOrb size={44} paused={!isFocused} />');
+        expect(read('screens/ConversationsScreen.tsx')).toContain('<PingOrb size={ORB} paused={!isFocused} />');
     });
 });
 
