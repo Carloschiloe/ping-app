@@ -360,7 +360,8 @@ export const getMessages = async (req: Request, res: Response): Promise<void> =>
         let hasMore = false;
         let targetFound: boolean | undefined;
 
-        if (scrollToMessageId) {
+        // With `before` it is the next page of that window, not the window again.
+        if (scrollToMessageId && !before) {
             // Find the target message date
             const { data: targetMsg } = await supabaseAdmin
                 .from('messages')

@@ -32,6 +32,7 @@ import type { ConversationsListScreenProps } from '../navigation/types';
 import { apiClient } from '../api/client';
 import { ConversationRow } from '../components/ConversationRow';
 import { GlobalSearchSection } from '../components/GlobalSearchSection';
+import { SEARCH_FILTERS, searchSections, type SearchFilter, type SearchRow, type SearchSection } from '../utils/globalSearch';
 import { useConnection } from '../components/ConnectionNotice';
 import { useCommitmentsDashboard } from '../hooks/useCommitmentsDashboard';
 import { dayChip, dayFigures } from '../utils/dayFigures';
@@ -101,7 +102,8 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const [filter, setFilter] = React.useState<'all' | 'unread' | 'groups' | 'private' | 'archived'>('all');
     const [typingUsers, setTypingUsers] = React.useState<Record<string, { name: string, isRecording: boolean }[]>>({});
     const [profileViewerUrl, setProfileViewerUrl] = React.useState<string | null>(null);
-    const debouncedSearchQuery = useDebouncedValue(searchQuery, 220);
+    const debouncedSearchQuery = useDebouncedValue(searchQuery, 220).trim();
+    const [searchFilter, setSearchFilter] = React.useState<SearchFilter>('all');
 
     const rawConversations = React.useMemo(() => data?.conversations || [], [data?.conversations]);
     const { mutate: openSelf } = useGetOrCreateSelfConversation();
@@ -110,7 +112,7 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const { mutate: toggleArchive } = useToggleArchive();
     const { mutateAsync: createConversation } = useCreateConversation();
 
-    const { data: searchData, isLoading: isSearchingGlobal } = useQuery({
+    const { data: searchData, isLoading: isSearchingGlobal, isError: searchFailed, refetch: searchAgain } = useQuery({
         queryKey: ['global-search', debouncedSearchQuery],
         queryFn: async () => {
             if (!debouncedSearchQuery || debouncedSearchQuery.length <= 1) return null;
@@ -275,51 +277,41 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
         );
     }, [toggleArchive]);
 
-    const globalSections = React.useMemo(() => {
-        if (!searchData) return [];
-        const result = [];
-        const peopleAndGroups = [
-            ...(searchData.conversations || []).map((c: any) => ({ ...c, type: 'group' })),
-            ...(searchData.profiles || []).map((p: any) => ({ ...p, type: 'person' }))
-        ];
-        if (peopleAndGroups.length > 0) result.push({ title: 'Contactos y grupos', data: peopleAndGroups, type: 'people' });
-        if ((searchData.commitments || []).length > 0) result.push({ title: 'Tareas', data: searchData.commitments, type: 'tasks' });
-        if ((searchData.messages || []).length > 0) result.push({ title: 'Mensajes', data: searchData.messages, type: 'messages' });
-        return result;
-    }, [searchData]);
+    const openDay = React.useCallback(() => (navigation as any).navigate('Hoy'), [navigation]);
+    const globalSections = React.useMemo(
+        () => searchSections(searchData, debouncedSearchQuery, rawConversations, userId, searchFilter),
+        [debouncedSearchQuery, rawConversations, searchData, searchFilter, userId],
+    );
 
-    const handleGlobalResultPress = React.useCallback(async (item: any, type: string) => {
-        if (type === 'person') {
+    const handleGlobalResultPress = React.useCallback(async ({ kind, item }: SearchRow) => {
+        if (kind === 'person') {
             const res = await createConversation(item.id);
             navigation.navigate('Chat', { conversationId: res.conversationId, otherUser: item, isGroup: false, mode: 'chat' });
             return;
         }
-        if (type === 'group') {
+        if (kind === 'group') {
             navigation.navigate('Chat', { conversationId: item.id, otherUser: null, isGroup: true, groupMetadata: item, mode: item.mode || 'chat' });
             return;
         }
-        const isCommitment = type === 'tasks';
+        const isCommitment = kind === 'commitment';
         const conversationId = isCommitment ? (item.conversation_id || item.message?.conversation_id) : item.conversation_id;
+        // Made by hand or by voice: it lives in Pendientes, not in a chat.
+        if (!conversationId) { openDay(); return; }
         const conv = rawConversations.find((c: any) => c.id === conversationId);
         navigation.navigate('Chat', {
             conversationId,
-            scrollToMessageId: isCommitment ? item.message_id : item.id,
+            scrollToMessageId: (isCommitment ? item.message_id : item.id) || undefined,
             isGroup: conv?.isGroup,
             otherUser: conv?.otherUser,
             groupMetadata: conv?.groupMetadata,
-            isSelf: !conversationId || conv?.isSelf,
+            isSelf: conv?.isSelf,
             mode: conv?.mode || 'chat'
         });
-    }, [createConversation, navigation, rawConversations]);
+    }, [createConversation, navigation, openDay, rawConversations]);
 
-    const renderGlobalSection = React.useCallback(({ item: section }: { item: any }) => (
-        <GlobalSearchSection
-            section={section}
-            searchQuery={searchQuery}
-            styles={styles}
-            onPress={handleGlobalResultPress}
-        />
-    ), [handleGlobalResultPress, searchQuery]);
+    const renderGlobalSection = React.useCallback(({ item: section }: { item: SearchSection }) => (
+        <GlobalSearchSection section={section} searchQuery={debouncedSearchQuery} onPress={handleGlobalResultPress} />
+    ), [debouncedSearchQuery, handleGlobalResultPress]);
 
     const renderItem = React.useCallback(({ item, index }: { item: any; index?: number }) => {
         const entering = index !== undefined && index < ANIMATED_ROWS
@@ -391,7 +383,6 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const connection = useConnection(isFocused);
     const day = figures && dayChip(figures);
     const openVorian = React.useCallback(() => navigation.navigate('PingAI', { surface: publicPingSurface(), startWith: 'voice' }), [navigation]);
-    const openDay = React.useCallback(() => (navigation as any).navigate('Hoy'), [navigation]);
     // Archivados reads as its own page, so the phone's back button leaves it.
     React.useEffect(() => {
         if (!showingArchived || !isFocused) return;
@@ -480,16 +471,29 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
                         data={globalSections}
                         onScroll={onScroll}
                         scrollEventThrottle={16}
-                        keyExtractor={item => item.title}
+                        keyExtractor={item => item.key}
                         renderItem={renderGlobalSection}
                         initialNumToRender={6}
                         maxToRenderPerBatch={8}
                         windowSize={8}
                         keyboardShouldPersistTaps="handled"
                         contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: listPaddingBottom }}
-                        ListEmptyComponent={() => (
+                        ListHeaderComponent={(
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.filterBar}>
+                                {SEARCH_FILTERS.map(({ key, label }) => (
+                                    <FilterChip key={key} label={label} active={searchFilter === key} onPress={() => setSearchFilter(key)} />
+                                ))}
+                            </ScrollView>
+                        )}
+                        ListEmptyComponent={(
                             <View style={styles.empty}>
-                                {isSearchingGlobal ? <ActivityIndicator color={colors.accent} /> : (
+                                {searchFailed ? (
+                                    <>
+                                        <Ionicons name="cloud-offline-outline" size={52} color={colors.textFaint} />
+                                        <Text style={styles.emptyTitle}>No se pudo buscar</Text>
+                                        <View style={styles.emptyActions}><AccentButton label="Reintentar" onPress={() => void searchAgain()} /></View>
+                                    </>
+                                ) : isSearchingGlobal ? <ActivityIndicator color={colors.accent} /> : (
                                     <>
                                         <Ionicons name="search-outline" size={52} color={colors.textFaint} />
                                         <Text style={styles.emptyTitle}>Sin resultados</Text>
@@ -743,15 +747,4 @@ const styles = themed(() => StyleSheet.create({
     profileViewerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', alignItems: 'center', justifyContent: 'center', padding: space.xl },
     profileViewerImage: { width: '100%', height: '82%' },
     profileViewerClose: { position: 'absolute', right: space.xl },
-    // Global search results, rendered by GlobalSearchSection.
-    sectionContainer: { marginTop: space.lg },
-    sectionTitle: { ...type.overline, marginHorizontal: space.xl, marginBottom: space.sm },
-    resultCard: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xl, paddingVertical: space.md },
-    resultIcon: { marginRight: 14 },
-    resultIconInner: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentTint },
-    resultAvatar: { width: 38, height: 38, borderRadius: 19 },
-    resultInfo: { flex: 1, marginRight: space.md },
-    resultText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
-    resultTextHighlight: { fontFamily: fonts.extrabold, color: colors.accentBright },
-    resultSubtext: { fontFamily: fonts.regular, fontSize: 12, color: colors.textFaint, marginTop: 2 },
 }));

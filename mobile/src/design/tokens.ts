@@ -67,6 +67,10 @@ export const night = {
     successTint: 'rgba(74,222,128,0.16)',
     // Dims the screen behind a sheet or menu.
     scrim: 'rgba(6,12,38,0.52)',
+    // What a search found, and the one being looked at.
+    found: 'rgba(255,209,102,0.40)',
+    foundNow: '#FFD166',
+    foundInk: '#1B1A10',
     // Provider logos keep their own colors.
     brandGoogle: '#4285F4',
     brandMicrosoft: '#00A4EF',
@@ -137,6 +141,9 @@ export const day: Palette = {
     success: '#0D5528',
     successTint: 'rgba(21,128,61,0.13)',
     scrim: 'rgba(20,32,56,0.42)',
+    found: 'rgba(255,196,61,0.48)',
+    foundNow: '#FFD166',
+    foundInk: '#1B1A10',
     brandGoogle: '#4285F4',
     brandMicrosoft: '#00A4EF',
 

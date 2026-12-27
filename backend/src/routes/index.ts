@@ -219,6 +219,7 @@ router.post(
 
 router.get('/conversations', requireAuth, conversationController.list);
 router.get('/conversations/:id/messages', requireAuth, conversationController.getMessages);
+router.get('/conversations/:id/search', requireAuth, searchController.searchConversation);
 router.get('/conversations/:id/agent-turns', requireAuth, agentConversationTurnController.list);
 router.delete('/conversations/:id/agent-turns', requireAuth, agentConversationTurnController.clear);
 router.get('/memory/facts', requireAuth, memoryFactsController.list);

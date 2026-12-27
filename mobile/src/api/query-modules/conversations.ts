@@ -203,8 +203,9 @@ export const useConversationMessages = (conversationId: string, scrollToMessageI
         queryFn: async ({ pageParam }) => {
             const url = `/conversations/${conversationId}/messages`;
             const params = new URLSearchParams();
-            if (scrollToMessageId) params.append('scrollToMessageId', scrollToMessageId);
+            // The window around a message, then what is older than it.
             if (pageParam) params.append('before', pageParam as string);
+            else if (scrollToMessageId) params.append('scrollToMessageId', scrollToMessageId);
             const queryString = params.toString();
             return apiClient.get(url + (queryString ? `?${queryString}` : ''));
         },
@@ -214,6 +215,9 @@ export const useConversationMessages = (conversationId: string, scrollToMessageI
             return lastPage.messages[lastPage.messages.length - 1].created_at;
         },
         enabled: !!conversationId,
+        // Going to another part of the same chat keeps this one on screen meanwhile.
+        placeholderData: (previous: any, previousQuery) =>
+            previousQuery?.queryKey[1] === conversationId && previous?.pages[0]?.targetFound !== false ? previous : undefined,
         staleTime: 5_000,
         refetchOnMount: true,
         refetchOnReconnect: 'always',

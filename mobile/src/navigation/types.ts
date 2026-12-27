@@ -11,6 +11,8 @@ export type ChatRouteParams = {
     groupMetadata?: any | null;
     mode?: 'chat' | 'operation';
     scrollToMessageId?: string;
+    /** Opens the chat's search; a new value each time. */
+    searchAt?: number;
     commitmentId?: string;
     commitmentTitle?: string;
 };
