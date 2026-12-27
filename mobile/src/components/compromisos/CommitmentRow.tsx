@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActionSheetIOS, Platform, Modal, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { format, isToday, isTomorrow } from 'date-fns';
-import { es } from 'date-fns/locale';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { format } from 'date-fns/format';
+import { isToday } from 'date-fns/isToday';
+import { isTomorrow } from 'date-fns/isTomorrow';
+import { es } from 'date-fns/locale/es';
 import { useNavigation } from '@react-navigation/native';
 import { normalizeCommitmentStatus } from '../../utils/commitmentStatus';
 import { resolveConversationId, canViewOriginConversation, isCommitmentOverdue } from '../../utils/commitmentDisplay';

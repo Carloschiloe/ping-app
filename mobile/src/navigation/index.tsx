@@ -20,28 +20,34 @@ import { setLookBusyCheck, settleLook, useLook } from '../design/lookChoice';
 import { PingOrb } from '../design/PingOrb';
 import { colors, currentLook, themed } from '../design/tokens';
 
-import AuthScreen from '../screens/AuthScreen';
-import PasswordRecoveryScreen from '../screens/PasswordRecoveryScreen';
-import CompleteProfileScreen from '../screens/CompleteProfileScreen';
 import ConversationsScreen from '../screens/ConversationsScreen';
 import ChatScreen from '../screens/ChatScreen';
-import TaskHistoryScreen from '../screens/TaskHistoryScreen';
-import NewChatScreen from '../screens/NewChatScreen';
-import NewGroupScreen from '../screens/NewGroupScreen';
-import ChatInfoScreen from '../screens/ChatInfoScreen';
-import SharedContentScreen from '../screens/SharedContentScreen';
-import SharedVisualContentScreen from '../screens/SharedVisualContentScreen';
-import AddParticipantsScreen from '../screens/AddParticipantsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import SettingsScreen from '../screens/SettingsScreen';
-import AgentPreviewScreen from '../screens/AgentPreviewScreen';
 import HoyScreen from '../screens/HoyScreen';
 import WelcomeScreen from '../screens/WelcomeScreen';
 import { hasSeenWelcome, markWelcomeSeen } from '../utils/welcome';
 import { loadAppSoundsPreference } from '../utils/appSounds';
-import CallScreen from '../screens/CallScreen';
-import IncomingCallScreen from '../screens/IncomingCallScreen';
-import DrivingScreen from '../screens/DrivingScreen';
+
+// Read the first time they are opened: opening the app only pays for its first screen.
+/* eslint-disable @typescript-eslint/no-require-imports */
+const screens = {
+    TaskHistoryScreen: () => (require('../screens/TaskHistoryScreen') as typeof import('../screens/TaskHistoryScreen')).default,
+    NewChatScreen: () => (require('../screens/NewChatScreen') as typeof import('../screens/NewChatScreen')).default,
+    NewGroupScreen: () => (require('../screens/NewGroupScreen') as typeof import('../screens/NewGroupScreen')).default,
+    ChatInfoScreen: () => (require('../screens/ChatInfoScreen') as typeof import('../screens/ChatInfoScreen')).default,
+    SharedContentScreen: () => (require('../screens/SharedContentScreen') as typeof import('../screens/SharedContentScreen')).default,
+    SharedVisualContentScreen: () => (require('../screens/SharedVisualContentScreen') as typeof import('../screens/SharedVisualContentScreen')).default,
+    AddParticipantsScreen: () => (require('../screens/AddParticipantsScreen') as typeof import('../screens/AddParticipantsScreen')).default,
+    AgentPreviewScreen: () => (require('../screens/AgentPreviewScreen') as typeof import('../screens/AgentPreviewScreen')).default,
+    CallScreen: () => (require('../screens/CallScreen') as typeof import('../screens/CallScreen')).default,
+    IncomingCallScreen: () => (require('../screens/IncomingCallScreen') as typeof import('../screens/IncomingCallScreen')).default,
+    DrivingScreen: () => (require('../screens/DrivingScreen') as typeof import('../screens/DrivingScreen')).default,
+    PasswordRecoveryScreen: () => (require('../screens/PasswordRecoveryScreen') as typeof import('../screens/PasswordRecoveryScreen')).default,
+    CompleteProfileScreen: () => (require('../screens/CompleteProfileScreen') as typeof import('../screens/CompleteProfileScreen')).default,
+    AuthScreen: () => (require('../screens/AuthScreen') as typeof import('../screens/AuthScreen')).default,
+};
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const ConversationsStackNav = createNativeStackNavigator<ConversationsStackParamList>();
@@ -80,42 +86,42 @@ const ConversationsStack = () => {
         />
         <ConversationsStackNav.Screen
             name="TaskHistory"
-            component={TaskHistoryScreen}
+            getComponent={screens.TaskHistoryScreen}
             options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
         />
         <ConversationsStackNav.Screen
             name="NewChat"
-            component={NewChatScreen}
+            getComponent={screens.NewChatScreen}
             options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
         />
         <ConversationsStackNav.Screen
             name="NewGroup"
-            component={NewGroupScreen}
+            getComponent={screens.NewGroupScreen}
             options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
         />
         <ConversationsStackNav.Screen
             name="ChatInfo"
-            component={ChatInfoScreen}
+            getComponent={screens.ChatInfoScreen}
             options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
         />
         <ConversationsStackNav.Screen
             name="SharedContent"
-            component={SharedContentScreen}
+            getComponent={screens.SharedContentScreen}
             options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
         />
         <ConversationsStackNav.Screen
             name="SharedVisualContent"
-            component={SharedVisualContentScreen}
+            getComponent={screens.SharedVisualContentScreen}
             options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
         />
         <ConversationsStackNav.Screen
             name="AddParticipants"
-            component={AddParticipantsScreen}
+            getComponent={screens.AddParticipantsScreen}
             options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
         />
         <ConversationsStackNav.Screen
             name="PingAI"
-            component={AgentPreviewScreen}
+            getComponent={screens.AgentPreviewScreen}
             options={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}
         />
     </ConversationsStackNav.Navigator>
@@ -218,7 +224,7 @@ export const AppNavigator = () => {
             {signedIn && welcomeSeen && <PushNotificationHandler />}
             <RootStack.Navigator screenOptions={{ headerShown: false }}>
                 {passwordRecoveryPending ? (
-                    <RootStack.Screen name="PasswordRecovery" component={PasswordRecoveryScreen} />
+                    <RootStack.Screen name="PasswordRecovery" getComponent={screens.PasswordRecoveryScreen} />
                 ) : session && profileComplete && !welcomeSeen ? (
                     <RootStack.Screen name="Welcome">
                         {() => <WelcomeScreen firstName={profile?.full_name?.split(' ')[0]} onDone={finishWelcome} />}
@@ -226,24 +232,24 @@ export const AppNavigator = () => {
                 ) : session && profileComplete ? (
                     <RootStack.Screen name="Main" component={MainTabs} />
                 ) : session ? (
-                    <RootStack.Screen name="CompleteProfile" component={CompleteProfileScreen} />
+                    <RootStack.Screen name="CompleteProfile" getComponent={screens.CompleteProfileScreen} />
                 ) : (
-                    <RootStack.Screen name="Auth" component={AuthScreen} />
+                    <RootStack.Screen name="Auth" getComponent={screens.AuthScreen} />
                 )}
                 {/* Always registered so navigationRef can reach them from root */}
                 <RootStack.Screen
                     name="IncomingCall"
-                    component={IncomingCallScreen}
+                    getComponent={screens.IncomingCallScreen}
                     options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
                 />
                 <RootStack.Screen
                     name="Driving"
-                    component={DrivingScreen}
+                    getComponent={screens.DrivingScreen}
                     options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
                 />
                 <RootStack.Screen
                     name="Call"
-                    component={CallScreen}
+                    getComponent={screens.CallScreen}
                     options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
                 />
             </RootStack.Navigator>

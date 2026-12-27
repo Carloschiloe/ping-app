@@ -1,7 +1,8 @@
 // Funciones puras compartidas por GroupTaskCard.tsx e InsightsScreen.tsx
 // para no duplicar (ni desincronizar) la logica de derivacion visual del
 // dominio de commitments V2.
-import { isSameDay, startOfDay } from 'date-fns';
+import { isSameDay } from 'date-fns/isSameDay';
+import { startOfDay } from 'date-fns/startOfDay';
 import { normalizeCommitmentStatus } from './commitmentStatus';
 
 export interface MinimalContact {

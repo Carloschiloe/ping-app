@@ -5,7 +5,7 @@ vi.mock('../src/design/ConfirmDialog', () => ({ notify }));
 vi.mock('../src/api/queries', () => ({ useAccess: () => ({ data: undefined }) }));
 vi.mock('../src/design/Glass', () => ({ Glass: () => null }));
 vi.mock('../src/design/typography', () => ({ fonts: {} }));
-vi.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+vi.mock('@expo/vector-icons/Ionicons', () => ({ default: () => null }));
 vi.mock('react-native', () => ({ StyleSheet: { create: (s: unknown) => s }, Text: () => null, TouchableOpacity: () => null, View: () => null }));
 
 import { trialBannerText } from '../src/components/hoy/TrialBanner';

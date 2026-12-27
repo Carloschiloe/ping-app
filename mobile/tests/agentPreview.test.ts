@@ -393,7 +393,7 @@ describe('Ping Core entrypoint: el acceso normal usa Agent Core y legacy queda a
     });
 
     it('la ruta PingAI principal monta Agent Core y la ruta legacy ya no existe', () => {
-        expect(navigationSource).toMatch(/name="PingAI"[\s\S]*component=\{AgentPreviewScreen\}/);
+        expect(navigationSource).toMatch(/name="PingAI"[\s\S]*getComponent=\{screens\.AgentPreviewScreen\}/);
         expect(navigationSource).not.toContain('PingAIClassic');
         expect(navigationSource).not.toContain('PingAIScreen');
         expect(navigationSource).not.toContain('name="AgentPreview"');

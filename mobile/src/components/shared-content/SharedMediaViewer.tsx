@@ -11,7 +11,7 @@ import {
     View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { PinchGestureHandler, State } from 'react-native-gesture-handler';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type { SharedContentItem } from '../../types/sharedContent';

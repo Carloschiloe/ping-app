@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { CachedImage } from '../design/CachedImage';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors } from '../design/tokens';
 
 const HighlightText = ({ text, highlight, style, numberOfLines, highlightStyle }: any) => {

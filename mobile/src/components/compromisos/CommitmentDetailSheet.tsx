@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, Modal, TouchableOpacity, StyleSheet, ScrollView, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { format, isSameYear } from 'date-fns';
-import { es } from 'date-fns/locale';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { format } from 'date-fns/format';
+import { isSameYear } from 'date-fns/isSameYear';
+import { es } from 'date-fns/locale/es';
 import { normalizeCommitmentStatus } from '../../utils/commitmentStatus';
 import { resolveConversationId, canViewOriginConversation, getWaitingLabel, isProposalDatePassed, getStatusLabel, isCommitmentOverdue } from '../../utils/commitmentDisplay';
 import { getCommitmentPrimaryAction } from '../../utils/commitmentPrimaryAction';

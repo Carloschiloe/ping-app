@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { format } from 'date-fns/format';
+import { es } from 'date-fns/locale/es';
 import { normalizeCommitmentStatus } from './commitmentStatus';
 import { isCommitmentOverdue, isProposalDatePassed } from './commitmentDisplay';
 import { getProposalParticipationState } from './agreement';

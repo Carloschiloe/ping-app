@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { showPlanRequired } from '../utils/planGate';
 
@@ -73,7 +74,10 @@ function parseRetryAfterSeconds(response: Response): number | undefined {
 }
 
 export const getAuthHeaders = async (expectedUserId?: string) => {
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session }, error } = await supabase.auth.getSession();
+    // Without internet the session cannot be renewed. That is a lost
+    // connection, not another account, so what was being sent is tried again.
+    if (!session && error && isAuthRetryableFetchError(error)) throw new Error('Network request failed');
     if (expectedUserId !== undefined && (!expectedUserId || session?.user?.id !== expectedUserId)) {
         throw new ApiError('La cuenta activa cambió. Se canceló la solicitud.', 409, false, 'ACCOUNT_CHANGED');
     }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { format } from 'date-fns/format';
+import { es } from 'date-fns/locale/es';
 import { normalizeCommitmentStatus } from '../../utils/commitmentStatus';
 import { isCommitmentOverdue, isProposalDatePassed } from '../../utils/commitmentDisplay';
 import { colors, themed } from '../../design/tokens';

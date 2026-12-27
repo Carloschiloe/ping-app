@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { CachedImage } from '../design/CachedImage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { GlassBackdrop } from '../design/Glass';
 import { avatarGradient } from '../design/ScreenHeader';
 import { night as colors, nightGradients as gradients, radius, space } from '../design/tokens';

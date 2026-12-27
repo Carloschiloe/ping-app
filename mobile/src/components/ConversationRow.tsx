@@ -9,7 +9,7 @@ import { CachedImage } from '../design/CachedImage';
 // same manager Swipeable uses, removing the dual-system race entirely.
 import { Pressable } from 'react-native-gesture-handler';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { deriveIsGroup, deriveIsSelf } from '../utils/conversationCompat';
 import { resolveMessageMetadata } from '../utils/messageCompat';
