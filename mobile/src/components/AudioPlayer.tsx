@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { getAudioMessagePalette } from '../utils/messagePresentation';
 import { shouldRestartAudioPlayback } from '../utils/audioPlayback';
 import { formatRecordingDuration } from '../utils/audioRecording';

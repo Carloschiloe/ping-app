@@ -7,7 +7,7 @@ import { QueryClientProvider, focusManager, onlineManager, useQueryClient } from
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Text, StyleSheet, AppState, AppStateStatus, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import LockScreen from './src/components/LockScreen';
 import NetInfo from '@react-native-community/netinfo';
@@ -165,7 +165,8 @@ const AppContent = () => {
     const { user } = useAuth();
     const look = useLook();
     usePersistedChats(user?.id);
-    const [isLocked, setIsLocked] = useState(false);
+    // null until it is known: the chats are never shown before their lock.
+    const [isLocked, setIsLocked] = useState<boolean | null>(null);
     const appState = useRef(AppState.currentState);
 
     useEffect(() => {
@@ -210,14 +211,15 @@ const AppContent = () => {
         };
 
         // Check on initial load
-        AsyncStorage.getItem('ping_biometric_lock').then(val => {
-            if (val === 'true') setIsLocked(true);
-        });
+        AsyncStorage.getItem('ping_biometric_lock')
+            .then(val => setIsLocked(locked => locked ?? val === 'true'))
+            .catch(() => setIsLocked(locked => locked ?? false));
 
         const subscription = AppState.addEventListener('change', checkBiometricPreference);
         return () => subscription.remove();
     }, [appQueryClient]);
 
+    if (isLocked === null) return null;
     return (
         <>
             <BackendBanner />

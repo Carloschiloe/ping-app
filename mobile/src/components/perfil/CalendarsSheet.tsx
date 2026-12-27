@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView, ActivityIndicator, Switch, Alert } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // SDK 57: la API funcional clásica (getCalendarsAsync/EntityTypes/Calendar
 // type) se movió al subpath /legacy -- el import raíz ahora expone la

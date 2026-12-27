@@ -1,6 +1,6 @@
 import { Alert } from 'react-native';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { format } from 'date-fns/format';
+import { es } from 'date-fns/locale/es';
 import {
     useResolveCommitment, useCancelCommitment, useReopenCommitment,
     useUpdateCommitment, useScheduleFollowUp,

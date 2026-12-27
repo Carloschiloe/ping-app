@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { CachedImage } from '../design/CachedImage';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import {
@@ -60,7 +60,7 @@ import { ForwardMessagesModal } from '../components/ForwardMessagesModal';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
-import { format } from 'date-fns';
+import { format } from 'date-fns/format';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatCompositeNavigationProp, ChatScreenProps } from '../navigation/types';
 import { useChatOperation } from '../hooks/useChatOperation';
@@ -1108,8 +1108,9 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                                 renderItem={renderMessage}
                                 onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
                                 onEndReachedThreshold={0.3}
-                                initialNumToRender={20}
-                                maxToRenderPerBatch={12}
+                                // A screenful; the rest comes right after, already out of sight.
+                                initialNumToRender={12}
+                                maxToRenderPerBatch={8}
                                 windowSize={10}
                                 removeClippedSubviews={Platform.OS === 'android'}
                                 keyboardShouldPersistTaps="handled"

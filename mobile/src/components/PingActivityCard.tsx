@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAgentConversationTurns } from '../api/query-modules/agent';
 import { Glass } from '../design/Glass';
 import { colors, radius, space, themed } from '../design/tokens';

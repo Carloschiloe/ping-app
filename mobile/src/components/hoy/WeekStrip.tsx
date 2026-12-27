@@ -1,8 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { addMonths, addWeeks, format, isSameDay, isSameMonth } from 'date-fns';
-import { es } from 'date-fns/locale';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { addMonths } from 'date-fns/addMonths';
+import { addWeeks } from 'date-fns/addWeeks';
+import { format } from 'date-fns/format';
+import { isSameDay } from 'date-fns/isSameDay';
+import { isSameMonth } from 'date-fns/isSameMonth';
+import { es } from 'date-fns/locale/es';
 import { dayKey, monthGrid, weekDays, type DayMark } from '../../utils/calendarDays';
 import { colors } from '../../design/tokens';
 import { fonts } from '../../design/typography';

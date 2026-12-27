@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { format } from 'date-fns/format';
+import { es } from 'date-fns/locale/es';
 import { colors, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import {

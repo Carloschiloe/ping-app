@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useConversations, useDeleteMessage, useSharedContent } from '../api/queries';
 import type { SharedContentScreenProps } from '../navigation/types';
 import type { SharedContentItem } from '../types/sharedContent';

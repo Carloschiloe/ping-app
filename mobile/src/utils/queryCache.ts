@@ -72,12 +72,22 @@ export function usePersistedChats(userId?: string | null) {
         let timer: ReturnType<typeof setTimeout> | null = null;
         let unsubscribe: (() => void) | null = null;
 
+        // What was already saved, by query. Asking again and hearing the same
+        // answer is most of what happens, and it writes nothing.
+        const saved = new Map<string, unknown>();
+        const isNew = (query: Pick<Query, 'queryHash' | 'state'>) => {
+            if (saved.get(query.queryHash) === query.state.data) return false;
+            saved.set(query.queryHash, query.state.data);
+            return true;
+        };
+
         const save = () => {
             timer = null;
             const state = trimCacheState(dehydrate(queryClient, { shouldDehydrateQuery: isPersistableQuery }));
             AsyncStorage.setItem(key, JSON.stringify(state)).catch(() => undefined);
         };
 
+        const readAt = Date.now();
         AsyncStorage.getItem(key)
             .then((raw) => {
                 // Newer data already fetched is never replaced by the saved copy.
@@ -86,9 +96,10 @@ export function usePersistedChats(userId?: string | null) {
             .catch(() => undefined)
             .finally(() => {
                 if (!active) return;
+                queryClient.getQueryCache().getAll().forEach((query) => { if (query.state.dataUpdatedAt <= readAt) isNew(query); });
                 // Saving starts after the saved copy is read, so it is never overwritten by a partial one.
                 unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-                    if (event.type !== 'updated' || event.action.type !== 'success' || !isPersistableQuery(event.query)) return;
+                    if (event.type !== 'updated' || event.action.type !== 'success' || !isPersistableQuery(event.query) || !isNew(event.query)) return;
                     if (!timer) timer = setTimeout(save, SAVE_DELAY_MS);
                 });
             });

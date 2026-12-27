@@ -1,4 +1,5 @@
-import { isSameDay, startOfDay } from 'date-fns';
+import { isSameDay } from 'date-fns/isSameDay';
+import { startOfDay } from 'date-fns/startOfDay';
 import { isCommitmentOverdue } from './commitmentDisplay';
 import { getCommitmentPrimaryAction, isActorRelevantCommitmentItem } from './commitmentPrimaryAction';
 import { normalizeCommitmentStatus } from './commitmentStatus';

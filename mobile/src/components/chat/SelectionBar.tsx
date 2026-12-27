@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { BackHandler, StyleSheet, Text, TouchableOpacity } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glass } from '../../design/Glass';
 import { colors, space, themed } from '../../design/tokens';

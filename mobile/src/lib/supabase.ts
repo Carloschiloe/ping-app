@@ -22,9 +22,14 @@ if ((!process.env.EXPO_PUBLIC_SUPABASE_URL || !process.env.EXPO_PUBLIC_SUPABASE_
     throw new Error('Supabase environment variables are required in production');
 }
 
+// Where the session is kept on this phone. The library's own name for it,
+// written out because savedAccount.ts reads it too.
+export const SESSION_KEY = `sb-${new URL(supabaseUrl.startsWith('http') ? supabaseUrl : 'http://localhost').hostname.split('.')[0]}-auth-token`;
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
         storage: ExpoSecureStoreAdapter as any,
+        storageKey: SESSION_KEY,
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,

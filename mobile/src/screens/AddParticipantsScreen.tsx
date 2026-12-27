@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useUserSearch, useConversations, useAddGroupParticipants } from '../api/queries';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAuth } from '../context/AuthContext';
 import type { AddParticipantsScreenProps } from '../navigation/types';
 import { colors, gradients, radius, space, themed } from '../design/tokens';

@@ -3,11 +3,11 @@ import {
     View, Text, Modal, TouchableOpacity, StyleSheet, Pressable, TextInput,
     KeyboardAvoidingView, Platform, ActivityIndicator, BackHandler,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VorianClock } from '../../design/VorianClock';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { format } from 'date-fns/format';
+import { es } from 'date-fns/locale/es';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, gradients, radius, space, themed } from '../../design/tokens';
 import { fonts } from '../../design/typography';

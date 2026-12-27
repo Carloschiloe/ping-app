@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, radius, space, night as nightColors, themed, type Palette } from '../../design/tokens';
 import { fonts } from '../../design/typography';
 import { isCommitmentOverdue } from '../../utils/commitmentDisplay';

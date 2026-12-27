@@ -1,5 +1,8 @@
-import { differenceInCalendarDays, format, isSameDay, isSameYear } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
+import { format } from 'date-fns/format';
+import { isSameDay } from 'date-fns/isSameDay';
+import { isSameYear } from 'date-fns/isSameYear';
+import { es } from 'date-fns/locale/es';
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

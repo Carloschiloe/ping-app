@@ -13,9 +13,9 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { format } from 'date-fns/format';
+import { es } from 'date-fns/locale/es';
 import { normalizeCommitmentStatus } from '../utils/commitmentStatus';
 import { useAuth } from '../context/AuthContext';
 import { getAgreementParticipantName, getAgreementResponseLabel } from '../utils/agreement';

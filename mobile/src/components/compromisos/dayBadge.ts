@@ -1,5 +1,10 @@
-import { format, isToday, isTomorrow, isYesterday, isSameYear, differenceInCalendarDays } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { format } from 'date-fns/format';
+import { isToday } from 'date-fns/isToday';
+import { isTomorrow } from 'date-fns/isTomorrow';
+import { isYesterday } from 'date-fns/isYesterday';
+import { isSameYear } from 'date-fns/isSameYear';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
+import { es } from 'date-fns/locale/es';
 
 // The day badge on the left of every row: when it is due, readable without
 // looking at the section title above it.

@@ -1,6 +1,11 @@
-import {
-    addDays, endOfMonth, endOfWeek, format, isBefore, startOfDay, startOfMonth, startOfWeek,
-} from 'date-fns';
+import { addDays } from 'date-fns/addDays';
+import { endOfMonth } from 'date-fns/endOfMonth';
+import { endOfWeek } from 'date-fns/endOfWeek';
+import { format } from 'date-fns/format';
+import { isBefore } from 'date-fns/isBefore';
+import { startOfDay } from 'date-fns/startOfDay';
+import { startOfMonth } from 'date-fns/startOfMonth';
+import { startOfWeek } from 'date-fns/startOfWeek';
 
 // Calendar helpers for the Hoy week strip and month view. A day carries a
 // mark when something is due on it; "overdue" wins over "pending" so a late

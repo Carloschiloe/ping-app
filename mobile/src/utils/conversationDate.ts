@@ -1,5 +1,6 @@
-import { differenceInCalendarDays, format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
+import { format } from 'date-fns/format';
+import { es } from 'date-fns/locale/es';
 
 // When a chat last moved, as people say it: "14:05", "Ayer", "Lunes", "14 dic".
 export function conversationDate(iso: string, now: Date = new Date()): string {

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Session, User } from '@supabase/supabase-js';
+import { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import * as Localization from 'expo-localization';
 import * as Linking from 'expo-linking';
@@ -10,6 +10,7 @@ import { getDeviceTimeZone } from '../utils/timeZone';
 import { stopBriefingAlarm } from '../utils/briefingAlarm';
 import { sayHello } from '../utils/appTelemetry';
 import { setDrivingAccount } from '../utils/drivingAccount';
+import { forgetSavedProfile, readSavedAccount, readSavedSession, saveProfile } from '../utils/savedAccount';
 
 type AuthConfig = {
     session: Session | null;
@@ -31,6 +32,10 @@ export type AuthProfile = {
     phone: string | null;
     timezone?: string | null;
 };
+
+// Read while the letters and the look load, so it is ready by the first screen.
+// Used once: if the app is drawn again later, whoever was here may have left.
+let earlyAccount: ReturnType<typeof readSavedAccount> | null = readSavedAccount();
 
 const AuthContext = createContext<AuthConfig>({
     session: null,
@@ -93,7 +98,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         profileRetryRef.current.attempt = 0;
 
         const nextProfile = (data || null) as AuthProfile | null;
-        setProfile(nextProfile);
+        setProfile((shown) => (JSON.stringify(shown) === JSON.stringify(nextProfile) ? shown : nextProfile));
+        saveProfile(userId, nextProfile);
         setProfileComplete(!!nextProfile?.full_name?.trim());
         return nextProfile;
     }, []);
@@ -190,8 +196,31 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         let receivedAuthEvent = false;
         let disposed = false;
 
+        // Who was here last time opens at once, without waiting for the internet:
+        // the session is renewed and the profile read again behind the screen.
+        const savedAccount = earlyAccount ?? readSavedAccount();
+        earlyAccount = null;
+        void savedAccount.then((saved) => {
+            if (disposed || receivedAuthEvent || activeProfileId.current || !saved) return;
+            activeProfileId.current = saved.session.user.id;
+            setDrivingAccount(saved.session.user.id);
+            setSession(saved.session);
+            setUser(saved.session.user);
+            setProfile(saved.profile);
+            setProfileComplete(true);
+            setInitialized(true);
+        });
+
+        // No answer about the session is not the same as having none: without
+        // internet it cannot be renewed, but it is still on this phone.
+        const onlyUnreachable = async (session: Session | null) => {
+            const shown = activeProfileId.current;
+            if (session || !shown) return false;
+            return (await readSavedSession())?.user.id === shown && activeProfileId.current === shown;
+        };
+
         supabase.auth.getSession().then(async ({ data: { session } }) => {
-            if (disposed) return;
+            if (disposed || await onlyUnreachable(session) || disposed) return;
             if (receivedAuthEvent) {
                 setInitialized(true);
                 return;
@@ -217,9 +246,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            if (event === 'INITIAL_SESSION' && !session && activeProfileId.current) {
+                void onlyUnreachable(session).then((keep) => { if (!keep && !disposed && !receivedAuthEvent) onAuthChange(event, session); });
+                return;
+            }
+            onAuthChange(event, session);
+        });
+
+        function onAuthChange(event: AuthChangeEvent, session: Session | null) {
             const nextUserId = session?.user?.id || null;
             receivedAuthEvent = true;
             setDrivingAccount(event === 'SIGNED_OUT' ? null : nextUserId);
+            if (event === 'SIGNED_OUT' && activeProfileId.current) forgetSavedProfile(activeProfileId.current);
             if (event === 'SIGNED_OUT' || activeProfileId.current !== nextUserId) {
                 clearPrivateFileReadCache();
                 cancelProfileRetry();
@@ -249,7 +287,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 setProfile(null);
                 setProfileComplete(null);
             }
-        });
+        }
 
         return () => {
             disposed = true;
