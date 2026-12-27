@@ -121,6 +121,13 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
         else navigation.navigate('SharedContent', { ...commonRoute, category });
     };
 
+    const searchHere = () => navigation.popTo('Chat', {
+        conversationId, otherUser, isSelf, isGroup, groupMetadata, mode: route.params.mode, searchAt: Date.now(),
+    }, { merge: true });
+    const call = (kind: 'voice' | 'video') => navigation.getParent<any>()?.navigate('Call', {
+        conversationId, otherUser, isGroup: !!isGroup, groupName: isGroup ? name : undefined, type: kind,
+    });
+
     const handlePickGroupImage = async () => {
         if (!isAdmin) return;
         const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.5 });
@@ -245,6 +252,12 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
                     </Glass>
                 </View>
 
+                <View style={styles.actions}>
+                    {!isSelf && <InfoAction icon="call-outline" label="Llamar" onPress={() => call('voice')} />}
+                    {!isSelf && <InfoAction icon="videocam-outline" label="Video" onPress={() => call('video')} />}
+                    <InfoAction icon="search" label="Buscar" onPress={searchHere} />
+                </View>
+
                 {/* Grouped cards, like Perfil: the rows say what they are. */}
                 <View style={styles.card}>
                     <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} tint={colors.glassTintLight} />
@@ -324,6 +337,16 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
     );
 }
 
+function InfoAction({ icon, label, onPress }: { icon: 'call-outline' | 'videocam-outline' | 'search'; label: string; onPress: () => void }) {
+    return (
+        <TouchableOpacity onPress={onPress} style={styles.action} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={label === 'Buscar' ? 'Buscar en este chat' : label}>
+            <Glass style={[StyleSheet.absoluteFill, styles.cardGlass]} tint={colors.glassTintLight} />
+            <Ionicons name={icon} size={22} color={colors.accentBright} />
+            <Text style={styles.actionText}>{label}</Text>
+        </TouchableOpacity>
+    );
+}
+
 const AVATAR = 92;
 
 const styles = themed(() => StyleSheet.create({
@@ -383,6 +406,9 @@ const styles = themed(() => StyleSheet.create({
         overflow: 'hidden',
     },
     compactActionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.onAccent },
+    actions: { flexDirection: 'row', gap: space.sm + 2, marginTop: space.md, marginHorizontal: space.lg },
+    action: { flex: 1, height: 68, borderRadius: radius.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 5 },
+    actionText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
     card: { marginTop: space.lg, marginHorizontal: space.lg, borderRadius: radius.lg, overflow: 'hidden' },
     cardGlass: { borderRadius: radius.lg, borderTopColor: colors.glassEdge },
     contentRow: {

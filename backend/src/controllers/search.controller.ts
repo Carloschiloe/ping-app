@@ -10,6 +10,9 @@ import {
     getParticipantProposalIds,
 } from '../utils/commitmentVisibility';
 import { TtlCache } from '../utils/ttlCache';
+import { AppError } from '../utils/AppError';
+import { assertConversationParticipant } from '../utils/authz';
+import { NOT_SYSTEM, anyColumnMatches, contentMatches, foldText, searchPattern } from '../utils/searchPattern';
 
 const searchResponseCache = new TtlCache<{
     messages: any[];
@@ -17,6 +20,9 @@ const searchResponseCache = new TtlCache<{
     profiles: any[];
     conversations: any[];
 }>(3_000, 512);
+const MESSAGE_RESULTS = 60;
+// More than anyone steps through with the arrows.
+const CHAT_RESULTS = 300;
 const searchResponseCacheEnabled = process.env.NODE_ENV !== 'test';
 
 const COMMITMENT_SELECT = `
@@ -34,6 +40,7 @@ const COMMITMENT_SELECT = `
 // contraparte (usuario asignado o contacto externo) y status V2. `meta` no
 // se usa como fuente de busqueda.
 async function searchCommitmentsV2(userId: string, q: string, activeConversationIds: ReadonlySet<string>) {
+    const pattern = searchPattern(q);
     const participantProposalIds = await getParticipantProposalIds(userId);
     const ownershipFilter = buildCommitmentVisibilityFilter(userId, participantProposalIds);
     const resultsById = new Map<string, any>();
@@ -56,7 +63,7 @@ async function searchCommitmentsV2(userId: string, q: string, activeConversation
         .from('commitments')
         .select(COMMITMENT_SELECT)
         .or(ownershipFilter)
-        .or(`title.ilike.%${q}%,description.ilike.%${q}%,expected_result.ilike.%${q}%,next_action.ilike.%${q}%`)
+        .or(anyColumnMatches(['title', 'description', 'expected_result', 'next_action'], pattern))
         .limit(20);
     addAll(byText);
 
@@ -65,7 +72,7 @@ async function searchCommitmentsV2(userId: string, q: string, activeConversation
         .from('contacts')
         .select('id')
         .eq('owner_user_id', userId)
-        .or(`display_name.ilike.%${q}%,phone.ilike.%${q}%,email.ilike.%${q}%`)
+        .or(anyColumnMatches(['display_name', 'phone', 'email'], pattern))
         .limit(20);
     const contactIds = (matchingContacts || []).map((c) => c.id);
     if (contactIds.length > 0) {
@@ -88,10 +95,11 @@ async function searchCommitmentsV2(userId: string, q: string, activeConversation
         .limit(200);
     const ownScope: any[] = ownScopeResult.data || [];
     const qLower = q.toLowerCase();
+    const qFolded = foldText(q);
     for (const row of ownScope) {
         const assignee = row.assignee as { full_name?: string; email?: string } | null;
         const assigneeMatch = assignee && (
-            (assignee.full_name || '').toLowerCase().includes(qLower)
+            foldText(assignee.full_name || '').includes(qFolded)
             || (assignee.email || '').toLowerCase().includes(qLower)
         );
         if (assigneeMatch) addAll([row]);
@@ -105,7 +113,7 @@ async function searchCommitmentsV2(userId: string, q: string, activeConversation
             .select('id')
             .in('id', messageIds)
             .is('deleted_at', null)
-            .ilike('content', `%${q}%`);
+            .filter('content', 'imatch', pattern);
         const matchingMessageIds = new Set((matchingMessages || []).map((m) => m.id));
         for (const row of ownScope || []) {
             if (row.message_id && matchingMessageIds.has(row.message_id)) addAll([row]);
@@ -157,15 +165,12 @@ export const search = async (req: Request, res: Response): Promise<void> => {
         }
 
         const searchTerm = q.trim();
-        if (
-            searchTerm.length < 2
-            || searchTerm.length > 100
-            || !/^[\p{L}\p{N}\s@._+\-]+$/u.test(searchTerm)
-        ) {
-            res.status(400).json({ error: 'Search query contains unsupported characters' });
+        if (searchTerm.length < 2 || searchTerm.length > 100) {
+            res.status(400).json({ error: 'Search query must have between 2 and 100 characters' });
             return;
         }
 
+        const pattern = searchPattern(searchTerm);
         const cacheKey = `${userId}:${searchTerm.toLocaleLowerCase()}`;
         const cached = searchResponseCacheEnabled ? searchResponseCache.get(cacheKey) : undefined;
         if (cached) {
@@ -195,9 +200,10 @@ export const search = async (req: Request, res: Response): Promise<void> => {
             `)
             .in('conversation_id', convIds)
             .is('deleted_at', null)
-            .ilike('content', `%${searchTerm}%`)
+            .filter('content', 'imatch', pattern)
+            .or(NOT_SYSTEM)
             .order('created_at', { ascending: false })
-            .limit(30);
+            .limit(MESSAGE_RESULTS);
 
         if (msgError) throw msgError;
 
@@ -215,7 +221,7 @@ export const search = async (req: Request, res: Response): Promise<void> => {
                 .from('profiles')
                 .select('id, full_name, email, avatar_url')
                 .in('id', sharedProfileIds)
-                .or(`full_name.ilike.%${searchTerm}%,email.ilike.%${searchTerm}%`)
+                .or(anyColumnMatches(['full_name', 'email'], pattern))
                 .limit(20);
             if (profError) throw profError;
             profiles = data || [];
@@ -229,7 +235,7 @@ export const search = async (req: Request, res: Response): Promise<void> => {
             .in('id', convIds)
             .is('deleted_at', null)
             .eq('conversation_type', 'group')
-            .ilike('name', `%${searchTerm}%`)
+            .filter('name', 'imatch', pattern)
             .limit(20);
 
         if (convError) throw convError;
@@ -255,7 +261,7 @@ export const search = async (req: Request, res: Response): Promise<void> => {
         }
 
         const response = {
-            messages: toLegacyMessageListShape(messages),
+            messages: toLegacyMessageListShape((messages || []).filter((message) => contentMatches(message.content, searchTerm))),
             commitments: toLegacyCommitmentListShape(Array.from(commitmentsById.values())),
             profiles,
             conversations: conversationsCompat
@@ -264,5 +270,42 @@ export const search = async (req: Request, res: Response): Promise<void> => {
         res.status(200).json(response);
     } catch (error: any) {
         res.status(500).json({ error: 'Unable to search Vorian' });
+    }
+};
+
+/** Where a word was said in one chat, newest first: only ids, the chat loads the rest. */
+export const searchConversation = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const userId = req.user!.id;
+        const conversationId = req.params.id as string;
+        const term = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+        if (term.length < 2 || term.length > 100) {
+            res.status(400).json({ error: 'Search query must have between 2 and 100 characters' });
+            return;
+        }
+        await assertConversationParticipant(userId, conversationId);
+
+        const { data, error } = await supabaseAdmin
+            .from('messages')
+            .select('id, content, created_at')
+            .eq('conversation_id', conversationId)
+            .is('deleted_at', null)
+            .or(NOT_SYSTEM)
+            .filter('content', 'imatch', searchPattern(term))
+            .order('created_at', { ascending: false })
+            .limit(CHAT_RESULTS + 1);
+        if (error) throw error;
+
+        const rows = data || [];
+        res.status(200).json({
+            results: rows
+                .slice(0, CHAT_RESULTS)
+                .filter((row) => contentMatches(row.content, term))
+                .map((row) => ({ id: row.id, createdAt: row.created_at })),
+            more: rows.length > CHAT_RESULTS,
+        });
+    } catch (error: any) {
+        const statusCode = error instanceof AppError ? error.statusCode : 500;
+        res.status(statusCode).json({ error: statusCode === 500 ? 'Unable to search the conversation' : error.message });
     }
 };

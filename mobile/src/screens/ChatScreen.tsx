@@ -37,6 +37,8 @@ import { useAuth } from '../context/AuthContext';
 import MentionPopup from '../components/MentionPopup';
 import Reanimated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import MessageItemCard from '../components/MessageItem';
+import { ChatSearchField, ChatSearchSteps } from '../components/chat/ChatSearch';
+import { useChatSearch } from '../hooks/useChatSearch';
 import { SelectionBar } from '../components/chat/SelectionBar';
 import { ChatScrollProvider } from '../components/chat/BubbleLight';
 import { LiveActivityBubble } from '../components/LiveActivityBubble';
@@ -121,6 +123,9 @@ function avatarColor(str: string) {
     return gradients.avatar[Math.abs(hash) % gradients.avatar.length][0];
 }
 
+// When to jump again to a message that is being reached.
+const REACH_AT_MS = [60, 250, 500, 800, 1200];
+
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function ChatScreen({ route }: ChatScreenProps) {
@@ -193,6 +198,12 @@ export default function ChatScreen({ route }: ChatScreenProps) {
     const [groupParticipants, setGroupParticipants] = useState<{ id: string; full_name: string; email: string }[]>([]);
     const menuAnim = useRef(new Animated.Value(300)).current;
     const listRef = useRef<FlatList>(null);
+    const reaching = useRef<ReturnType<typeof setTimeout>[]>([]);
+    const stopReaching = React.useCallback(() => {
+        reaching.current.forEach(clearTimeout);
+        reaching.current = [];
+    }, []);
+    useEffect(() => stopReaching, [stopReaching]);
     const swipeableRowRefs = useRef(new Map());
     const chatScroll = useSharedValue(0);
     const chatMoves = useSharedValue(0);
@@ -235,7 +246,9 @@ export default function ChatScreen({ route }: ChatScreenProps) {
     }, [conversationId]);
     useEffect(() => {
         if (!newestMessage?.id) return;
-        if (isFocused && isNewIncomingMessage(newestMessageIdRef.current, newestMessage, user?.id)) {
+        // Coming back from an old part of the chat is not a message arriving.
+        const justSent = Date.now() - new Date(newestMessage.created_at).getTime() < 10 * 60_000;
+        if (isFocused && justSent && isNewIncomingMessage(newestMessageIdRef.current, newestMessage, user?.id)) {
             playAppSound('received');
         }
         newestMessageIdRef.current = newestMessage.id;
@@ -424,16 +437,41 @@ export default function ChatScreen({ route }: ChatScreenProps) {
         setMentionQuery(null);
     };
 
+    const loadedIds = React.useMemo(() => messages.map((message) => message.id as string), [messages]);
+    const loadedIdsRef = useRef(loadedIds);
+    loadedIdsRef.current = loadedIds;
+    // Rows far away have no size yet and the first jump stops short, so it is
+    // repeated while they are measured. Touching the chat ends it.
+    const reachMessage = React.useCallback((messageId: string) => {
+        if (!loadedIdsRef.current.includes(messageId)) return false;
+        stopReaching();
+        reaching.current = REACH_AT_MS.map((ms) => setTimeout(() => {
+            const index = loadedIdsRef.current.indexOf(messageId);
+            if (index !== -1) listRef.current?.scrollToIndex({ index, animated: false, viewPosition: 0.5 });
+        }, ms));
+        return true;
+    }, [stopReaching]);
     const scrollToMessage = React.useCallback((messageId: string) => {
-        const index = messages.findIndex(m => m.id === messageId);
-        if (index !== -1) {
-            setHighlightedMsgId(messageId);
-            setTimeout(() => listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.5 }), 100);
-            setTimeout(() => setHighlightedMsgId(null), 3000);
-            return true;
-        }
-        return false;
-    }, [messages]);
+        if (!reachMessage(messageId)) return false;
+        setHighlightedMsgId(messageId);
+        setTimeout(() => setHighlightedMsgId(null), 3000);
+        return true;
+    }, [reachMessage]);
+
+    // ─── Search in this chat ─────────────────────────────────────────────────
+    // Leaving an old part of the chat goes back to its newest messages.
+    const leaveOldPart = React.useCallback(() => setMessageWindowTarget(undefined), []);
+    const search = useChatSearch({
+        conversationId,
+        loadedIds,
+        bringMessage: setMessageWindowTarget,
+        scrollToMessage: reachMessage,
+        onClose: leaveOldPart,
+    });
+    const { start: startSearch, current: foundId, term: foundTerm } = search;
+    useEffect(() => {
+        if (route.params.searchAt) startSearch();
+    }, [route.params.searchAt, startSearch]);
 
     // Canonical native-media launch boundary: the chat composer's TextInput
     // must relinquish focus/dismiss the keyboard before any camera/gallery/
@@ -774,6 +812,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     isMultiSelecting={isMultiSelecting}
                     isSelected={selectedMessageIds.has(item.id)}
                     highlightedMsgId={highlightedMsgId}
+                    found={foundTerm}
+                    foundNow={foundId === item.id}
                     groupTasks={groupTasks}
                     groupParticipants={groupParticipants}
                     onPress={async (msg) => {
@@ -843,7 +883,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                 />}
             </View>
         );
-    }, [activeOperationCommitment?.id, conversationMode, discardPendingMessage, groupParticipants, groupTasks, highlightedMsgId, isGroup, isMultiSelecting, menuAnim, messages, retryPendingMessage, selectedMessageIds, swipeableRowRefs, toggleSelect, user]);
+    }, [activeOperationCommitment?.id, conversationMode, discardPendingMessage, groupParticipants, groupTasks, highlightedMsgId, isGroup, isMultiSelecting, menuAnim, messages, retryPendingMessage, foundId, foundTerm, selectedMessageIds, swipeableRowRefs, toggleSelect, user]);
 
     // The line under the name says what is happening right now.
     const isOtherOnline = !isGroup && !isSelf && !!otherUser?.last_seen
@@ -925,6 +965,8 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     onForward={forwardSelected}
                     onDelete={deleteSelected}
                 />
+            ) : search.open ? (
+                <ChatSearchField query={search.query} onChange={search.setQuery} onClose={search.close} />
             ) : <ChatHeader
                 chatTitle={isSelf ? 'Para mí' : (isGroup ? groupMetadata?.name : otherUser?.full_name)}
                 subtitle={headerSubtitle}
@@ -941,13 +983,13 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                 onVideoCall={isSelf ? undefined : () => navigation.navigate('Call', { conversationId, otherUser, isGroup: !!isGroup, groupName: groupMetadata?.name, type: 'video' })}
                 onAvatarPress={(url) => setViewerMedia({ url, type: 'image' })}
             />}
-            <CommitmentsStrip
+            {!search.open && <CommitmentsStrip
                 items={groupTasks}
                 userId={user?.id}
                 onPress={() => navigation.navigate('TaskHistory', taskHistoryParams)}
-            />
+            />}
                     {/* One notice at a time: Vorian's waits until no commitment does. */}
-                    {awaitingMyAnswer(groupTasks, user?.id) === 0 && (
+                    {!search.open && awaitingMyAnswer(groupTasks, user?.id) === 0 && (
                         <PingActivityCard
                             conversationId={conversationId}
                             onOpen={() => openVorian()}
@@ -1030,7 +1072,16 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                     </View>
                 )}
 
-{chatBlocked ? (
+{search.open ? (
+                    <ChatSearchSteps
+                        status={search.status}
+                        canOlder={search.canOlder}
+                        canNewer={search.canNewer}
+                        onOlder={search.older}
+                        onNewer={search.newer}
+                        onRetry={search.failed ? () => { void search.retry(); } : undefined}
+                    />
+                ) : chatBlocked ? (
                     <View style={[styles.blockedBar, { paddingBottom: Math.max(safeAreaInsets.bottom, 12) }]}>
                         <Ionicons name="hand-left-outline" size={18} color={colors.textSoft} />
                         <Text style={styles.blockedText}>
@@ -1115,14 +1166,11 @@ export default function ChatScreen({ route }: ChatScreenProps) {
                                 removeClippedSubviews={Platform.OS === 'android'}
                                 keyboardShouldPersistTaps="handled"
                                 keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-                                onScrollToIndexFailed={(info) => {
-                                    setTimeout(() => {
-                                        listRef.current?.scrollToOffset({
-                                            offset: Math.max(0, info.averageItemLength * info.index),
-                                            animated: true,
-                                        });
-                                    }, 150);
-                                }}
+                                onScrollBeginDrag={stopReaching}
+                                onScrollToIndexFailed={(info) => listRef.current?.scrollToOffset({
+                                    offset: Math.max(0, info.averageItemLength * info.index),
+                                    animated: false,
+                                })}
                                 ListFooterComponent={() => isFetchingNextPage ? <ActivityIndicator size="small" color={colors.textFaint} /> : null}
                                 // Upside down: its top is the bottom of the screen.
                                 contentContainerStyle={{ paddingTop: barsBottom + 10, paddingBottom: barsTop + 10, paddingHorizontal: 12 }}

@@ -32,6 +32,7 @@ import {
     resolvePrivateFileUrl,
 } from '../lib/privateFiles';
 import { getQuotedMessagePalette } from '../utils/messagePresentation';
+import { MarkedText } from '../design/MarkedText';
 import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { LocationArt } from './LocationArt';
@@ -109,12 +110,16 @@ function InlineLinkText({
     linkColor,
     endRoom = '',
     onLongPress,
+    found = '',
+    foundNow = false,
 }: {
     text: string;
     textStyle: object | object[];
     linkColor: string;
     endRoom?: string;
     onLongPress?: () => void;
+    found?: string;
+    foundNow?: boolean;
 }) {
     const parts = text.split(URL_REGEX);
     return (
@@ -127,10 +132,10 @@ function InlineLinkText({
                         onPress={() => void Linking.openURL(part)}
                         onLongPress={onLongPress}
                     >
-                        {part}
+                        <MarkedText text={part} query={found} current={foundNow} />
                     </Text>
                 ) : (
-                    <Text key={i}>{part}</Text>
+                    <Text key={i}><MarkedText text={part} query={found} current={foundNow} /></Text>
                 ),
             )}
             {endRoom}
@@ -162,6 +167,9 @@ interface MessageItemProps {
     isMultiSelecting: boolean;
     isSelected: boolean;
     highlightedMsgId: string | null;
+    // What is being searched in the chat, and whether this is the result in view.
+    found?: string;
+    foundNow?: boolean;
     groupTasks: any[];
     onPress: (item: any) => void;
     onLongPress: (item: any) => void;
@@ -179,7 +187,7 @@ interface MessageItemProps {
 
 const MessageItemComponent = ({
     item, user, isGroup, joinsAbove = false, joinsBelow = false, isNewest = false, isMultiSelecting, isSelected,
-    highlightedMsgId, groupTasks, onPress, onLongPress,
+    highlightedMsgId, found = '', foundNow = false, groupTasks, onPress, onLongPress,
     onToggleSelect, onSwipeLeft, onViewReactions,
     onAvatarPress,
     formatTime, avatarColor, swipeableRowRefs, groupParticipants = [], conversationMode = 'chat', activeCommitmentId = null
@@ -506,6 +514,7 @@ const MessageItemComponent = ({
                             (isImage || isVideo) ? styles.bubbleVisual : isAudio && styles.bubbleAudio,
                             isSelected && styles.bubbleSelected,
                             item.id === highlightedMsgId && styles.bubbleHighlighted,
+                            foundNow && styles.bubbleFound,
                             { overflow: 'hidden' }
                         ]}
                     >
@@ -611,7 +620,7 @@ const MessageItemComponent = ({
                         ) : isImage && mediaUrl ? (
                             <View>
                                 <CachedImage uri={mediaUrl as string} style={styles.msgImage} onError={() => setMediaReloads((count) => Math.min(count + 1, 2))} />
-                                {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { padding: 8, fontSize: 14 }]}>{description}</Text> : null}
+                                {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { padding: 8, fontSize: 14 }]}><MarkedText text={description} query={found} current={foundNow} /></Text> : null}
                             </View>
                         ) : isVideo && mediaUrl ? (
                             <View>
@@ -621,12 +630,12 @@ const MessageItemComponent = ({
                                         <Ionicons name="play-circle" size={48} color={colors.onAccent} />
                                     </View>
                                 </View>
-                                {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { padding: 8, fontSize: 14 }]}>{description}</Text> : null}
+                                {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { padding: 8, fontSize: 14 }]}><MarkedText text={description} query={found} current={foundNow} /></Text> : null}
                             </View>
                         ) : isAudio && mediaUrl ? (
                             <View>
                                 <AudioPlayer url={mediaUrl as string} isMe={isMe} durationMs={audioDurationMs ? Number(audioDurationMs) : null} onLongPress={openMenu} delayLongPress={HOLD_MS} />
-                                {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { paddingHorizontal: 12, paddingBottom: 4, fontSize: 13, opacity: 0.8 }]}>{description}</Text> : null}
+                                {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { paddingHorizontal: 12, paddingBottom: 4, fontSize: 13, opacity: 0.8 }]}><MarkedText text={description} query={found} current={foundNow} /></Text> : null}
                             </View>
                         ) : isDocument && mediaUrl ? (
                             <View>
@@ -635,11 +644,11 @@ const MessageItemComponent = ({
                                         <Ionicons name="document-text" size={24} color={isMe ? colors.onAccent : colors.accentBright} />
                                     </View>
                                     <View style={{ flex: 1 }}>
-                                        <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { fontFamily: fonts.semibold, fontSize: 15 }]} numberOfLines={1}>{documentName}</Text>
+                                        <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { fontFamily: fonts.semibold, fontSize: 15 }]} numberOfLines={1}><MarkedText text={documentName} query={found} current={foundNow} /></Text>
                                         <Text style={[styles.timeText, isMe ? styles.timeMe : styles.timeThem, { fontSize: 12, marginTop: 2 }]}>{fileLine(documentName, item?.attachment?.sizeBytes)}</Text>
                                     </View>
                                 </View>
-                                {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { paddingHorizontal: 8, paddingBottom: 4, fontSize: 14 }]}>{description}</Text> : null}
+                                {description ? <Text style={[styles.msgText, isMe ? styles.msgTextMe : styles.msgTextThem, { paddingHorizontal: 8, paddingBottom: 4, fontSize: 14 }]}><MarkedText text={description} query={found} current={foundNow} /></Text> : null}
                             </View>
                         ) : isLocationShare ? (
                             <View style={styles.locationCard}>
@@ -710,6 +719,8 @@ const MessageItemComponent = ({
                                 linkColor={isMe ? colors.onAccent : colors.accentBright}
                                 endRoom={timeInline && !looseEmoji ? (isMe ? ROOM_MINE : ROOM_THEIRS) : ''}
                                 onLongPress={openMenu}
+                                found={isTombstoned ? '' : found}
+                                foundNow={foundNow}
                             />
                         )}
                         <View style={[styles.metaRow, metaOnMedia ? styles.metaOverlay : (isImage || isVideo) && styles.metaInline, timeInline && !looseEmoji && styles.metaLastLine, isAudio && styles.metaAudio]}>
@@ -812,6 +823,8 @@ export const MessageItem = memo(MessageItemComponent, (prev, next) => {
         prev.item.receipt_summary?.read_count === next.item.receipt_summary?.read_count &&
         prev.isMultiSelecting === next.isMultiSelecting &&
         prev.highlightedMsgId === next.highlightedMsgId &&
+        prev.found === next.found &&
+        prev.foundNow === next.foundNow &&
         prev.item.status === next.item.status &&
         prev.item.content === next.item.content &&
         prev.item.text === next.item.text &&
@@ -874,6 +887,7 @@ const styles = themed(() => StyleSheet.create({
     // A deleted message is a trace, not a message: no bubble.
     bubbleGone: { borderWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 4, paddingBottom: 4 },
     msgTextGone: { fontSize: 14, fontStyle: 'italic', color: colors.textFaint },
+    bubbleFound: { borderWidth: 2, borderColor: colors.foundNow },
     bubbleHighlighted: { borderWidth: 1, borderColor: colors.accentBright },
     senderAvatarContainer: {
         width: 30, height: 30, marginRight: space.sm, alignSelf: 'flex-end', marginBottom: 2,
