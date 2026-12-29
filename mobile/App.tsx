@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AppState, AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ConnectionNotice } from './src/components/ConnectionNotice';
+import { UpdateNotice } from './src/components/UpdateNotice';
 import LockScreen from './src/components/LockScreen';
 import NetInfo from '@react-native-community/netinfo';
 import { useDesignFonts } from './src/design/typography';
@@ -111,6 +112,7 @@ const AppContent = () => {
         <>
             <AppNavigator />
             <ConnectionNotice />
+            <UpdateNotice />
             {/* SDK 57: expo-status-bar ya no acepta backgroundColor (Android es edge-to-edge por defecto ahora) -- sólo el estilo de contenido sigue siendo configurable. */}
             <StatusBar style={look === 'dark' ? 'light' : 'dark'} />
             {isLocked && <LockScreen onUnlock={handleUnlock} />}

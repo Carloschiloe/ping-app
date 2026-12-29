@@ -29,12 +29,20 @@ export function createNameListener(input: {
     free(): boolean;
     hints: string[];
     onCalled(request: string): void;
+    /** What it is hearing, to show it on the screen. */
+    onHearing?(words: string): void;
+    /** It keeps failing and why, or it hears again (null). */
+    onProblem?(code: string | null): void;
 }) {
     const { recognizer, clock } = input;
     let wanted = false;
     let open = false;
     let openedAt = 0;
     let failures = 0;
+    /** Some phones close the long listening at once: then short ones, one after another. */
+    let long = true;
+    let lastCode = '';
+    let troubled = false;
     let said = '';
     let partial = '';
     let called = false;
@@ -80,7 +88,11 @@ export function createNameListener(input: {
             if (text) said = `${said} ${text}`.trim();
             partial = '';
         } else if (text) partial = text;
-        if (current()) failures = 0;
+        if (current()) {
+            failures = 0;
+            if (troubled) { troubled = false; input.onProblem?.(null); }
+            input.onHearing?.(current());
+        }
         if (afterWake(current()) === null) {
             // Nobody called: only the last words matter ("hola" … "Vorian").
             if (event?.isFinal && !called) said = said.split(/\s+/).slice(-2).join(' ');
@@ -101,7 +113,11 @@ export function createNameListener(input: {
         open = false;
         if (called && afterWake(current()) !== null) { settle(); return; }
         // Closing right away again and again: wait longer each time.
-        failures = Date.now() - openedAt < 5000 ? failures + 1 : 0;
+        // Hearing nobody is not a failure.
+        const silence = lastCode === 'no-speech' || lastCode === 'speech-timeout';
+        failures = !silence && Date.now() - openedAt < 5000 ? failures + 1 : 0;
+        if (failures === 2 && long) { long = false; openIn(300); return; }
+        if (failures >= 4 && !troubled) { troubled = true; input.onProblem?.(lastCode || 'closed'); }
         openIn(failures === 0 ? 300 : Math.min(1000 * 2 ** (failures - 1), LONGEST_PAUSE_MS));
     }
 
@@ -110,10 +126,11 @@ export function createNameListener(input: {
         if (!input.free()) { openIn(3000); return; }
         open = true;
         openedAt = Date.now();
+        lastCode = '';
         subscriptions = [
             recognizer.addListener('result', heard),
             recognizer.addListener('end', ended),
-            recognizer.addListener('error', ended),
+            recognizer.addListener('error', (event) => { lastCode = String(event?.error ?? ''); ended(); }),
         ];
         renewTimer = clock.later(renew, RENEW_MS);
         try {
@@ -121,7 +138,7 @@ export function createNameListener(input: {
                 lang: 'es-CL',
                 interimResults: true,
                 // One long session: no beep each time it opens (Android 13 and later).
-                continuous: true,
+                continuous: long,
                 addsPunctuation: true,
                 androidIntentOptions: { EXTRA_LANGUAGE_MODEL: 'free_form' },
                 contextualStrings: input.hints,
@@ -138,7 +155,7 @@ export function createNameListener(input: {
     }
 
     return {
-        start(): void { if (wanted) return; wanted = true; openIn(OPEN_AFTER_MS); },
+        start(): void { if (wanted) return; wanted = true; long = true; troubled = false; openIn(OPEN_AFTER_MS); },
         stop(): void { wanted = false; failures = 0; close(); },
         /** Called by name and still talking. */
         inRequest: () => called,

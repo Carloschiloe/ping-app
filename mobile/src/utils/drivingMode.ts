@@ -8,6 +8,7 @@ import { resolveAttachmentUrl, resolvePrivateFileUrl } from '../lib/privateFiles
 import { resolveMessageAttachmentPresentation, resolveMessageContent, resolvableAttachmentId } from './messageCompat';
 import { isMicBusyBesides, onMicBusyChange, setMicBusy } from './micBusy';
 import { messageFrom, readDecision, readSendRequest, readWho, type Contact } from './drivingSend';
+import { reportAppError } from './appTelemetry';
 import { createNameListener } from './nameListener';
 import { createClientMessageId } from './synchronization';
 import { WAKE_HINTS } from './wakeWord';
@@ -611,6 +612,13 @@ const nameListener = createNameListener({
     free: () => !isMicBusyBesides('driving'),
     hints: WAKE_HINTS,
     onCalled: (request) => { void ownRequest(request); },
+    onHearing: (words) => { if (running && !busy) update({ heard: words.split(/\s+/).slice(-8).join(' ') }); },
+    onProblem: (code) => {
+        if (!running) return;
+        update({ error: code ? `No logro escucharte (${code}). Sigo intentando.` : null });
+        // So the reason is known without asking the person: only the code, never words.
+        if (code) reportAppError(new Error(`No se pudo esperar el nombre: ${code}`), 'Modo conducir');
+    },
 });
 
 function waitToBeCalled(): void {
