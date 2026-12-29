@@ -23,6 +23,8 @@ export function useMeetingRecording(options: {
     remoteName: string;
     inject: (js: string) => void;
     isGroup?: boolean;
+    /** Opens the chat with Vorian, where the summary arrives. */
+    openAssistant?: () => void;
 }) {
     const { conversationId, inject, isGroup = false } = options;
     // Names are sometimes saved in lower case («alejandra»).
@@ -35,6 +37,9 @@ export function useMeetingRecording(options: {
     const uploadDone = useRef<(() => void) | null>(null);
     const startedAtRef = useRef<string | null>(null);
     const askSeenRef = useRef(false);
+    const leavingRef = useRef(false);
+    const openAssistantRef = useRef(options.openAssistant);
+    useEffect(() => { openAssistantRef.current = options.openAssistant; });
     // Each request has its own number: the timers of an earlier one (declined,
     // then asked again) must not cancel the new one.
     const attemptRef = useRef(0);
@@ -193,6 +198,16 @@ export function useMeetingRecording(options: {
         });
     }, [beginRecording, broadcast, conversationId, inject, isGroup, remoteName, set]);
 
+    /** Said once the recording is safe: where the summary will be, and when. */
+    const tellWhereItGoes = useCallback(() => {
+        const title = 'Vorian está haciendo el resumen';
+        const message = `En un minuto te llega a tu chat con Vorian, con un aviso en el teléfono. ${isGroup ? 'A los demás les llega el suyo.' : `A ${remoteName} le llega el suyo.`}`;
+        // Still talking: only told, so nobody leaves the call by mistake.
+        if (!leavingRef.current) { void notify({ title, message, icon: 'sparkles-outline' }); return; }
+        void confirmAction({ title, message, confirmLabel: 'Ver mi chat', cancelLabel: 'Entendido', destructive: false, icon: 'sparkles-outline' })
+            .then((ok) => { if (ok) openAssistantRef.current?.(); });
+    }, [isGroup, remoteName]);
+
     const reportUploaded = useCallback((startedAt?: string, seconds?: number, pieces?: MeetingPiece[] | null) => {
         const callId = callIdRef.current;
         if (!callId) return;
@@ -205,11 +220,15 @@ export function useMeetingRecording(options: {
         void (async () => {
             for (const wait of [0, 3_000, 10_000, 30_000]) {
                 if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
-                try { await apiClient.post(`/meetings/${callId}/uploaded`, body); return; } catch { /* once more */ }
+                try {
+                    await apiClient.post(`/meetings/${callId}/uploaded`, body);
+                    tellWhereItGoes();
+                    return;
+                } catch { /* once more */ }
             }
             void notify({ title: 'No se pudo guardar la grabación', message: 'Esta vez no habrá resumen de la llamada.', icon: 'alert-circle-outline' });
         })();
-    }, []);
+    }, [tellWhereItGoes]);
 
     /** Messages from the call page about the recording. */
     const onBridgeMessage = useCallback((message: MeetingBridgeMessage) => {
@@ -238,6 +257,7 @@ export function useMeetingRecording(options: {
 
     /** Before leaving the call: upload what this phone recorded (waits a little). */
     const finishBeforeLeaving = useCallback(async () => {
+        leavingRef.current = true;
         if (stateRef.current !== 'recording' && stateRef.current !== 'saving') return;
         await new Promise<void>((resolve) => {
             const timer = setTimeout(resolve, UPLOAD_WAIT_MS);

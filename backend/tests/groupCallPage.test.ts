@@ -59,7 +59,9 @@ async function openPage(video = 'false', uid?: string) {
     ids.stage.appendChild(ids['local-video']);
     const posted: string[] = [];
     const on: Record<string, (...args: any[]) => any> = {};
-    const track = () => ({ play: () => undefined, close: () => undefined });
+    const published: string[] = [];
+    const track = (kind = 'mic') => ({ kind, play: () => undefined, close: () => undefined, setMuted: async (m: boolean) => { published.push(`${kind}:${m ? 'off' : 'on'}`); }, getMediaStreamTrack: () => ({ readyState: 'live' }) });
+    const phone = { cameraFails: false, inputs: ['Speakerphone', 'Headset earpiece'], opened: [] as string[], sent: 0, got: 0, users: [] as any[], timers: [] as any[], subscribeFails: 0 };
     const join = vi.fn(async () => 1);
     const sound = { beeps: 0, closed: 0 };
     const knob = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} });
@@ -72,14 +74,20 @@ async function openPage(video = 'false', uid?: string) {
     const window: any = { ReactNativeWebView: { postMessage: (m: string) => posted.push(m) }, AudioContext };
     const body = new Element();
     vm.runInNewContext(script, {
-        window, setInterval, clearInterval, console: { log() {}, warn() {}, error() {} },
+        window, setTimeout, clearInterval, setInterval: (fn: any, ms: number) => { if (ms === 3000) phone.timers.push(fn); return setInterval(fn, ms); },
+        navigator: { mediaDevices: {
+            enumerateDevices: async () => phone.inputs.map((label) => ({ kind: 'audioinput', label, deviceId: label })),
+            getUserMedia: async (c: any) => { phone.opened.push(c.audio.deviceId.exact); return { getTracks: () => [{ stop() {} }] }; },
+        } }, console: { log() {}, warn() {}, error() {} },
         document: { body, getElementById: (id: string) => ids[id], createElement: () => new Element() },
         AgoraRTC: {
             createClient: () => ({
                 on: (name: string, fn: any) => { on[name] = fn; }, join,
-                publish: async () => undefined, subscribe: async () => undefined, leave: async () => undefined,
+                publish: async (tracks: any[]) => { published.push(tracks.map((t) => t.kind).join('+')); }, unpublish: async () => { published.push('unpublish'); },
+                subscribe: async () => { if (phone.subscribeFails > 0) { phone.subscribeFails -= 1; throw new Error('lost'); } }, leave: async () => undefined,
+                getLocalAudioStats: () => ({ sendPackets: phone.sent }), getRemoteAudioStats: () => ({ 1: { receivePackets: phone.got } }), get remoteUsers() { return phone.users; },
             }),
-            createMicrophoneAudioTrack: async () => track(), createCameraVideoTrack: async () => track(),
+            createMicrophoneAudioTrack: async () => track(), createCameraVideoTrack: async () => { if (phone.cameraFails) throw new Error('busy'); return track('camera'); },
         },
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -87,7 +95,7 @@ async function openPage(video = 'false', uid?: string) {
         uid: id, audioTrack: { play: vi.fn() }, videoTrack: { play: vi.fn((e: Element) => { e.appendChild(new Element()); }) },
     });
     const frames = () => ids.stage.children.filter((c) => c.className === 'person');
-    return { window, sound, posted, on, ids, body, join, person, frames, ended: () => posted.includes('hangup') };
+    return { published, phone, window, sound, posted, on, ids, body, join, person, frames, ended: () => posted.includes('hangup') };
 }
 
 describe('Waiting for an answer', () => {
@@ -211,5 +219,87 @@ describe('Group call access and notice', () => {
             expect(uid).toBe(callUid(`persona-${i}`));
             expect(uid > 0 && uid <= 0x7fffffff).toBe(true);
         }
+    });
+});
+
+describe('Sound and camera of a call', () => {
+    const said = (page: any, type: string) => page.posted.map((m: string) => { try { return JSON.parse(m); } catch { return {}; } }).filter((m: any) => m.type === type);
+    const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    it('the voice goes out first, and a camera that fails does not silence it', async () => {
+        const page = await openPage('true');
+        await settle();
+        expect(page.published).toEqual(['mic', 'camera']);
+        const voice = await openPage('false');
+        voice.phone.cameraFails = true;
+        await voice.window.setCamera(true);
+        expect(voice.published).toEqual(['mic']);
+        expect(said(voice, 'call-camera')).toEqual([{ type: 'call-camera', on: false, ok: false }]);
+        expect(voice.ids['local-video'].style.display).toBe('none');
+    });
+
+    it('a voice call can turn the camera on, off and on again', async () => {
+        const page = await openPage('false');
+        page.on['user-joined'](page.person(1));
+        await page.window.setCamera(true);
+        expect(page.ids['local-video'].style.display).toBe('block');
+        await page.window.setCamera(false);
+        expect(page.ids['local-video'].style.display).toBe('none');
+        await page.window.setCamera(true);
+        expect(page.published).toEqual(['mic', 'camera', 'camera:off', 'camera:on']);
+        expect(said(page, 'call-camera').map((m: any) => m.on)).toEqual([true, false, true]);
+    });
+
+    it('tells the app when the other person shows or hides their camera', async () => {
+        const page = await openPage('false');
+        const other = page.person(1);
+        await page.on['user-published'](other, 'audio');
+        await page.on['user-published'](other, 'video');
+        page.on['user-unpublished'](other, 'video');
+        expect(said(page, 'call-videos').map((m: any) => m.count)).toEqual([0, 1, 0]);
+        expect(page.ended()).toBe(false);
+    });
+
+    it('moves the sound through the device Android expects, headphones first', async () => {
+        const page = await openPage('false');
+        await page.window.setAudioRoute('speaker');
+        await page.window.setAudioRoute('earpiece');
+        page.phone.inputs.push('Bluetooth headset');
+        await page.window.setAudioRoute('earpiece');
+        expect(page.phone.opened).toEqual(['Speakerphone', 'Headset earpiece', 'Bluetooth headset']);
+        page.phone.inputs = ['Default'];
+        await page.window.setAudioRoute('speaker');
+        expect(said(page, 'call-route').map((m: any) => m.ok)).toEqual([true, true, true, false]);
+    });
+
+    it('opens the microphone again when the voice stops going out, and not when it is muted', async () => {
+        const page = await openPage('false');
+        page.on['user-joined'](page.person(1));
+        const look = async () => { await page.phone.timers[0](); };
+        for (let i = 0; i < 4; i += 1) { page.phone.sent += 50; await look(); }
+        expect(page.published).toEqual(['mic']);
+        page.window.toggleMute(true);
+        for (let i = 0; i < 4; i += 1) await look();
+        expect(page.published).toEqual(['mic', 'mic:off']);
+        page.window.toggleMute(false);
+        for (let i = 0; i < 2; i += 1) await look();
+        expect(page.published.slice(-2)).toEqual(['unpublish', 'mic']);
+        expect(said(page, 'call-sound')).toEqual([{ type: 'call-sound', problem: 'mic_not_sending' }]);
+    });
+
+    it('starts the other voice again when it stops, and insists if it could not be brought', async () => {
+        const page = await openPage('false');
+        const other: any = { ...page.person(1), hasAudio: true };
+        page.phone.subscribeFails = 1;
+        await page.on['user-published'](other, 'audio');
+        expect(other.audioTrack.play).toHaveBeenCalledTimes(1);
+        page.phone.users = [other];
+        other.audioTrack.isPlaying = false;
+        page.phone.sent = 1; page.phone.got = 1;
+        await page.phone.timers[0]();
+        expect(other.audioTrack.play).toHaveBeenCalledTimes(2);
+        other.audioTrack.isPlaying = true;
+        for (let i = 0; i < 2; i += 1) { page.phone.sent += 1; await page.phone.timers[0](); }
+        expect(said(page, 'call-sound').map((m: any) => m.problem)).toEqual(['not_playing', 'nothing_arrives']);
     });
 });

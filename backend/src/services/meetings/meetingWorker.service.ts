@@ -234,7 +234,7 @@ async function processJob(job: JobRow): Promise<void> {
     for (const person of everyone) {
         if (stored.delivered.includes(person.id)) continue;
         const others = everyone.filter((p) => p.id !== person.id);
-        await deliverMeetingSummary(person.id, `meeting:${job.call_id}:${person.id}`, meetingNoteFor(person, others, stored));
+        await deliverMeetingSummary(person.id, `meeting:${job.call_id}:${person.id}`, meetingNoteFor(person, others, stored), others.map((p) => p.name).join(', ') || 'otra persona');
         stored.delivered.push(person.id);
         await supabaseAdmin.from('calls').update({ analysis: stored }).eq('id', job.call_id);
     }

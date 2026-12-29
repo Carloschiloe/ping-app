@@ -365,6 +365,8 @@ const MY_UID = ${joinUid};
 const client = AgoraRTC.createClient({ mode:"rtc", codec:"vp8" });
 let localAudioTrack=null, localVideoTrack=null;
 let activeCameraIndex=0;
+// Whether this phone shows its camera: a voice call can turn it on later.
+let cameraOn = WITH_VIDEO, micMuted = false;
 const remoteMedia = new Map();
 // Who else is in the call: uid -> their frame.
 const people = new Map();
@@ -377,7 +379,7 @@ function arrange() {
   const frames = Array.from(people.values());
   frames.forEach((frame) => { frame.style.gridColumn = ""; });
   if(!many) { stage.style.gridTemplateColumns = ""; return; }
-  const total = people.size + (WITH_VIDEO ? 1 : 0);
+  const total = people.size + (cameraOn ? 1 : 0);
   const columns = total <= 2 ? 1 : total <= 8 ? 2 : 3;
   stage.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0,1fr))";
   // With an odd number, the first one takes the whole row: no empty hole.
@@ -425,6 +427,7 @@ function removePerson(uid) {
   remoteMedia.delete(uid + ":video");
   arrange();
   postPeople();
+  postVideos();
 }
 
 // The app sends the group's names once the page is up.
@@ -484,14 +487,13 @@ async function joinCall() {
   try {
     setStatus("Conectando...", "joining");
     await client.join(APP_ID, CHANNEL, TOKEN, MY_UID);
+    // The voice goes first and on its own: a camera that is slow or fails
+    // must not leave the other person without hearing anything.
     localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
-    const tracks = [localAudioTrack];
-    if(WITH_VIDEO){
-      localVideoTrack = await AgoraRTC.createCameraVideoTrack();
-      tracks.push(localVideoTrack);
-      localVideoTrack.play("local-video");
-    }
-    await client.publish(tracks);
+    await client.publish([localAudioTrack]);
+    setInterval(watchSound, 3000);
+    if(wantedRoute) window.setAudioRoute(wantedRoute);
+    if(WITH_VIDEO) await window.setCamera(true);
     // In a group the others may already be talking when this phone gets in.
     if(people.size === 0) setStatus("Esperando respuesta...", "waiting");
   } catch(e) {
@@ -505,10 +507,135 @@ client.on("user-joined", (user) => {
   if(people.size === 1) setStatus("Llamada aceptada · conectando...", "accepted");
 });
 
+// The camera, also in the middle of a voice call.
+let cameraWork = Promise.resolve();
+window.setCamera = (on) => {
+  cameraWork = cameraWork.then(async () => {
+    let ok = true;
+    try {
+      if(on && !localVideoTrack) {
+        const fresh = await AgoraRTC.createCameraVideoTrack();
+        try { await client.publish([fresh]); } catch(e) { fresh.close(); throw e; }
+        localVideoTrack = fresh;
+        fresh.play("local-video");
+      } else if(localVideoTrack) {
+        await localVideoTrack.setMuted(!on);
+      }
+      cameraOn = !!on;
+    } catch(e) {
+      ok = false;
+      cameraOn = false;
+      console.error(e);
+    }
+    document.getElementById("local-video").style.display = cameraOn ? "block" : "none";
+    arrange();
+    postToApp({ type: "call-camera", on: cameraOn, ok });
+  });
+  return cameraWork;
+};
+
+function postToApp(message) {
+  if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message));
+}
+// How many of the others show their camera: with none, the app shows who it is.
+function postVideos() {
+  let count = 0;
+  for(const key of remoteMedia.keys()) if(key.endsWith(":video")) count += 1;
+  postToApp({ type: "call-videos", count });
+}
+
+// Speaker or earpiece, chosen the way Android's web engine expects: opening the
+// microphone "of" that device moves the whole call there and keeps the phone in
+// call mode, which is what removes the echo. (Moving it from the app took the
+// phone out of call mode: the other person then heard themselves.)
+let wantedRoute = null, routeWork = Promise.resolve();
+window.setAudioRoute = (route) => {
+  wantedRoute = route;
+  if(!localAudioTrack) return routeWork;
+  routeWork = routeWork.then(async () => {
+    let ok = false;
+    try {
+      const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+      const named = (pattern) => inputs.find((d) => pattern.test(d.label));
+      // With headphones on, "not the speaker" means the headphones.
+      const device = route === "speaker" ? named(/speakerphone/i)
+        : named(/wired|usb/i) || named(/bluetooth/i) || named(/earpiece/i);
+      if(device) {
+        const probe = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: device.deviceId }, echoCancellation: true } });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        probe.getTracks().forEach((t) => t.stop());
+        ok = true;
+      }
+    } catch(e) { console.error(e); }
+    postToApp({ type: "call-route", route, ok });
+  });
+  return routeWork;
+};
+
+// Every 3 seconds: is my voice going out, and is theirs coming in? What stops
+// is started again, and the app notes the reason (never what was said).
+let sentBefore = -1, micStuck = 0, micReopened = 0, watching = false;
+const heardBefore = new Map();
+function reportSound(problem) { postToApp({ type: "call-sound", problem }); }
+async function reopenMicrophone() {
+  micReopened += 1;
+  const old = localAudioTrack;
+  const fresh = await AgoraRTC.createMicrophoneAudioTrack();
+  await client.unpublish([old]);
+  localAudioTrack = fresh;
+  if(micMuted) await fresh.setMuted(true);
+  await client.publish([fresh]);
+  old.close();
+  if(wantedRoute) window.setAudioRoute(wantedRoute);
+}
+async function watchSound() {
+  if(watching || !localAudioTrack || people.size === 0) return;
+  watching = true;
+  try {
+    const track = localAudioTrack.getMediaStreamTrack();
+    const sent = client.getLocalAudioStats().sendPackets;
+    const stuck = !micMuted && (track.readyState === "ended" || (typeof sent === "number" && sent === sentBefore));
+    micStuck = stuck ? micStuck + 1 : 0;
+    sentBefore = sent;
+    // Not while recording: the recording holds this same microphone.
+    if(micStuck >= 2 && micReopened < 3 && !meetingRecorder) {
+      reportSound(track.readyState === "ended" ? "mic_ended" : "mic_not_sending");
+      micStuck = 0;
+      await reopenMicrophone();
+    }
+    const stats = client.getRemoteAudioStats();
+    for(const user of client.remoteUsers) {
+      if(!user.hasAudio) { heardBefore.delete(user.uid); continue; }
+      const got = stats[user.uid] ? stats[user.uid].receivePackets : 0;
+      const before = heardBefore.get(user.uid) || { got: -1, still: 0 };
+      const still = !user.audioTrack || got === before.got ? before.still + 1 : 0;
+      heardBefore.set(user.uid, { got, still });
+      if(user.audioTrack && !user.audioTrack.isPlaying) { reportSound("not_playing"); user.audioTrack.play(); }
+      if(still === 2 || still === 6) {
+        reportSound("nothing_arrives");
+        await client.subscribe(user, "audio");
+        user.audioTrack.play();
+      }
+    }
+  } catch(e) { console.error(e); }
+  watching = false;
+}
+// The phone paused the sound (a notice, another app): it goes on by itself.
+try { AgoraRTC.resumeAudioContext && AgoraRTC.resumeAudioContext(); } catch(e) {}
+
+async function subscribeSurely(user, mediaType) {
+  for(let tries = 1; ; tries++) {
+    try { await client.subscribe(user, mediaType); return; } catch(e) {
+      if(tries >= 3 || !people.has(user.uid)) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 500 * tries));
+    }
+  }
+}
+
 client.on("user-published", async (user, mediaType) => {
   try {
     addPerson(user.uid);
-    await client.subscribe(user, mediaType);
+    await subscribeSurely(user, mediaType);
     // They left while their sound or picture was on its way.
     if(!people.has(user.uid)) return;
     remoteMedia.set(user.uid + ":" + mediaType, true);
@@ -516,7 +643,9 @@ client.on("user-published", async (user, mediaType) => {
     if(mediaType==="video") user.videoTrack.play(people.get(user.uid).querySelector(".media"));
     if(mediaType==="audio") user.audioTrack.play();
     postStatus("connected");
+    postVideos();
   } catch(e) {
+    reportSound("subscribe_failed_" + mediaType);
     // One person failing does not spoil a call with several.
     if(people.size === 1) setStatus("No se pudo reproducir la llamada", "error");
     console.error(e);
@@ -527,6 +656,7 @@ client.on("user-unpublished", (user, mediaType) => {
   remoteMedia.delete(user.uid + ":" + mediaType);
   const frame = people.get(user.uid);
   if(mediaType === "video" && frame) frame.querySelector(".media").replaceChildren();
+  postVideos();
   if(remoteMedia.size === 0 && people.size === 1) {
     setStatus("La otra persona pausó su cámara o micrófono", "accepted", true);
   }
@@ -547,8 +677,8 @@ client.on("user-left", (user) => {
   }
 });
 
-window.toggleMute  = (m) => localAudioTrack  && localAudioTrack.setMuted(m);
-window.toggleVideo = (o) => localVideoTrack && localVideoTrack.setMuted(o);
+window.toggleMute  = (m) => { micMuted = !!m; return localAudioTrack && localAudioTrack.setMuted(micMuted); };
+window.toggleVideo = (o) => localVideoTrack && window.setCamera(!o);
 window.switchCamera = async () => {
   if(!localVideoTrack) return false;
   try {
