@@ -21,9 +21,11 @@ export function normalizeSpoken(text: string): string {
         .trim();
 }
 
+export const asWords = (text: string) => normalizeSpoken(text).split(' ').filter(Boolean);
+
 const YES_START = /^(si|sip|sii+|dale|ya|ok|okey|okay|bueno|claro|obvio|por favor|porfa|de una|perfecto|ya po|si po|bueno ya|a ver|hagale|hazlo|listo|correcto|exacto|eso|afirmativo|vale)\b/;
 // Words that only make a yes polite or explicit; anything else after the yes is content.
-const YES_FILLER = new Set(['si', 'po', 'pues', 'gracias', 'por', 'favor', 'porfa', 'dale', 'ya', 'claro', 'bueno', 'ok', 'okey', 'okay', 'vorian', 'leelo', 'lee', 'lo', 'leemelo', 'leela', 'ponlo', 'ponmelo', 'reproducelo', 'pon', 'escuchalo', 'escuchar', 'escucharlo', 'escucharlos', 'escuchalos', 'quiero', 'oirlo', 'oir', 'leer', 'hazlo', 'eso', 'a', 'ver', 'de', 'una', 'listo', 'perfecto', 'obvio', 'correcto', 'exacto', 'vale', 'y', 'e', 'que', 'me', 'el', 'mensaje', 'audio', 'agendalo', 'agenda', 'envialo', 'enviale', 'mandalo', 'manda']);
+const YES_FILLER = new Set(['si', 'po', 'pues', 'gracias', 'por', 'favor', 'porfa', 'dale', 'ya', 'claro', 'bueno', 'ok', 'okey', 'okay', 'vorian', 'leelo', 'lee', 'lo', 'leemelo', 'leela', 'ponlo', 'ponmelo', 'reproducelo', 'pon', 'escuchalo', 'escuchar', 'escucharlo', 'escucharlos', 'escuchalos', 'quiero', 'oirlo', 'oir', 'leer', 'hazlo', 'eso', 'a', 'ver', 'de', 'una', 'listo', 'perfecto', 'obvio', 'correcto', 'exacto', 'vale', 'y', 'e', 'que', 'me', 'el', 'mensaje', 'audio', 'agendalo', 'agenda', 'envialo', 'enviale', 'mandalo', 'manda', 'mandaselo', 'enviaselo', 'envia', 'mandale']);
 const NO_ONLY = /^(no |nop )?(no|nop|nopo|no po|no gracias|gracias|nada|no nada|no no|ninguno|negativo|dejalo|olvidalo|no quiero|no (lo |los )?quiero (escuchar|oir|escucharlo|escucharlos|oirlo|oirlos)|no (me )?(lo|los) (leas|pongas|escuches)|no (lo )?(escuches|leas)|no por ahora|no es necesario|no hace falta|asi esta bien|esta bien asi|no respondas|no le respondas|no le digas nada|no lo agendes|no lo envies|no lo mandes|cancela|cancelalo|no vorian|nada mas|no nada mas|eso es todo|eso seria)( gracias| vorian| po)*$/;
 const LATER = /\b(despues|mas tarde|luego|ahora no|ahorita no|en otro momento|en un rato|sigo manejando|estoy manejando|voy manejando|no puedo ahora|cuando llegue|lo veo despues|lo vemos despues|deja para despues|dejalo para despues)\b/;
 const STOP_MODE = /\b(termina|terminar|sal|salir|salte|apaga|apagar|desactiva|desactivar|cierra|cerrar)\b.*\b(modo conducir|modo manejo|modo auto|modo de conducir|modo de manejo)\b|\b(ya llegue|llegue a destino)\b/;
@@ -45,6 +47,16 @@ export function readAnswer(heard: string | null | undefined): DrivingAnswer {
         return { kind: 'yes_with_content', content: originalAfterYes(heard ?? '', yes[0]) };
     }
     return { kind: 'other', text: (heard ?? '').trim() };
+}
+
+// "Más tarde", "déjalo para después": leaving it, and not words for someone ("llego más tarde").
+const ONLY_LATER = /^(?:(?:no|ahora|mejor|ya|vorian|gracias|dejalo|deja|dejemoslo|lo vemos|lo veo|para|despues|mas tarde|luego|ahorita|en otro momento|en un rato|no puedo ahora|cuando llegue|(?:sigo|estoy|voy) manejando)\s*)+$/;
+
+/** Reads words that may be the message itself: "que llego más tarde" is not "leave it for later". */
+export function readDictation(heard: string | null | undefined): DrivingAnswer {
+    const answer = readAnswer(heard);
+    if (answer.kind === 'later' && !ONLY_LATER.test(normalizeSpoken(heard ?? ''))) return { kind: 'other', text: (heard ?? '').trim() };
+    return answer;
 }
 
 /** The original words after a leading yes, keeping accents and punctuation. */
@@ -114,6 +126,7 @@ export function replyQuestion(items: DrivingMessage[]): string {
 }
 
 export const ASK_WHAT_TO_SAY = '¿Qué le digo?';
+export const CALLED = 'Dime.';
 export const LEAVE_FOR_LATER = 'Listo, lo dejamos para después.';
 export const NOT_HEARD = 'No te escuché. ';
 export const DONE = 'Listo.';
@@ -223,7 +236,9 @@ export function saidNothingToSchedule(answer: string, hasPending: boolean): bool
 
 /** Whether Vorian's last words wait for an answer. */
 export function expectsAnswer(answer: string, hasPending: boolean): boolean {
-    return hasPending || /\?\s*["»”]?\s*$/.test(answer.trim());
+    return hasPending || /\?\s*["»”]?\s*$/.test(answer.trim())
+        // "Dime qué quieres que le diga." asks too, without the question mark.
+        || /^(?!listo)[^«]*\b(?:dime|cuéntame)\s+(?:qué|a\s+quién|cuál|cuándo)(?![a-záéíóúñ])[^.!?]*[.!]?$/i.test(answer.trim());
 }
 
 /** "17:00" → "5 de la tarde", the way people say it; the phone's voice reads digits literally. */

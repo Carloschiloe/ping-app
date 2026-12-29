@@ -6,13 +6,17 @@ import { API_URL, apiClient, getAuthHeaders } from '../api/client';
 import { supabase, setSessionKeptAlive } from '../lib/supabase';
 import { resolveAttachmentUrl, resolvePrivateFileUrl } from '../lib/privateFiles';
 import { resolveMessageAttachmentPresentation, resolveMessageContent, resolvableAttachmentId } from './messageCompat';
-import { setMicBusy } from './micBusy';
+import { isMicBusyBesides, onMicBusyChange, setMicBusy } from './micBusy';
+import { messageFrom, readDecision, readSendRequest, readWho, type Contact } from './drivingSend';
+import { createNameListener } from './nameListener';
+import { createClientMessageId } from './synchronization';
+import { WAKE_HINTS } from './wakeWord';
 import { isDrivingAccount, onDrivingAccountExit } from './drivingAccount';
 import { createDrivingClock, type ClockHandle } from './drivingClock';
 import { getDeviceTimeZone } from './timeZone';
 import {
-    announcement, ASK_WHAT_TO_SAY, asksToSchedule, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName,
-    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
+    announcement, ASK_WHAT_TO_SAY, asksToSchedule, CALLED, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName,
+    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readDictation, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
     ownReplyCheckNote, saidNothingToSchedule, saysReplySent, scheduleRequest, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
 } from './drivingScript';
 
@@ -85,6 +89,8 @@ let cancelCurrent: (() => void) | null = null;
 // Without internet, or if it takes too long, the phone's reader says it.
 
 const VOICE_WAIT_MS = 7000;
+/** Waiting to be called needs the long, silent listening of Android 13; before that the phone beeps each time. */
+export const canBeCalled = () => Platform.OS === 'android' && Number(Platform.Version) >= 33;
 const FIXED_PHRASES = [START_LINE, START_LINE_BLUETOOTH_MUSIC, END_LINE, ASK_WHAT_TO_SAY, LEAVE_FOR_LATER, DONE, 'Bueno.'];
 
 function voiceFolder(): Directory {
@@ -380,12 +386,12 @@ function hear(maxMs: number): Promise<string> {
 }
 
 /** Asks and listens; one more try after silence. */
-async function ask(question: string, maxMs = 12000): Promise<DrivingAnswer> {
+async function ask(question: string, maxMs = 12000, read = readAnswer): Promise<DrivingAnswer> {
     await say(question);
-    let answer = readAnswer(await hear(maxMs));
+    let answer = read(await hear(maxMs));
     if (answer.kind === 'silence' && running) {
         await say(NOT_HEARD + question);
-        answer = readAnswer(await hear(maxMs));
+        answer = read(await hear(maxMs));
     }
     return answer;
 }
@@ -451,7 +457,8 @@ async function converseSteps(first: BrainAnswer, about?: string): Promise<'done'
             await say(current.text);
             return 'done';
         }
-        const answer = await ask(current.text, 15000);
+        // With nothing proposed yet, the answer may be the message itself.
+        const answer = await ask(current.text, 15000, current.pending.length > 0 ? readAnswer : readDictation);
         if (answer.kind === 'silence' || answer.kind === 'later') {
             await dropPending(current.pending);
             return 'later';
@@ -466,7 +473,8 @@ async function converseSteps(first: BrainAnswer, about?: string): Promise<'done'
             continue;
         }
         // "Sí, y dile que ahí voy a estar": yes to the proposal, and the rest is a reply.
-        const replyPart = answer.kind === 'yes_with_content' ? replyInstruction(answer.content) : null;
+        // Only when there is someone who just wrote; otherwise the brain sorts it out.
+        const replyPart = about && answer.kind === 'yes_with_content' ? replyInstruction(answer.content) : null;
         if (only && replyPart) {
             const done = await brain('Sí', { action: only, decision: 'confirm' });
             if (done.text) await say(done.text);
@@ -570,7 +578,7 @@ async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
 async function dictateReply(items: DrivingMessage[], reply: DrivingAnswer): Promise<'done' | 'stop'> {
     let content = reply.kind === 'yes_with_content' ? reply.content : reply.kind === 'other' ? reply.text : '';
     if (!content) {
-        const dictated = await ask(ASK_WHAT_TO_SAY, 20000);
+        const dictated = await ask(ASK_WHAT_TO_SAY, 20000, readDictation);
         if (dictated.kind === 'stop_mode') return 'stop';
         if (dictated.kind === 'silence' || dictated.kind === 'later' || dictated.kind === 'no') {
             await say(LEAVE_FOR_LATER);
@@ -593,6 +601,139 @@ async function dictateReply(items: DrivingMessage[], reply: DrivingAnswer): Prom
         }
     }
     return 'done';
+}
+
+// --- The person starts: "Hola Vorian, dile a Ana que voy atrasado" ---
+
+const nameListener = createNameListener({
+    recognizer: ExpoSpeechRecognitionModule as any,
+    clock,
+    free: () => !isMicBusyBesides('driving'),
+    hints: WAKE_HINTS,
+    onCalled: (request) => { void ownRequest(request); },
+});
+
+function waitToBeCalled(): void {
+    if (running && !busy && canBeCalled()) nameListener.start();
+}
+
+async function ownRequest(request: string): Promise<void> {
+    if (!running || busy) return;
+    busy = true;
+    const drive = generation;
+    try {
+        const outcome = await dialog(() => attend(request));
+        if (outcome === 'stop' && drive === generation) await stopDriving('voice');
+    } finally {
+        busy = false;
+        // Someone may have written meanwhile.
+        if (running) { if (waiting.length > 0) void drain(); else waitToBeCalled(); }
+    }
+}
+
+/** Anything that is not a message to send: the agenda, a reminder, a question. This part uses AI. */
+async function askBrain(content: string): Promise<'done' | 'stop'> {
+    const outcome = await converse(await brain(content));
+    if (outcome.end === 'stop') return 'stop';
+    if (outcome.end === 'later') await say(LEAVE_FOR_LATER);
+    return 'done';
+}
+
+// Sending a message uses no AI, so it costs nothing: the phone listens, the
+// request is understood on the phone, and the phone's own reader does the talking.
+
+async function sayFree(text: string): Promise<void> {
+    if (!running) return;
+    update({ phase: 'speaking', line: text });
+    const id = nextId('say');
+    const done = waitFor('onDrivingSpeechDone', id, 15000 + text.length * 120);
+    drivingNative.speak(forSpeech(text), id);
+    await done;
+}
+
+async function askFree(question: string, maxMs = 12000, read = readDictation): Promise<DrivingAnswer> {
+    await sayFree(question);
+    let answer = read(await hear(maxMs));
+    if (answer.kind === 'silence' && running) {
+        await sayFree(NOT_HEARD + question);
+        answer = read(await hear(maxMs));
+    }
+    return answer;
+}
+
+const wordsOf = (answer: DrivingAnswer) => (answer.kind === 'other' ? answer.text : answer.kind === 'yes_with_content' ? answer.content : '');
+
+function contacts(): Contact[] {
+    return [...conversations].filter(([, c]) => !c.isSelf)
+        .map(([conversationId, c]) => ({ conversationId, name: (c.isGroup ? c.groupName : c.otherName) ?? '' }))
+        .filter((c) => c.name.trim());
+}
+
+async function attend(request: string): Promise<'done' | 'stop'> {
+    let content = request;
+    if (!content) {
+        await sayFree(CALLED);
+        content = await hear(12000);
+    }
+    const asked = readDictation(content);
+    if (asked.kind === 'stop_mode') return 'stop';
+    // Nothing said: it was not for Vorian (the radio, someone in the car).
+    if (asked.kind === 'silence') return 'done';
+    if (asked.kind === 'no' || asked.kind === 'later') { await sayFree('Bueno.'); return 'done'; }
+    if (conversations.size === 0) await loadConversations();
+    const known = contacts();
+    const wanted = readSendRequest(content, known);
+    if (wanted.kind === 'none') return askBrain(content);
+
+    let to = wanted.kind === 'to' ? wanted.contact : null;
+    let options = wanted.kind === 'which' ? wanted.options : [];
+    for (let tries = 0; !to && tries < 2 && running; tries += 1) {
+        const question = options.length > 1 ? `¿A cuál? ${options.slice(0, 3).map((c) => c.name).join(', o ')}.`
+            : tries === 0 && !wanted.text ? '¿A quién?' : 'No encontré ese nombre en tus chats. ¿A quién le escribo?';
+        const answer = await askFree(question);
+        if (answer.kind === 'stop_mode') return 'stop';
+        const said = wordsOf(answer);
+        if (!said) { await sayFree('Bueno.'); return 'done'; }
+        const found = readWho(said, options.length > 1 ? options : known);
+        if (found.length === 1) to = found[0]; else options = found;
+    }
+    if (!to) { await sayFree('No encontré a esa persona. No envié nada.'); return 'done'; }
+
+    let text = wanted.text;
+    if (!text) {
+        const answer = await askFree(ASK_WHAT_TO_SAY, 20000);
+        if (answer.kind === 'stop_mode') return 'stop';
+        text = answer.kind === 'yes_with_content' ? messageFrom(lastHeard()) : messageFrom(wordsOf(answer));
+        if (!text) { await sayFree('Bueno, no envié nada.'); return 'done'; }
+    }
+    for (let turn = 0; turn < 4 && running; turn += 1) {
+        const decision = readDecision(await askFree(`Para ${to.name}: ${text}. ¿Lo envío?`, 12000, readAnswer));
+        if (decision.kind === 'stop') return 'stop';
+        if (decision.kind === 'change') { text = decision.text; continue; }
+        if (decision.kind === 'send') await sayFree(await sendTo(to, text) ? 'Listo, enviado.' : 'No pude enviarlo. Revisa la conexión y vuelve a pedírmelo.');
+        else await sayFree('Bueno, no envié nada.');
+        return 'done';
+    }
+    await sayFree('No envié nada.');
+    return 'done';
+}
+
+const lastHeard = () => state.heard;
+
+/** Like a message typed in the chat. A second try is safe: the server knows it by its id. */
+async function sendTo(to: Contact, text: string): Promise<boolean> {
+    const userId = currentUserId;
+    const drive = generation;
+    if (!userId) return false;
+    update({ phase: 'thinking' });
+    const clientMessageId = createClientMessageId();
+    for (let tries = 0; tries < 2 && running && drive === generation; tries += 1) {
+        try {
+            await apiClient.post(`/conversations/${to.conversationId}/messages`, { text, client_message_id: clientMessageId }, {}, { expectedUserId: userId, timeoutMs: 15000 });
+            return true;
+        } catch { /* once more */ }
+    }
+    return false;
 }
 
 /**
@@ -724,7 +865,13 @@ function arrived(row: any): void {
 
 async function drain(): Promise<void> {
     if (busy || !running) return;
+    // The person is asking for something right now: their words go first.
+    if (nameListener.inRequest()) {
+        if (!gatherTimer) gatherTimer = clock.later(() => { gatherTimer = null; void drain(); }, 1500);
+        return;
+    }
     busy = true;
+    nameListener.stop();
     try {
         while (running && waiting.length > 0) {
             const firstConversation = waiting[0].conversation_id;
@@ -737,7 +884,7 @@ async function drain(): Promise<void> {
         }
     } finally {
         busy = false;
-        if (running) update({ phase: 'idle' });
+        if (running) { update({ phase: 'idle' }); waitToBeCalled(); }
     }
 }
 
@@ -822,6 +969,7 @@ let currentUserId: string | null = null;
 let startedAt = 0;
 let channel: ReturnType<typeof supabase.channel> | null = null;
 let offStopped: (() => void) | null = null;
+let offMic: (() => void) | null = null;
 
 export async function startDriving(userId: string): Promise<boolean> {
     if (!isDrivingAccount(userId)) return false;
@@ -850,6 +998,7 @@ export async function startDriving(userId: string): Promise<boolean> {
     offStopped = drivingNative.on('onDrivingStopped', () => {
         if (drive === generation) void stopDriving('notification');
     });
+    offMic = onMicBusyChange(() => nameListener.micChanged());
     seen.clear();
     void loadConversations();
     openLiveLine(userId);
@@ -857,7 +1006,11 @@ export async function startDriving(userId: string): Promise<boolean> {
     void dialog(async () => {
         const route = drivingNative.route();
         await say(route === 'bluetooth_music' ? START_LINE_BLUETOOTH_MUSIC : START_LINE);
-    }).then(() => { if (drive === generation) return keepFixedPhrases(); });
+    }).then(() => {
+        if (drive !== generation) return undefined;
+        waitToBeCalled();
+        return keepFixedPhrases();
+    });
     return true;
 }
 
@@ -868,6 +1021,9 @@ export async function stopDriving(by: 'screen' | 'notification' | 'voice' = 'scr
     if (!running || drive !== generation) return;
     running = false;
     generation++;
+    nameListener.stop();
+    offMic?.();
+    offMic = null;
     offAccount?.();
     offAccount = null;
     currentUserId = null;
@@ -895,10 +1051,11 @@ export const isDriving = () => running;
 export async function simulateIncoming(item: DrivingMessage): Promise<void> {
     if (!running || busy) return;
     busy = true;
+    nameListener.stop();
     try {
         await dialog(() => handle([item]));
     } finally {
         busy = false;
-        if (running && waiting.length) void drain();
+        if (running) { if (waiting.length) void drain(); else waitToBeCalled(); }
     }
 }

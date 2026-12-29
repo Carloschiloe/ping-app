@@ -5,13 +5,14 @@ const users = new Set<string>();
 const listeners = new Set<(busy: boolean) => void>();
 
 export function setMicBusy(who: string, busy: boolean): void {
-    const before = users.size > 0;
+    if (users.has(who) === busy) return;
     if (busy) users.add(who); else users.delete(who);
-    const after = users.size > 0;
-    if (before !== after) listeners.forEach((listener) => listener(after));
+    listeners.forEach((listener) => listener(users.size > 0));
 }
 
 export const isMicBusy = () => users.size > 0;
+/** Someone other than this one has the microphone. */
+export const isMicBusyBesides = (who: string) => [...users].some((user) => user !== who);
 
 export function onMicBusyChange(listener: (busy: boolean) => void): () => void {
     listeners.add(listener);

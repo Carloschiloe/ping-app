@@ -11,7 +11,7 @@ import { night as colors, nightGradients as gradients, radius, space } from '../
 import { fonts, nightType as type } from '../design/typography';
 import { useAuth } from '../context/AuthContext';
 import {
-    drivingModeAvailable, getDrivingState, onDrivingState, simulateIncoming, startDriving, stopDriving, type DrivingState,
+    canBeCalled, drivingModeAvailable, getDrivingState, onDrivingState, simulateIncoming, startDriving, stopDriving, type DrivingState,
 } from '../utils/drivingMode';
 
 // Driving mode: turned on here before driving. Then the phone goes away with
@@ -91,11 +91,12 @@ export default function DrivingScreen({ navigation }: any) {
 
                 {on ? (
                     <>
-                        <Text style={styles.status}>{STATUS[state.phase]}</Text>
+                        <Text style={styles.status}>{state.phase === 'idle' && canBeCalled() ? 'Di «Vorian» y pídeme' : STATUS[state.phase]}</Text>
                         {!!state.line && <Text style={styles.line} numberOfLines={4}>«{state.line}»</Text>}
                         {!!state.heard && <Text style={styles.heard} numberOfLines={2}>Entendí: {state.heard}</Text>}
 
                         <Glass style={styles.card}>
+                            {canBeCalled() && <Row icon="mic-outline" text="«Vorian, dile a Ana que voy atrasado» o «Vorian, ¿qué tengo hoy?»." />}
                             <Row icon="lock-closed-outline" text="Ya puedes bloquear la pantalla y guardar el teléfono." />
                             <Row icon="volume-high-outline" text={ROUTE[state.route]} />
                             {state.later.length > 0 && (
@@ -126,6 +127,7 @@ export default function DrivingScreen({ navigation }: any) {
                     <>
                         <Glass style={styles.card}>
                             <Row icon="chatbubble-ellipses-outline" text="Cuando te escriban en Vorian, te digo quién es y te ofrezco leer el mensaje o poner el audio." />
+                            {canBeCalled() && <Row icon="send-outline" text="Tú también puedes empezar: «Vorian, dile a Ana que voy atrasado»." />}
                             <Row icon="calendar-outline" text="Si hay algo para agendar, te lo propongo." />
                             <Row icon="mic-outline" text="Respondes con la voz. Nada se envía ni se agenda sin tu «sí»." />
                             <Row icon="time-outline" text="Di «después» y sigues manejando tranquilo." />
