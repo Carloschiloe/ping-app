@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readAnswer } from '../src/utils/drivingScript';
-import { readDecision, readSendRequest, readWho } from '../src/utils/drivingSend';
+import { readCallRequest, readDecision, readSendRequest, readWho } from '../src/utils/drivingSend';
+import { handsFreeCallOpened, placeHandsFreeCall, setCallOpener } from '../src/utils/handsFreeCall';
 
 const c = (name: string) => ({ conversationId: name, name });
 const all = [c('Ana Pérez'), c('Emi'), c('alejandra'), c('Juan Soto'), c('Juan Díaz'), c('Familia Díaz'), c('Los Primos')];
@@ -56,5 +57,54 @@ describe('driving mode: a message understood on the phone, without AI', () => {
         expect(flow).toContain("if (wanted.kind === 'none') return askBrain(content);");
         expect(flow.length).toBeGreaterThan(2000);
         expect(flow).not.toMatch(/\b(?:brain|say|ask|prepare|vorianVoice|streamVoice|converse)\(/);
+    });
+});
+
+describe('driving mode: a call asked for by voice, without AI', () => {
+    const call = (said: string) => {
+        const r: any = readCallRequest(said, all);
+        return [r.kind, r.contact?.name ?? r.options?.map((o: any) => o.name).join('/') ?? '', r.video ?? null];
+    };
+    it.each([
+        // What the owner really said on 2026-12-29.
+        ['Llama a Alejandra por favor llamada de voz', 'to', 'alejandra', false],
+        ['llama a Emi', 'to', 'Emi', false], ['¿Puedes llamar a Emi?', 'to', 'Emi', false],
+        ['videollamada a Emi', 'to', 'Emi', true], ['haz una video llamada con Ana', 'to', 'Ana Pérez', true],
+        ['quiero hacer una llamada de video a Emi', 'to', 'Emi', true], ['llama por video a Emi', 'to', 'Emi', true],
+        ['llama a Emi por video', 'to', 'Emi', true], ['márcale a Emi', 'to', 'Emi', false],
+        ['genera una llamada de voz para Alejandra', 'to', 'alejandra', false],
+        ['llama a la Emi', 'to', 'Emi', false], ['llama a Emi y dile que ya voy', 'to', 'Emi', false],
+        ['llama a Juan', 'which', 'Juan Soto/Juan Díaz', false], ['llama a Juan Díaz', 'to', 'Juan Díaz', false],
+        ['llama a Rodrigo', 'who', '', false], ['haz una llamada', 'who', '', false], ['llamar', 'who', '', false],
+        // Not a call to make now.
+        ['llama a Emi mañana a las 5', 'none', '', null], ['recuérdame llamar a Emi', 'none', '', null],
+        ['dile a Emi que me llame', 'none', '', null], ['la llamada con Emi a qué hora es', 'none', '', null],
+        ['agenda una llamada con Emi', 'none', '', null], ['qué tengo hoy', 'none', '', null], ['me llamo Carlos', 'none', '', null],
+    ])('"%s"', (said, kind, name, video) => expect(call(said)).toEqual([kind, name, video]));
+
+    it('asks first when the name was only more or less that one', () => {
+        expect((readCallRequest('llama a Emy', all) as any).sure).toBe(false);
+        expect((readCallRequest('llama a Emi', all) as any).sure).toBe(true);
+    });
+
+    it('waits until the call is over, and does not wait for one that never opened', async () => {
+        const clock = { later: (run: () => void, ms: number) => setTimeout(run, ms), cancel: (h: any) => clearTimeout(h) };
+        const wanted: any = { conversationId: 'x', type: 'voice', handsFree: true };
+        expect(await placeHandsFreeCall(wanted, clock)).toBe('not_opened');
+        const off = setCallOpener(() => true);
+        expect(await placeHandsFreeCall(wanted, clock, 20)).toBe('not_opened');
+        const going = placeHandsFreeCall(wanted, clock, 20);
+        const over = handsFreeCallOpened();
+        expect(await placeHandsFreeCall(wanted, clock)).toBe('not_opened');
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        over('no_answer');
+        expect(await going).toBe('no_answer');
+        off();
+    });
+
+    it('nobody talks over a call', () => {
+        const source = fs.readFileSync(path.join(__dirname, '../src/utils/drivingMode.ts'), 'utf8');
+        const drain = source.slice(source.indexOf('async function drain'));
+        expect(drain.indexOf("if (isMicBusyBesides('driving')) return;")).toBeLessThan(drain.indexOf('busy = true;'));
     });
 });

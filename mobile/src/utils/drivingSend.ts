@@ -1,4 +1,4 @@
-import { asWords, normalizeSpoken, type DrivingAnswer } from './drivingScript';
+import { asWords, hasTimeCue, normalizeSpoken, type DrivingAnswer } from './drivingScript';
 
 // Driving mode: sending a message the person starts, understood on the phone
 // itself. No AI takes part, so it costs nothing: the words after the name are
@@ -81,6 +81,42 @@ export function readSendRequest(said: string, contacts: Contact[]): SendRequest 
     }
     const text = question ? '' : messageFrom(words.slice(used).join(' '));
     return options.length === 1 ? { kind: 'to', contact: options[0], text } : { kind: 'which', options, text };
+}
+
+// "Llama a Ana", "márcale a Ana", "haz una videollamada con Ana", "llama por video a Ana".
+const CALL_VERB = '(?:(?:video\\s?)?ll[aá]ma(?:le|la|lo|me|r|rle|rla|rlo)?|m[aá]rca(?:le|r|rle)?|telefonea(?:r|le)?|comun[ií]ca(?:me|rme))';
+const CALL_NOUN = '(?:(?:haz(?:me|le)?|hacer(?:le|me)?|iniciar?|empieza|empezar|generar?|realizar?|abre|ponme)\\s+)?(?:una?\\s+)?(?:video\\s?)?llamad[ao]';
+const CALL_HOW = '(?:[\\s,]+(?:de|por|con)\\s+(?:voz|v[ií]deo|c[aá]mara|vorian)|\\s+ahora|\\s+por\\s+favor)*';
+const CALL = new RegExp(`^[¿¡\\s]*${POLITE}(?:${CALL_NOUN}|${CALL_VERB})${CALL_HOW}(?:\\s+(?:al?|con|para)\\s+(.+?))?[\\s.!?]*$`, 'i');
+const ASKS_ABOUT = /\b(?:que|cuando|cual|donde|como|cuanto|cuantas|hora)\b/;
+const ARTICLE = /^(?:mi|la|el|los|las|grupo)$/i;
+
+export type CallRequest =
+    | { kind: 'none' }
+    | { kind: 'who'; video: boolean; named: boolean }
+    | { kind: 'which'; video: boolean; options: Contact[] }
+    | { kind: 'to'; video: boolean; contact: Contact; sure: boolean };
+
+/** The name was said as it is written, not just something close to it. */
+export function namedExactly(said: string, contact: Contact): boolean {
+    const first = asWords(contact.name)[0];
+    return Boolean(first) && asWords(said).includes(first);
+}
+
+/** A call to make now. "Llama a Ana mañana a las 5" is for the agenda, not a call. */
+export function readCallRequest(said: string, contacts: Contact[]): CallRequest {
+    const match = CALL.exec(said.trim());
+    if (!match) return { kind: 'none' };
+    const video = /v[ií]deo|c[aá]mara/i.test(said);
+    if (!match[1]) return { kind: 'who', video, named: false };
+    let words = match[1].trim().split(/\s+/);
+    if (matchContact(words, contacts).used === 0) while (words.length > 1 && ARTICLE.test(words[0])) words = words.slice(1);
+    const { options, used } = matchContact(words, contacts);
+    const rest = words.slice(used).join(' ');
+    if (hasTimeCue(rest) || (ASKS_ABOUT.test(normalizeSpoken(rest)) && !/^y\s/i.test(rest))) return { kind: 'none' };
+    if (options.length === 0) return { kind: 'who', video, named: true };
+    if (options.length > 1) return { kind: 'which', video, options };
+    return { kind: 'to', video, contact: options[0], sure: namedExactly(words.slice(0, used).join(' '), options[0]) };
 }
 
 /** "A Ana", "es Ana Pérez", "la primera": the person named after Vorian asked. */

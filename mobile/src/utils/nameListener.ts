@@ -16,6 +16,8 @@ type Clock = { later(run: () => void, ms: number): ClockHandle; cancel(handle: C
 const OPEN_AFTER_MS = 600;
 /** Once called, how long a silence means the person finished. */
 const QUIET_MS = 1500;
+/** The phone itself already gave the phrase as finished: no need to wait that long. */
+const QUIET_AFTER_FINAL_MS = 600;
 /** With a radio on there may never be a silence. */
 const MAX_REQUEST_MS = 20_000;
 /** A session can die without saying so: a fresh one is opened now and then. */
@@ -102,9 +104,11 @@ export function createNameListener(input: {
             called = true;
             limitTimer = clock.later(settle, MAX_REQUEST_MS);
         }
-        if (current() !== before || !quietTimer) {
+        // Only the name so far: the request may be about to come.
+        const finished = Boolean(event?.isFinal && afterWake(current()));
+        if (current() !== before || finished || !quietTimer) {
             clock.cancel(quietTimer);
-            quietTimer = clock.later(settle, QUIET_MS);
+            quietTimer = clock.later(settle, finished ? QUIET_AFTER_FINAL_MS : QUIET_MS);
         }
     }
 
