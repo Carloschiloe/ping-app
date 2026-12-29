@@ -23,6 +23,7 @@ import { Camera } from 'expo-camera';
 import { apiClient, ApiError, API_URL } from '../api/client';
 import { releaseChannel, takeChannel } from '../lib/realtimeChannels';
 import { setActiveCall } from '../utils/activeCall';
+import { handsFreeCallOpened } from '../utils/handsFreeCall';
 import {
     buildCallPageUrl,
     buildCallPageOriginWhitelist,
@@ -54,6 +55,15 @@ const CallScreen = ({ route, navigation }: any) => {
     // A call has the microphone; listening for "Hola Vorian" waits.
     useEffect(() => { setMicBusy('call', true); return () => setMicBusy('call', false); }, []);
     const { conversationId, isIncoming = false } = route.params;
+    // Asked for by voice while driving: nobody holds the phone to the ear.
+    const handsFree = !!route.params.handsFree;
+    const throughCar = !!route.params.throughCar;
+    const unanswered = useRef(false);
+    useEffect(() => {
+        if (!handsFree) return;
+        const over = handsFreeCallOpened();
+        return () => over(unanswered.current ? 'no_answer' : 'done');
+    }, [handsFree]);
     const requestedCallType = route.params.type || route.params.callType;
     const isVideo = requestedCallType
         ? requestedCallType === 'video'
@@ -79,7 +89,7 @@ const CallScreen = ({ route, navigation }: any) => {
     const accepted = useRef(false);
     // Voice calls start on the earpiece, like a normal phone call; video
     // calls start on the speaker. The person can switch at any time.
-    const [isSpeaker, setIsSpeaker] = useState(isVideo);
+    const [isSpeaker, setIsSpeaker] = useState(isVideo || handsFree);
     const [audioRouteTick, setAudioRouteTick] = useState(0);
     const webviewRef = useRef<any>(null);
     const channelRef = useRef<any>(null);
@@ -230,9 +240,11 @@ const CallScreen = ({ route, navigation }: any) => {
             if (everConnected.current) return;
             setRinging(false);
             setCallProblem('No contesta. Puedes colgar y escribirle.');
+            // Driving: it hangs up by itself instead of asking for a touch.
+            if (handsFree) { unanswered.current = true; void latest.current.hangup(); }
         }, NO_ANSWER_MS);
         return () => clearTimeout(timer);
-    }, [isIncoming, loading]);
+    }, [handsFree, isIncoming, loading]);
 
     // The tone sounds inside the call page, so it comes out where the voice will.
     useEffect(() => { inject(`window.setRinging && window.setRinging(${ringing}); true;`); }, [inject, ringing]);
@@ -248,20 +260,22 @@ const CallScreen = ({ route, navigation }: any) => {
     // person had to do by hand) does take, so that is done here, right when
     // the call connects and again a moment later.
     const isSpeakerRef = useRef(isSpeaker);
+    const speakerTouched = useRef(false);
     useEffect(() => {
         isSpeakerRef.current = isSpeaker;
-        if (!canSwitchSpeaker) return;
+        // Already in the car's speakers: this would take it back to the phone.
+        if (!canSwitchSpeaker || (throughCar && isSpeaker && !speakerTouched.current)) return;
         void applyAudioRoute(!isSpeaker);
-    }, [isSpeaker]);
+    }, [isSpeaker, throughCar]);
     useEffect(() => {
-        if (!canSwitchSpeaker || audioRouteTick === 0) return;
+        if (!canSwitchSpeaker || audioRouteTick === 0 || (throughCar && !speakerTouched.current)) return;
         const reset = () => (isSpeakerRef.current
             ? applyAudioRoute(false)
             : applyAudioRoute(false).then(() => applyAudioRoute(true)));
         void reset();
         const later = [1500, 4000].map((ms) => setTimeout(() => { void reset(); }, ms));
         return () => later.forEach(clearTimeout);
-    }, [audioRouteTick]);
+    }, [audioRouteTick, throughCar]);
 
     useEffect(() => () => {
         if (!canSwitchSpeaker) return;
@@ -288,6 +302,7 @@ const CallScreen = ({ route, navigation }: any) => {
 
     const toggleSpeaker = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        speakerTouched.current = true;
         setIsSpeaker((prev: boolean) => !prev);
     };
 

@@ -91,6 +91,19 @@ describe('driving mode: listening between messages', () => {
         expect(t.recognizer.start).toHaveBeenCalledTimes(1);
     });
 
+    it('answers sooner when the phone already gave the request as finished', () => {
+        const t = setup();
+        t.listener.start(); vi.advanceTimersByTime(700);
+        t.say('Vorian llama a Alejandra'); t.say('Vorian, llama a Alejandra', true); vi.advanceTimersByTime(650);
+        expect(t.onCalled).toHaveBeenCalledWith('llama a Alejandra');
+        const only = setup();
+        only.listener.start(); vi.advanceTimersByTime(700);
+        only.say('Vorian', true); vi.advanceTimersByTime(1000);
+        expect(only.onCalled).not.toHaveBeenCalled();
+        only.say('dile a Ana que voy', true); vi.advanceTimersByTime(650);
+        expect(only.onCalled).toHaveBeenCalledWith('dile a Ana que voy');
+    });
+
     it('hears the name split in two pieces and ignores other talk', () => {
         const t = setup();
         t.listener.start(); vi.advanceTimersByTime(700);

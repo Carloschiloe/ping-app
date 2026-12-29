@@ -10,6 +10,7 @@ import { useCommitmentSync } from '../hooks/useCommitmentSync';
 import { useOfflineSync } from '../hooks/useOfflineSync';
 import { sendPendingMessage } from '../utils/pendingMessageSender';
 import { useOpenInVoice } from '../hooks/useOpenInVoice';
+import { setCallOpener } from '../utils/handsFreeCall';
 import { useVoiceLinks } from '../hooks/useVoiceLinks';
 import { useWakeWord } from '../hooks/useWakeWord';
 import { useInviteLinks } from '../hooks/useInviteLinks';
@@ -166,6 +167,13 @@ const PushNotificationHandler = () => {
     useCommitmentSync();
     useOfflineSync(sendPendingMessage);
     useOpenInVoice(navigationRef);
+    // Calls asked for by voice in driving mode.
+    useEffect(() => setCallOpener((call) => {
+        const here = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Call';
+        if (here === 'Call' || here === 'IncomingCall') return false;
+        (navigationRef as any).navigate('Call', call);
+        return true;
+    }), []);
     useVoiceLinks(navigationRef);
     useWakeWord(navigationRef);
     return null;

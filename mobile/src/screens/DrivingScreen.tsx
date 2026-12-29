@@ -24,6 +24,7 @@ const STATUS: Record<DrivingState['phase'], string> = {
     listening: 'Te escucho',
     thinking: 'Pensando',
     playing: 'Reproduciendo el audio',
+    calling: 'Llamando',
 };
 
 const ROUTE: Record<DrivingState['route'], string> = {
@@ -97,7 +98,7 @@ export default function DrivingScreen({ navigation }: any) {
                         {!!state.error && <Text style={styles.problem}>{state.error}</Text>}
 
                         <Glass style={styles.card}>
-                            {canBeCalled() && <Row icon="mic-outline" text="«Vorian, dile a Ana que voy atrasado» o «Vorian, ¿qué tengo hoy?»." />}
+                            {canBeCalled() && <Row icon="mic-outline" text="«Vorian, llama a Ana», «Vorian, dile a Ana que voy atrasado» o «Vorian, ¿qué tengo hoy?»." />}
                             <Row icon="lock-closed-outline" text="Ya puedes bloquear la pantalla y guardar el teléfono." />
                             <Row icon="volume-high-outline" text={ROUTE[state.route]} />
                             {state.later.length > 0 && (
@@ -128,7 +129,7 @@ export default function DrivingScreen({ navigation }: any) {
                     <>
                         <Glass style={styles.card}>
                             <Row icon="chatbubble-ellipses-outline" text="Cuando te escriban en Vorian, te digo quién es y te ofrezco leer el mensaje o poner el audio." />
-                            {canBeCalled() && <Row icon="send-outline" text="Tú también puedes empezar: «Vorian, dile a Ana que voy atrasado»." />}
+                            {canBeCalled() && <Row icon="send-outline" text="Tú también puedes empezar: «Vorian, llama a Ana» o «Vorian, dile que voy atrasado»." />}
                             <Row icon="calendar-outline" text="Si hay algo para agendar, te lo propongo." />
                             <Row icon="mic-outline" text="Respondes con la voz. Nada se envía ni se agenda sin tu «sí»." />
                             <Row icon="time-outline" text="Di «después» y sigues manejando tranquilo." />

@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { drivingNative, hasDrivingMode, type DrivingRoute } from '../../modules/vorian-alarm';
 import { Directory, File, Paths } from 'expo-file-system';
@@ -7,7 +7,8 @@ import { supabase, setSessionKeptAlive } from '../lib/supabase';
 import { resolveAttachmentUrl, resolvePrivateFileUrl } from '../lib/privateFiles';
 import { resolveMessageAttachmentPresentation, resolveMessageContent, resolvableAttachmentId } from './messageCompat';
 import { isMicBusyBesides, onMicBusyChange, setMicBusy } from './micBusy';
-import { messageFrom, readDecision, readSendRequest, readWho, type Contact } from './drivingSend';
+import { messageFrom, namedExactly, readCallRequest, readDecision, readSendRequest, readWho, type Contact } from './drivingSend';
+import { placeHandsFreeCall } from './handsFreeCall';
 import { reportAppError } from './appTelemetry';
 import { createNameListener } from './nameListener';
 import { createClientMessageId } from './synchronization';
@@ -16,7 +17,7 @@ import { isDrivingAccount, onDrivingAccountExit } from './drivingAccount';
 import { createDrivingClock, type ClockHandle } from './drivingClock';
 import { getDeviceTimeZone } from './timeZone';
 import {
-    announcement, ASK_WHAT_TO_SAY, asksToSchedule, CALLED, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName,
+    announcement, ASK_WHAT_TO_SAY, asksToSchedule, CALLED, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName, ONE_MOMENT,
     forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readDictation, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
     ownReplyCheckNote, saidNothingToSchedule, saysReplySent, scheduleRequest, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
 } from './drivingScript';
@@ -28,7 +29,7 @@ import {
 // a commitment created) goes through Vorian's own brain, which proposes it
 // and runs it only after the person's "sí". "Después" leaves it for later.
 
-export type DrivingPhase = 'off' | 'idle' | 'speaking' | 'listening' | 'thinking' | 'playing';
+export type DrivingPhase = 'off' | 'idle' | 'speaking' | 'listening' | 'thinking' | 'playing' | 'calling';
 
 export type DrivingState = {
     phase: DrivingPhase;
@@ -232,7 +233,23 @@ async function streamVoice(spoken: string): Promise<'played' | 'heard' | 'failed
     }
 }
 
-async function say(text: string): Promise<void> {
+/** While the person asks for something, the phone's own reader talks: it starts at once and costs nothing. */
+let phoneVoice = false;
+const say = (text: string) => (phoneVoice ? sayFree(text) : sayAsVorian(text));
+
+async function sayFree(text: string): Promise<void> {
+    if (!running || !text.trim()) return;
+    update({ phase: 'speaking', line: text });
+    const drive = generation;
+    const startedAt = Date.now();
+    const id = nextId('say');
+    const done = waitFor('onDrivingSpeechDone', id, 15000 + text.length * 120);
+    drivingNative.speak(forSpeech(text), id);
+    // The phone's reader refused at once: better Vorian's voice than silence.
+    if (!(await done) && running && drive === generation && Date.now() - startedAt < 2000) await sayAsVorian(text);
+}
+
+async function sayAsVorian(text: string): Promise<void> {
     if (!running || !text.trim()) return;
     update({ phase: 'speaking', line: text });
     const drive = generation;
@@ -629,6 +646,8 @@ async function ownRequest(request: string): Promise<void> {
     if (!running || busy) return;
     busy = true;
     const drive = generation;
+    // Seen at once on the screen: the car's sound takes a second to open.
+    update({ phase: 'thinking', heard: request || state.heard });
     try {
         const outcome = await dialog(() => attend(request));
         if (outcome === 'stop' && drive === generation) await stopDriving('voice');
@@ -641,23 +660,23 @@ async function ownRequest(request: string): Promise<void> {
 
 /** Anything that is not a message to send: the agenda, a reminder, a question. This part uses AI. */
 async function askBrain(content: string): Promise<'done' | 'stop'> {
-    const outcome = await converse(await brain(content));
-    if (outcome.end === 'stop') return 'stop';
-    if (outcome.end === 'later') await say(LEAVE_FOR_LATER);
-    return 'done';
+    phoneVoice = true;
+    try {
+        // The brain takes some seconds: the person knows meanwhile that they were heard.
+        const answer = brain(content);
+        await say(ONE_MOMENT);
+        update({ phase: 'thinking' });
+        const outcome = await converse(await answer);
+        if (outcome.end === 'stop') return 'stop';
+        if (outcome.end === 'later') await say(LEAVE_FOR_LATER);
+        return 'done';
+    } finally {
+        phoneVoice = false;
+    }
 }
 
 // Sending a message uses no AI, so it costs nothing: the phone listens, the
 // request is understood on the phone, and the phone's own reader does the talking.
-
-async function sayFree(text: string): Promise<void> {
-    if (!running) return;
-    update({ phase: 'speaking', line: text });
-    const id = nextId('say');
-    const done = waitFor('onDrivingSpeechDone', id, 15000 + text.length * 120);
-    drivingNative.speak(forSpeech(text), id);
-    await done;
-}
 
 async function askFree(question: string, maxMs = 12000, read = readDictation): Promise<DrivingAnswer> {
     await sayFree(question);
@@ -690,6 +709,8 @@ async function attend(request: string): Promise<'done' | 'stop'> {
     if (asked.kind === 'no' || asked.kind === 'later') { await sayFree('Bueno.'); return 'done'; }
     if (conversations.size === 0) await loadConversations();
     const known = contacts();
+    const call = readCallRequest(content, known);
+    if (call.kind !== 'none') return attendCall(call, known);
     const wanted = readSendRequest(content, known);
     if (wanted.kind === 'none') return askBrain(content);
 
@@ -724,6 +745,58 @@ async function attend(request: string): Promise<'done' | 'stop'> {
     }
     await sayFree('No envié nada.');
     return 'done';
+}
+
+/** "Llama a Ana", "haz una videollamada a Ana": also without AI. */
+async function attendCall(call: Exclude<ReturnType<typeof readCallRequest>, { kind: 'none' }>, known: Contact[]): Promise<'done' | 'stop'> {
+    let to = call.kind === 'to' ? call.contact : null;
+    let sure = call.kind === 'to' && call.sure;
+    let options = call.kind === 'which' ? call.options : [];
+    for (let tries = 0; !to && tries < 2 && running; tries += 1) {
+        const choosing = options.length > 1;
+        const question = choosing ? `¿A cuál? ${options.slice(0, 3).map((c) => c.name).join(', o ')}.`
+            : tries === 0 && call.kind === 'who' && !call.named ? '¿A quién llamo?' : 'No encontré ese nombre en tus chats. ¿A quién llamo?';
+        const answer = await askFree(question);
+        if (answer.kind === 'stop_mode') return 'stop';
+        const said = wordsOf(answer);
+        if (!said) { await sayFree('Bueno, no llamé.'); return 'done'; }
+        const found = readWho(said, choosing ? options : known);
+        if (found.length === 1) { to = found[0]; sure = choosing || namedExactly(said, to); } else options = found;
+    }
+    if (!to) { await sayFree('No encontré a esa persona. No llamé a nadie.'); return 'done'; }
+    const info = conversations.get(to.conversationId);
+    if (!info) { await sayFree('No pude llamar. Vuelve a pedírmelo.'); return 'done'; }
+    // A name heard only more or less, or a whole group: asked first.
+    if (!sure || info.isGroup) {
+        const answer = await askFree(`¿Llamo a ${to.name}?`, 12000, readAnswer);
+        if (answer.kind === 'stop_mode') return 'stop';
+        if (answer.kind !== 'yes') { await sayFree('Bueno, no llamé.'); return 'done'; }
+    }
+    // Android only opens a call with Vorian on the screen.
+    if (AppState.currentState !== 'active') {
+        const seen = untilOnScreen(45_000);
+        await sayFree(`Para llamar a ${to.name}, deja Vorian en la pantalla. Te espero.`);
+        if (!(await seen)) { await sayFree('No pude llamar porque Vorian no está en la pantalla.'); return 'done'; }
+    }
+    await sayFree(`${call.video ? 'Videollamada' : 'Llamando'} a ${to.name}.`);
+    if (!running) return 'done';
+    update({ phase: 'calling' });
+    const outcome = await placeHandsFreeCall({
+        conversationId: to.conversationId, otherUser: info.otherUser, isGroup: info.isGroup, groupName: info.groupName,
+        type: call.video ? 'video' : 'voice', handsFree: true, throughCar: state.route === 'bluetooth',
+    }, clock);
+    if (outcome === 'no_answer') await sayFree(`${to.name} no contestó.`);
+    else if (outcome === 'not_opened') await sayFree('No pude abrir la llamada.');
+    return 'done';
+}
+
+/** Whether Vorian gets to the front of the screen in that time. */
+function untilOnScreen(ms: number): Promise<boolean> {
+    return new Promise((resolve) => {
+        const finish = (ok: boolean) => { clock.cancel(timer); change.remove(); resolve(ok && running); };
+        const change = AppState.addEventListener('change', (next) => { if (next === 'active') finish(true); });
+        const timer = clock.later(() => finish(false), ms);
+    });
 }
 
 const lastHeard = () => state.heard;
@@ -801,7 +874,7 @@ function markRead(items: DrivingMessage[]): void {
 
 // --- Messages arriving ---
 
-type ConversationInfo = { isSelf: boolean; isGroup: boolean; groupName: string | null; otherName: string | null };
+type ConversationInfo = { isSelf: boolean; isGroup: boolean; groupName: string | null; otherName: string | null; otherUser: any };
 let conversations = new Map<string, ConversationInfo>();
 
 async function loadConversations(): Promise<any[]> {
@@ -816,6 +889,7 @@ async function loadConversations(): Promise<any[]> {
                 isGroup: Boolean(c.isGroup),
                 groupName: c.isGroup ? (c.groupMetadata?.name ?? 'el grupo') : null,
                 otherName: c.otherUser?.full_name || c.otherUser?.email?.split('@')[0] || null,
+                otherUser: c.otherUser ?? null,
             });
         }
         conversations = next;
@@ -873,6 +947,8 @@ function arrived(row: any): void {
 
 async function drain(): Promise<void> {
     if (busy || !running) return;
+    // In a call: nobody talks over it. The messages are told when it ends.
+    if (isMicBusyBesides('driving')) return;
     // The person is asking for something right now: their words go first.
     if (nameListener.inRequest()) {
         if (!gatherTimer) gatherTimer = clock.later(() => { gatherTimer = null; void drain(); }, 1500);
@@ -1006,7 +1082,10 @@ export async function startDriving(userId: string): Promise<boolean> {
     offStopped = drivingNative.on('onDrivingStopped', () => {
         if (drive === generation) void stopDriving('notification');
     });
-    offMic = onMicBusyChange(() => nameListener.micChanged());
+    offMic = onMicBusyChange(() => {
+        nameListener.micChanged();
+        if (waiting.length > 0 && !isMicBusyBesides('driving')) void drain();
+    });
     seen.clear();
     void loadConversations();
     openLiveLine(userId);
