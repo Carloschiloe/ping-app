@@ -18,9 +18,12 @@ describe('driving mode: calling Vorian by name', () => {
         ['Hola Vorian. Hola Vorian, llama a Emi', 'llama a Emi'],
         ['holavorian avisa que llego a las 5', 'avisa que llego a las 5'],
         ['Hola Vorian', ''], ['Borean', ''],
+        ['Hey Vorian, escribe a Emi', 'escribe a Emi'], ['ey borian dile a Emi que ya', 'dile a Emi que ya'],
+        ['Aló, Vorian', ''], ['buenas Vorian', ''],
+        ['vamos a la casa Vorian dile a Emi que ya voy', 'dile a Emi que ya voy'],
     ])('"%s"', (heard, request) => expect(afterWake(heard)).toBe(request));
 
-    it.each(['', 'hola', 'le dije a Vorian que viniera', 'Florian llega mañana', 'qué linda la luna', 'hola lunes'])('"%s" is not a call', (heard) => {
+    it.each(['', 'hola', 'le dije a Vorian que viniera', 'la app de Vorian es buena', 'se llama Vorian', 'Florian llega mañana', 'qué linda la luna', 'hola lunes'])('"%s" is not a call', (heard) => {
         expect(afterWake(heard)).toBeNull();
     });
 });

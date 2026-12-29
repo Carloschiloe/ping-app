@@ -21,9 +21,11 @@ export function normalizeSpoken(text: string): string {
         .trim();
 }
 
+export const asWords = (text: string) => normalizeSpoken(text).split(' ').filter(Boolean);
+
 const YES_START = /^(si|sip|sii+|dale|ya|ok|okey|okay|bueno|claro|obvio|por favor|porfa|de una|perfecto|ya po|si po|bueno ya|a ver|hagale|hazlo|listo|correcto|exacto|eso|afirmativo|vale)\b/;
 // Words that only make a yes polite or explicit; anything else after the yes is content.
-const YES_FILLER = new Set(['si', 'po', 'pues', 'gracias', 'por', 'favor', 'porfa', 'dale', 'ya', 'claro', 'bueno', 'ok', 'okey', 'okay', 'vorian', 'leelo', 'lee', 'lo', 'leemelo', 'leela', 'ponlo', 'ponmelo', 'reproducelo', 'pon', 'escuchalo', 'escuchar', 'escucharlo', 'escucharlos', 'escuchalos', 'quiero', 'oirlo', 'oir', 'leer', 'hazlo', 'eso', 'a', 'ver', 'de', 'una', 'listo', 'perfecto', 'obvio', 'correcto', 'exacto', 'vale', 'y', 'e', 'que', 'me', 'el', 'mensaje', 'audio', 'agendalo', 'agenda', 'envialo', 'enviale', 'mandalo', 'manda']);
+const YES_FILLER = new Set(['si', 'po', 'pues', 'gracias', 'por', 'favor', 'porfa', 'dale', 'ya', 'claro', 'bueno', 'ok', 'okey', 'okay', 'vorian', 'leelo', 'lee', 'lo', 'leemelo', 'leela', 'ponlo', 'ponmelo', 'reproducelo', 'pon', 'escuchalo', 'escuchar', 'escucharlo', 'escucharlos', 'escuchalos', 'quiero', 'oirlo', 'oir', 'leer', 'hazlo', 'eso', 'a', 'ver', 'de', 'una', 'listo', 'perfecto', 'obvio', 'correcto', 'exacto', 'vale', 'y', 'e', 'que', 'me', 'el', 'mensaje', 'audio', 'agendalo', 'agenda', 'envialo', 'enviale', 'mandalo', 'manda', 'mandaselo', 'enviaselo', 'envia', 'mandale']);
 const NO_ONLY = /^(no |nop )?(no|nop|nopo|no po|no gracias|gracias|nada|no nada|no no|ninguno|negativo|dejalo|olvidalo|no quiero|no (lo |los )?quiero (escuchar|oir|escucharlo|escucharlos|oirlo|oirlos)|no (me )?(lo|los) (leas|pongas|escuches)|no (lo )?(escuches|leas)|no por ahora|no es necesario|no hace falta|asi esta bien|esta bien asi|no respondas|no le respondas|no le digas nada|no lo agendes|no lo envies|no lo mandes|cancela|cancelalo|no vorian|nada mas|no nada mas|eso es todo|eso seria)( gracias| vorian| po)*$/;
 const LATER = /\b(despues|mas tarde|luego|ahora no|ahorita no|en otro momento|en un rato|sigo manejando|estoy manejando|voy manejando|no puedo ahora|cuando llegue|lo veo despues|lo vemos despues|deja para despues|dejalo para despues)\b/;
 const STOP_MODE = /\b(termina|terminar|sal|salir|salte|apaga|apagar|desactiva|desactivar|cierra|cerrar)\b.*\b(modo conducir|modo manejo|modo auto|modo de conducir|modo de manejo)\b|\b(ya llegue|llegue a destino)\b/;
@@ -125,12 +127,11 @@ export function replyQuestion(items: DrivingMessage[]): string {
 
 export const ASK_WHAT_TO_SAY = '¿Qué le digo?';
 export const CALLED = 'Dime.';
+export const ONLY_MESSAGES = 'Manejando puedo enviar mensajes. Dime, por ejemplo: dile a Ana que voy en camino.';
 export const LEAVE_FOR_LATER = 'Listo, lo dejamos para después.';
 export const NOT_HEARD = 'No te escuché. ';
 export const DONE = 'Listo.';
 export const START_LINE = 'Modo conducir activado. Te aviso cuando te escriban.';
-/** Added to the first words when this phone can wait to be called. */
-export const CALL_ME = ' Si necesitas algo, llámame por mi nombre.';
 export const START_LINE_BLUETOOTH_MUSIC = 'Modo conducir activado. Te aviso cuando te escriban. Para que te escuche por el auto, conecta el teléfono al auto también para llamadas.';
 export const END_LINE = 'Modo conducir terminado.';
 

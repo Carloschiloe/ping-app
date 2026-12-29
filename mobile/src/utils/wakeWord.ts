@@ -11,7 +11,7 @@ const NAME = '(?:vorian|borian|vorean|borean|florian|forian|dorian|morian|gorian
 const WAKE_PATTERN = new RegExp(`(?:^|\\b)(?:hola|ola|oye|oe|hey|ey|ok|okey)\\s*${NAME}\\b|^(?!luna$)${NAME}$`);
 
 /** Words the phone's listener is told to expect, so it favours the name. */
-export const WAKE_HINTS = ['Vorian', 'Hola Vorian', 'Oye Vorian'];
+export const WAKE_HINTS = ['Vorian', 'Hola Vorian', 'Oye Vorian', 'Hey Vorian'];
 
 export function normalizeHeard(text: string): string {
     return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -22,14 +22,18 @@ export function isWakePhrase(text: unknown): boolean {
     return WAKE_PATTERN.test(normalizeHeard(text));
 }
 
-const GREETING = /^(?:hola|ola|oye|oe|hey|ey|ok|okey)$/;
+const GREET = '(?:hola|ola|oye|oie|oiga|oe|hey|ey|hei|ei|jey|ok|okey|okay|alo|buenas|escucha|escuchame|hello)';
+const GREETING = new RegExp(`^${GREET}$`);
 const NAME_ONLY = new RegExp(`^${NAME}$`);
-const GREETING_AND_NAME = new RegExp(`^(?:hola|ola|oye|oe|hey|ey|ok|okey)${NAME}$`);
-// Starting a sentence with the name alone: only spellings that are not also other people's names.
+const GREETING_AND_NAME = new RegExp(`^${GREET}${NAME}$`);
+// The name without a greeting: only spellings that are not also other people's names.
 const CLEAR_NAME = /^(?:vorian|borian|vorean|borean|vorin|boriam)$/;
+// "le dije a Vorian", "la app de Vorian": talking about it, not to it.
+const TALKING_ABOUT = /^(?:a|al|de|del|con|para|por|en|el|la|un|una|que|como|se|es|llama|llamado|sin|sobre|uso|usa|usar|usas|tengo|instala|instalar)$/;
 
 /**
- * What was said after calling Vorian: "Hola Vorian, dile a Ana que voy" gives
+ * What was said after calling Vorian, in any of the usual ways: "Hola Vorian,
+ * dile a Ana que voy", "Oye Vorian…", "Hey Vorian…" or just "Vorian…" give
  * "dile a Ana que voy"; the name alone gives ''. Null when nobody called.
  */
 export function afterWake(text: string): string | null {
@@ -39,7 +43,7 @@ export function afterWake(text: string): string | null {
     for (let i = 0; i < words.length && from < 0; i += 1) {
         if (GREETING_AND_NAME.test(plain[i])) from = i + 1;
         else if (GREETING.test(plain[i]) && NAME_ONLY.test(plain[i + 1] ?? '')) from = i + 2;
-        else if (i === 0 && CLEAR_NAME.test(plain[i])) from = 1;
+        else if (CLEAR_NAME.test(plain[i]) && !TALKING_ABOUT.test(plain[i - 1] ?? '')) from = i + 1;
     }
     if (from < 0) return isWakePhrase(text) ? '' : null;
     const rest = words.slice(from).join(' ').replace(/^[\s,.;:!¡?-]+/, '').trim();
