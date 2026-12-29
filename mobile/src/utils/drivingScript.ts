@@ -130,8 +130,8 @@ export const CALLED = 'Dime.';
 export const LEAVE_FOR_LATER = 'Listo, lo dejamos para después.';
 export const NOT_HEARD = 'No te escuché. ';
 export const DONE = 'Listo.';
-export const START_LINE = 'Modo conducir activado. Te aviso cuando te escriban.';
-export const START_LINE_BLUETOOTH_MUSIC = 'Modo conducir activado. Te aviso cuando te escriban. Para que te escuche por el auto, conecta el teléfono al auto también para llamadas.';
+export const START_LINE = 'Modo conducir activado. Te aviso cuando te escriban, y si me necesitas, dime Vorian.';
+export const START_LINE_BLUETOOTH_MUSIC = 'Modo conducir activado. Te aviso cuando te escriban, y si me necesitas, dime Vorian. Para que te escuche por el auto, conecta el teléfono al auto también para llamadas.';
 export const END_LINE = 'Modo conducir terminado.';
 
 /** The note Vorian's brain gets after a message was heard: propose an agenda item, if there is one. */

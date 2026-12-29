@@ -93,7 +93,8 @@ export default function DrivingScreen({ navigation }: any) {
                     <>
                         <Text style={styles.status}>{state.phase === 'idle' && canBeCalled() ? 'Di «Vorian» y pídeme' : STATUS[state.phase]}</Text>
                         {!!state.line && <Text style={styles.line} numberOfLines={4}>«{state.line}»</Text>}
-                        {!!state.heard && <Text style={styles.heard} numberOfLines={2}>Entendí: {state.heard}</Text>}
+                        {!!state.heard && <Text style={styles.heard} numberOfLines={2}>{state.phase === 'idle' ? 'Oigo' : 'Entendí'}: {state.heard}</Text>}
+                        {!!state.error && <Text style={styles.problem}>{state.error}</Text>}
 
                         <Glass style={styles.card}>
                             {canBeCalled() && <Row icon="mic-outline" text="«Vorian, dile a Ana que voy atrasado» o «Vorian, ¿qué tengo hoy?»." />}

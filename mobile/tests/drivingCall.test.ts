@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -66,10 +68,12 @@ describe('driving mode: listening between messages', () => {
             cancel: (h: any) => { if (h) clearTimeout(timers.get(h.id)); },
         };
         const onCalled = vi.fn();
-        const listener = createNameListener({ recognizer, clock, free, hints: [], onCalled });
+        const onHearing = vi.fn();
+        const onProblem = vi.fn();
+        const listener = createNameListener({ recognizer, clock, free, hints: [], onCalled, onHearing, onProblem });
         const emit = (name: string, event: any = {}) => [...(handlers.get(name) ?? [])].forEach((run) => run(event));
         const say = (transcript: string, isFinal = false) => emit('result', { isFinal, results: [{ transcript }] });
-        return { recognizer, onCalled, listener, emit, say };
+        return { recognizer, onCalled, onHearing, onProblem, listener, emit, say };
     }
 
     it('hands over the whole request once the person stops talking', () => {
@@ -126,6 +130,31 @@ describe('driving mode: listening between messages', () => {
         expect(t.recognizer.start.mock.calls.length).toBeLessThan(60);
     });
 
+    it('when the long listening closes at once, it uses short ones, and says so only if those fail too', () => {
+        const t = setup();
+        t.recognizer.start.mockImplementation((options: any) => { if (options.continuous) setTimeout(() => t.emit('error', { error: 'client' }), 50); });
+        t.listener.start(); vi.advanceTimersByTime(5000);
+        expect(t.recognizer.start.mock.lastCall?.[0].continuous).toBe(false);
+        expect(t.onProblem).not.toHaveBeenCalled();
+        t.say('oye Vorian, dile a Emi que ya voy', true); vi.advanceTimersByTime(1600);
+        expect(t.onHearing).toHaveBeenCalledWith('oye Vorian, dile a Emi que ya voy');
+        expect(t.onCalled).toHaveBeenCalledWith('dile a Emi que ya voy');
+
+        const broken = setup();
+        broken.recognizer.start.mockImplementation(() => { setTimeout(() => broken.emit('error', { error: 'network' }), 50); });
+        broken.listener.start(); vi.advanceTimersByTime(60_000);
+        expect(broken.onProblem).toHaveBeenCalledTimes(1);
+        expect(broken.onProblem).toHaveBeenCalledWith('network');
+    });
+
+    it('a quiet car is not a failure', () => {
+        const t = setup();
+        t.recognizer.start.mockImplementation(() => { setTimeout(() => t.emit('error', { error: 'no-speech' }), 3000); });
+        t.listener.start(); vi.advanceTimersByTime(120_000);
+        expect(t.onProblem).not.toHaveBeenCalled();
+        expect(t.recognizer.start.mock.calls.length).toBeGreaterThan(30);
+    });
+
     it('stops at once, and steps aside during a call', () => {
         let free = true;
         const t = setup(() => free);
@@ -150,5 +179,14 @@ describe('driving mode: listening between messages', () => {
         expect(told).toHaveBeenCalledTimes(2);
         expect(isMicBusyBesides('driving')).toBe(true);
         setMicBusy('call', false); setMicBusy('driving', false); off();
+    });
+});
+
+describe('Improvements arrive without closing the app', () => {
+    it('are looked for on opening and on coming back, and never put on in the middle of a drive or a call', () => {
+        const notice = fs.readFileSync(path.join(__dirname, '../src/components/UpdateNotice.tsx'), 'utf8');
+        expect(notice).toContain("state === 'active') void look()");
+        expect(notice).toContain('if (!ready || micBusy) return null;');
+        expect(fs.readFileSync(path.join(__dirname, '../App.tsx'), 'utf8')).toContain('<UpdateNotice />');
     });
 });
