@@ -47,6 +47,16 @@ export function readAnswer(heard: string | null | undefined): DrivingAnswer {
     return { kind: 'other', text: (heard ?? '').trim() };
 }
 
+// "Más tarde", "déjalo para después": leaving it, and not words for someone ("llego más tarde").
+const ONLY_LATER = /^(?:(?:no|ahora|mejor|ya|vorian|gracias|dejalo|deja|dejemoslo|lo vemos|lo veo|para|despues|mas tarde|luego|ahorita|en otro momento|en un rato|no puedo ahora|cuando llegue|(?:sigo|estoy|voy) manejando)\s*)+$/;
+
+/** Reads words that may be the message itself: "que llego más tarde" is not "leave it for later". */
+export function readDictation(heard: string | null | undefined): DrivingAnswer {
+    const answer = readAnswer(heard);
+    if (answer.kind === 'later' && !ONLY_LATER.test(normalizeSpoken(heard ?? ''))) return { kind: 'other', text: (heard ?? '').trim() };
+    return answer;
+}
+
 /** The original words after a leading yes, keeping accents and punctuation. */
 function originalAfterYes(heard: string, normalizedYes: string): string {
     const count = normalizedYes.split(' ').length;
@@ -114,10 +124,13 @@ export function replyQuestion(items: DrivingMessage[]): string {
 }
 
 export const ASK_WHAT_TO_SAY = '¿Qué le digo?';
+export const CALLED = 'Dime.';
 export const LEAVE_FOR_LATER = 'Listo, lo dejamos para después.';
 export const NOT_HEARD = 'No te escuché. ';
 export const DONE = 'Listo.';
 export const START_LINE = 'Modo conducir activado. Te aviso cuando te escriban.';
+/** Added to the first words when this phone can wait to be called. */
+export const CALL_ME = ' Si necesitas algo, llámame por mi nombre.';
 export const START_LINE_BLUETOOTH_MUSIC = 'Modo conducir activado. Te aviso cuando te escriban. Para que te escuche por el auto, conecta el teléfono al auto también para llamadas.';
 export const END_LINE = 'Modo conducir terminado.';
 
@@ -223,7 +236,9 @@ export function saidNothingToSchedule(answer: string, hasPending: boolean): bool
 
 /** Whether Vorian's last words wait for an answer. */
 export function expectsAnswer(answer: string, hasPending: boolean): boolean {
-    return hasPending || /\?\s*["»”]?\s*$/.test(answer.trim());
+    return hasPending || /\?\s*["»”]?\s*$/.test(answer.trim())
+        // "Dime qué quieres que le diga." asks too, without the question mark.
+        || /^(?!listo)[^«]*\b(?:dime|cuéntame)\s+(?:qué|a\s+quién|cuál|cuándo)(?![a-záéíóúñ])[^.!?]*[.!]?$/i.test(answer.trim());
 }
 
 /** "17:00" → "5 de la tarde", the way people say it; the phone's voice reads digits literally. */

@@ -1,0 +1,148 @@
+import type { ClockHandle } from './drivingClock';
+import { afterWake } from './wakeWord';
+
+// Driving mode, between messages: waits to be called by name. "Hola Vorian,
+// dile a Ana que voy atrasado" can be said in one go: once the name is heard,
+// it lets the person finish and hands over the words that came after it.
+
+export type Recognizer = {
+    start(options: any): void;
+    abort(): void;
+    addListener(event: any, listener: (event: any) => void): { remove(): void };
+};
+type Clock = { later(run: () => void, ms: number): ClockHandle; cancel(handle: ClockHandle | null | undefined): void };
+
+/** Time for the last user of the microphone to let it go. */
+const OPEN_AFTER_MS = 600;
+/** Once called, how long a silence means the person finished. */
+const QUIET_MS = 1500;
+/** With a radio on there may never be a silence. */
+const MAX_REQUEST_MS = 20_000;
+/** A session can die without saying so: a fresh one is opened now and then. */
+const RENEW_MS = 4 * 60_000;
+const LONGEST_PAUSE_MS = 15_000;
+
+export function createNameListener(input: {
+    recognizer: Recognizer;
+    clock: Clock;
+    /** False while someone else (a call) has the microphone. */
+    free(): boolean;
+    hints: string[];
+    onCalled(request: string): void;
+}) {
+    const { recognizer, clock } = input;
+    let wanted = false;
+    let open = false;
+    let openedAt = 0;
+    let failures = 0;
+    let said = '';
+    let partial = '';
+    let called = false;
+    let subscriptions: { remove(): void }[] = [];
+    let openTimer: ClockHandle | null = null;
+    let quietTimer: ClockHandle | null = null;
+    let limitTimer: ClockHandle | null = null;
+    let renewTimer: ClockHandle | null = null;
+
+    const current = () => `${said} ${partial}`.trim();
+
+    function close(): void {
+        for (const timer of [openTimer, quietTimer, limitTimer, renewTimer]) clock.cancel(timer);
+        openTimer = quietTimer = limitTimer = renewTimer = null;
+        subscriptions.forEach((s) => s.remove());
+        subscriptions = [];
+        said = '';
+        partial = '';
+        called = false;
+        if (!open) return;
+        open = false;
+        try { recognizer.abort(); } catch { /* already stopped */ }
+    }
+
+    function openIn(ms: number): void {
+        close();
+        if (wanted) openTimer = clock.later(() => { openTimer = null; listen(); }, ms);
+    }
+
+    /** The person finished: hand over what they asked, if it was really the name. */
+    function settle(): void {
+        const request = afterWake(current());
+        if (request === null) { called = false; clock.cancel(limitTimer); limitTimer = null; return; }
+        wanted = false;
+        close();
+        input.onCalled(request);
+    }
+
+    function heard(event: any): void {
+        const text = String(event?.results?.[0]?.transcript ?? '').trim();
+        const before = current();
+        if (event?.isFinal) {
+            if (text) said = `${said} ${text}`.trim();
+            partial = '';
+        } else if (text) partial = text;
+        if (current()) failures = 0;
+        if (afterWake(current()) === null) {
+            // Nobody called: only the last words matter ("hola" … "Vorian").
+            if (event?.isFinal && !called) said = said.split(/\s+/).slice(-2).join(' ');
+            return;
+        }
+        if (!called) {
+            called = true;
+            limitTimer = clock.later(settle, MAX_REQUEST_MS);
+        }
+        if (current() !== before || !quietTimer) {
+            clock.cancel(quietTimer);
+            quietTimer = clock.later(settle, QUIET_MS);
+        }
+    }
+
+    function ended(): void {
+        if (!open) return;
+        open = false;
+        if (called && afterWake(current()) !== null) { settle(); return; }
+        // Closing right away again and again: wait longer each time.
+        failures = Date.now() - openedAt < 5000 ? failures + 1 : 0;
+        openIn(failures === 0 ? 300 : Math.min(1000 * 2 ** (failures - 1), LONGEST_PAUSE_MS));
+    }
+
+    function listen(): void {
+        if (!wanted || open) return;
+        if (!input.free()) { openIn(3000); return; }
+        open = true;
+        openedAt = Date.now();
+        subscriptions = [
+            recognizer.addListener('result', heard),
+            recognizer.addListener('end', ended),
+            recognizer.addListener('error', ended),
+        ];
+        renewTimer = clock.later(renew, RENEW_MS);
+        try {
+            recognizer.start({
+                lang: 'es-CL',
+                interimResults: true,
+                // One long session: no beep each time it opens (Android 13 and later).
+                continuous: true,
+                addsPunctuation: true,
+                androidIntentOptions: { EXTRA_LANGUAGE_MODEL: 'free_form' },
+                contextualStrings: input.hints,
+            });
+        } catch {
+            ended();
+        }
+    }
+
+    function renew(): void {
+        renewTimer = null;
+        if (called) renewTimer = clock.later(renew, MAX_REQUEST_MS);
+        else openIn(300);
+    }
+
+    return {
+        start(): void { if (wanted) return; wanted = true; openIn(OPEN_AFTER_MS); },
+        stop(): void { wanted = false; failures = 0; close(); },
+        /** Called by name and still talking. */
+        inRequest: () => called,
+        /** Someone took or gave back the microphone. */
+        micChanged(): void { if (wanted && !input.free() && open) openIn(3000); },
+    };
+}
