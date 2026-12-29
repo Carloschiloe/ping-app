@@ -51,7 +51,9 @@ describe('driving mode: a message understood on the phone, without AI', () => {
 
     it('never reaches the paid brain or the paid voice', () => {
         const source = fs.readFileSync(path.join(__dirname, '../src/utils/drivingMode.ts'), 'utf8');
-        const flow = source.slice(source.indexOf('// Nothing here uses AI'), source.indexOf(' * The audio brought to the phone while'));
+        const flow = source.slice(source.indexOf('// Sending a message uses no AI'), source.indexOf(' * The audio brought to the phone while'));
+        // Everything else (agenda, questions) goes to the assistant.
+        expect(flow).toContain("if (wanted.kind === 'none') return askBrain(content);");
         expect(flow.length).toBeGreaterThan(2000);
         expect(flow).not.toMatch(/\b(?:brain|say|ask|prepare|vorianVoice|streamVoice|converse)\(/);
     });

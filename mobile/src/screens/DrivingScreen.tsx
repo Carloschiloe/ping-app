@@ -96,7 +96,7 @@ export default function DrivingScreen({ navigation }: any) {
                         {!!state.heard && <Text style={styles.heard} numberOfLines={2}>Entendí: {state.heard}</Text>}
 
                         <Glass style={styles.card}>
-                            {canBeCalled() && <Row icon="mic-outline" text="«Vorian, dile a Ana que voy atrasado». También sirve «hola», «oye» o «hey Vorian»." />}
+                            {canBeCalled() && <Row icon="mic-outline" text="«Vorian, dile a Ana que voy atrasado» o «Vorian, ¿qué tengo hoy?»." />}
                             <Row icon="lock-closed-outline" text="Ya puedes bloquear la pantalla y guardar el teléfono." />
                             <Row icon="volume-high-outline" text={ROUTE[state.route]} />
                             {state.later.length > 0 && (

@@ -16,7 +16,7 @@ import { createDrivingClock, type ClockHandle } from './drivingClock';
 import { getDeviceTimeZone } from './timeZone';
 import {
     announcement, ASK_WHAT_TO_SAY, asksToSchedule, CALLED, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName,
-    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, ONLY_MESSAGES, onlyMedia, readAnswer, readDictation, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
+    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readDictation, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
     ownReplyCheckNote, saidNothingToSchedule, saysReplySent, scheduleRequest, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
 } from './drivingScript';
 
@@ -631,8 +631,16 @@ async function ownRequest(request: string): Promise<void> {
     }
 }
 
-// Nothing here uses AI, so it costs nothing: the phone listens, the request
-// is understood on the phone, and the phone's own reader does the talking.
+/** Anything that is not a message to send: the agenda, a reminder, a question. This part uses AI. */
+async function askBrain(content: string): Promise<'done' | 'stop'> {
+    const outcome = await converse(await brain(content));
+    if (outcome.end === 'stop') return 'stop';
+    if (outcome.end === 'later') await say(LEAVE_FOR_LATER);
+    return 'done';
+}
+
+// Sending a message uses no AI, so it costs nothing: the phone listens, the
+// request is understood on the phone, and the phone's own reader does the talking.
 
 async function sayFree(text: string): Promise<void> {
     if (!running) return;
@@ -675,7 +683,7 @@ async function attend(request: string): Promise<'done' | 'stop'> {
     if (conversations.size === 0) await loadConversations();
     const known = contacts();
     const wanted = readSendRequest(content, known);
-    if (wanted.kind === 'none') { await sayFree(ONLY_MESSAGES); return 'done'; }
+    if (wanted.kind === 'none') return askBrain(content);
 
     let to = wanted.kind === 'to' ? wanted.contact : null;
     let options = wanted.kind === 'which' ? wanted.options : [];

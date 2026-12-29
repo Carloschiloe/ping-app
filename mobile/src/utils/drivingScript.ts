@@ -127,7 +127,6 @@ export function replyQuestion(items: DrivingMessage[]): string {
 
 export const ASK_WHAT_TO_SAY = '¿Qué le digo?';
 export const CALLED = 'Dime.';
-export const ONLY_MESSAGES = 'Manejando puedo enviar mensajes. Dime, por ejemplo: dile a Ana que voy en camino.';
 export const LEAVE_FOR_LATER = 'Listo, lo dejamos para después.';
 export const NOT_HEARD = 'No te escuché. ';
 export const DONE = 'Listo.';
