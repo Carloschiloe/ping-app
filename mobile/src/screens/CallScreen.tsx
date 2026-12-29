@@ -30,10 +30,13 @@ import {
     isCallPageUrl,
     getAllowedCallPermissionResources,
     parseCallBridgeMessage,
+    parseCallPageEvent,
     parseCallPeople,
     hangupEndsMyCall,
     parseMeetingBridgeMessage,
 } from '../utils/callBridge';
+import { publicPingSurface } from '../api/agentSurfaceAdapter';
+import { reportAppError } from '../utils/appTelemetry';
 import { useMeetingRecording } from '../hooks/useMeetingRecording';
 
 // Switching between earpiece and speaker is done through the phone's audio
@@ -57,7 +60,6 @@ const CallScreen = ({ route, navigation }: any) => {
     const { conversationId, isIncoming = false } = route.params;
     // Asked for by voice while driving: nobody holds the phone to the ear.
     const handsFree = !!route.params.handsFree;
-    const throughCar = !!route.params.throughCar;
     const unanswered = useRef(false);
     useEffect(() => {
         if (!handsFree) return;
@@ -80,6 +82,10 @@ const CallScreen = ({ route, navigation }: any) => {
     const [callUrl, setCallUrl] = useState<string | null>(null);
     const [isMuted, setIsMuted] = useState(false);
     const [isVideoOff, setIsVideoOff] = useState(!isVideo);
+    // A voice call can turn the camera on later, on either side.
+    const cameraAllowed = useRef(isVideo);
+    const [cameraBusy, setCameraBusy] = useState(false);
+    const [othersOnCamera, setOthersOnCamera] = useState(0);
     const [connectionLabel, setConnectionLabel] = useState('Conectando...');
     // Told to the caller while nobody is on the other side.
     const [callProblem, setCallProblem] = useState<string | null>(null);
@@ -102,6 +108,7 @@ const CallScreen = ({ route, navigation }: any) => {
         remoteName: remoteUser?.full_name || remoteUser?.email?.split('@')[0] || 'la otra persona',
         inject,
         isGroup,
+        openAssistant: () => navigation.navigate('Main', { screen: 'Chats', params: { screen: 'PingAI', params: { surface: publicPingSurface() } } }),
     });
     const meetingRef = useRef(meeting);
     meetingRef.current = meeting;
@@ -249,6 +256,10 @@ const CallScreen = ({ route, navigation }: any) => {
     // The tone sounds inside the call page, so it comes out where the voice will.
     useEffect(() => { inject(`window.setRinging && window.setRinging(${ringing}); true;`); }, [inject, ringing]);
 
+    // Speaker or earpiece is moved by the call page itself, which keeps the
+    // phone in call mode: that is what removes the echo. What follows is only
+    // for phones where the page says it could not.
+    //
     // The call audio plays inside a web view, and Android sends it to the
     // speaker unless told otherwise. Apply the chosen route, again once the
     // call connects (joining the call can reset it), and restore the normal
@@ -261,24 +272,28 @@ const CallScreen = ({ route, navigation }: any) => {
     // the call connects and again a moment later.
     const isSpeakerRef = useRef(isSpeaker);
     const speakerTouched = useRef(false);
+    // A video call, or one through the car, already starts where it should
+    // (headphones or car first, then the speaker): nothing to move.
+    const startsRight = isVideo || handsFree;
+    const moveSound = React.useCallback(() => {
+        if (!canSwitchSpeaker || (startsRight && !speakerTouched.current)) return;
+        const route = isSpeakerRef.current ? 'speaker' : 'earpiece';
+        inject(`window.setAudioRoute ? window.setAudioRoute('${route}') : window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'call-route', route: '${route}', ok: false })); true;`);
+    }, [inject, startsRight]);
     useEffect(() => {
         isSpeakerRef.current = isSpeaker;
-        // Already in the car's speakers: this would take it back to the phone.
-        if (!canSwitchSpeaker || (throughCar && isSpeaker && !speakerTouched.current)) return;
-        void applyAudioRoute(!isSpeaker);
-    }, [isSpeaker, throughCar]);
-    useEffect(() => {
-        if (!canSwitchSpeaker || audioRouteTick === 0 || (throughCar && !speakerTouched.current)) return;
-        const reset = () => (isSpeakerRef.current
-            ? applyAudioRoute(false)
-            : applyAudioRoute(false).then(() => applyAudioRoute(true)));
-        void reset();
-        const later = [1500, 4000].map((ms) => setTimeout(() => { void reset(); }, ms));
-        return () => later.forEach(clearTimeout);
-    }, [audioRouteTick, throughCar]);
+        moveSound();
+    }, [isSpeaker, moveSound]);
+    useEffect(() => { if (audioRouteTick > 0) moveSound(); }, [audioRouteTick, moveSound]);
+    const movedFromApp = useRef(false);
+    const moveSoundFromApp = () => {
+        movedFromApp.current = true;
+        if (isSpeakerRef.current) void applyAudioRoute(false);
+        else void applyAudioRoute(false).then(() => applyAudioRoute(true));
+    };
 
     useEffect(() => () => {
-        if (!canSwitchSpeaker) return;
+        if (!movedFromApp.current) return;
         void setAudioModeAsync({
             playsInSilentMode: true,
             allowsRecording: false,
@@ -293,11 +308,24 @@ const CallScreen = ({ route, navigation }: any) => {
         webviewRef.current?.injectJavaScript(`window.toggleMute(${newState}); true;`);
     };
 
-    const toggleVideo = () => {
+    const toggleVideo = async () => {
+        if (cameraBusy) return;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        const newState = !isVideoOff;
-        setIsVideoOff(newState);
-        webviewRef.current?.injectJavaScript(`window.toggleVideo(${newState}); true;`);
+        const on = isVideoOff;
+        if (on && !cameraAllowed.current) {
+            const camera = await Camera.requestCameraPermissionsAsync().catch(() => null);
+            if (!camera?.granted) {
+                Alert.alert('Falta el permiso de la cámara', 'Para mostrar tu cámara, permítela en los ajustes del teléfono.');
+                return;
+            }
+            cameraAllowed.current = true;
+        }
+        // The page answers with what really happened ('call-camera').
+        setCameraBusy(true);
+        setTimeout(() => setCameraBusy(false), 8000);
+        inject(`window.setCamera && window.setCamera(${on}); true;`);
+        // To be seen, the phone is held away from the ear.
+        if (on && !isSpeaker) { speakerTouched.current = true; setIsSpeaker(true); }
     };
 
     const toggleSpeaker = () => {
@@ -390,7 +418,7 @@ const CallScreen = ({ route, navigation }: any) => {
                 domStorageEnabled
                 allowsFullscreenVideo
                 onPermissionRequest={(request: any) => {
-                    const allowedResources = getAllowedCallPermissionResources(isVideo);
+                    const allowedResources = getAllowedCallPermissionResources(cameraAllowed.current);
                     const requestedResources = request.resources.filter((resource: string) =>
                         allowedResources.includes(resource)
                     );
@@ -436,6 +464,17 @@ const CallScreen = ({ route, navigation }: any) => {
                         meeting.onBridgeMessage(meetingMessage);
                         return;
                     }
+                    const page = parseCallPageEvent(event.nativeEvent.data);
+                    if (page) {
+                        if (page.type === 'call-videos') setOthersOnCamera(page.count);
+                        else if (page.type === 'call-route') { if (!page.ok) moveSoundFromApp(); }
+                        else if (page.type === 'call-camera') {
+                            setCameraBusy(false);
+                            setIsVideoOff(!page.on);
+                            if (!page.ok) Alert.alert('No se pudo abrir la cámara', 'La llamada sigue solo con voz. Puede que otra app la esté usando.');
+                        } else reportAppError(new Error(`Sonido de la llamada: ${page.problem}`), 'Llamada');
+                        return;
+                    }
                     const others = parseCallPeople(event.nativeEvent.data);
                     if (others !== null) {
                         othersInCallRef.current = others;
@@ -450,6 +489,7 @@ const CallScreen = ({ route, navigation }: any) => {
                         inject(`window.setCallPeople && window.setCallPeople(${JSON.stringify(peopleRef.current)}); true;`);
                     }
                     if (message.status === 'joining') {
+                        moveSound();
                         setConnectionLabel('Conectando...');
                     } else if (message.status === 'waiting') {
                         setConnectionLabel(isIncoming
@@ -495,8 +535,8 @@ const CallScreen = ({ route, navigation }: any) => {
                     )}
                 </View>
 
-                {/* A voice call has no picture: who it is with. */}
-                {!isVideo && othersInCall <= 1 && (
+                {/* Nobody's picture to show: who it is with. */}
+                {othersOnCamera === 0 && othersInCall <= 1 && (isVideoOff || othersInCall === 1) && (
                     <View style={styles.face} pointerEvents="none">
                         <LinearGradient colors={avatarGradient(displayName)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
                             {!isGroup && remoteUser?.avatar_url
@@ -539,21 +579,20 @@ const CallScreen = ({ route, navigation }: any) => {
                             </View>
                         )}
 
-                        {isVideo && (
-                            <View style={styles.controlCol}>
-                                <TouchableOpacity
-                                    style={[styles.controlBtn, isVideoOff && styles.controlBtnActive]}
-                                    onPress={toggleVideo}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={isVideoOff ? 'Encender la cámara' : 'Apagar la cámara'}
-                                >
-                                    <Ionicons name={isVideoOff ? 'videocam-off' : 'videocam'} size={24} color={colors.text} />
-                                </TouchableOpacity>
-                                <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>{isVideoOff ? 'Apagada' : 'Cámara'}</Text>
-                            </View>
-                        )}
+                        <View style={styles.controlCol}>
+                            <TouchableOpacity
+                                style={[styles.controlBtn, isVideo && isVideoOff && styles.controlBtnActive, cameraBusy && styles.controlBtnDisabled]}
+                                onPress={() => { void toggleVideo(); }}
+                                disabled={cameraBusy}
+                                accessibilityRole="button"
+                                accessibilityLabel={isVideoOff ? 'Encender la cámara' : 'Apagar la cámara'}
+                            >
+                                <Ionicons name={isVideoOff ? 'videocam-off' : 'videocam'} size={24} color={colors.text} />
+                            </TouchableOpacity>
+                            <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>{isVideo && isVideoOff ? 'Apagada' : 'Cámara'}</Text>
+                        </View>
 
-                        {isVideo && (
+                        {(isVideo || !isVideoOff) && (
                             <View style={styles.controlCol}>
                                 <TouchableOpacity
                                     style={[styles.controlBtn, isVideoOff && styles.controlBtnDisabled]}

@@ -25,4 +25,22 @@ describe('the call screen', () => {
     it('says so when no phone could be notified', () => {
         expect(screen).toContain('notice?.notified === 0');
     });
+
+    it('the speaker keeps the phone in call mode, so nobody hears themselves', () => {
+        expect(screen).toContain('window.setAudioRoute(');
+        // The old way only when the page says it could not.
+        expect(screen).toContain('if (!page.ok) moveSoundFromApp();');
+        expect(screen.match(/applyAudioRoute\(/g)).toHaveLength(4);
+    });
+
+    it('a voice call offers the camera too', () => {
+        expect(screen).toContain('window.setCamera(');
+        expect(screen).not.toMatch(/\{isVideo && \(/);
+    });
+
+    it('says where the summary of the call will be', () => {
+        const hook = readFileSync(join(__dirname, '../src/hooks/useMeetingRecording.ts'), 'utf8');
+        expect(hook).toContain('te llega a tu chat con Vorian');
+        expect(hook).toContain("confirmLabel: 'Ver mi chat'");
+    });
 });

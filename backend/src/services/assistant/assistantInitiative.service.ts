@@ -179,6 +179,7 @@ async function deliver(
     deps: InitiativeDeps,
     notice?: { body: string; spoken: true },
     opening?: string,
+    title = 'Vorian',
 ): Promise<void> {
     try {
         const conversationId = await deps.selfConversationId(recipient.userId);
@@ -195,7 +196,7 @@ async function deliver(
         if (recipient.pushToken) {
             await deps.push(
                 recipient.pushToken,
-                'Vorian',
+                title,
                 notice?.body ?? pushBody(answer),
                 notice ? { type: 'ping_assistant', kind, spoken: answer.slice(0, SPOKEN_SUMMARY_CHARS) } : { type: 'ping_assistant', kind },
             );
@@ -449,14 +450,14 @@ export function productionInitiativeDeps(now = new Date()): InitiativeDeps {
  * chat with Vorian and offers to note their commitments, which wait for a yes.
  * The key makes a retry say it only once.
  */
-export async function deliverMeetingSummary(userId: string, key: string, note: string): Promise<boolean> {
+export async function deliverMeetingSummary(userId: string, key: string, note: string, withWhom: string): Promise<boolean> {
     const { data, error } = await supabaseAdmin.from('profiles').select(RECIPIENT_COLUMNS).eq('id', userId).single();
     if (error || !data) throw new Error(`profiles: ${error?.message ?? 'not found'}`);
     const recipient = recipientFromRow(data);
     const deps = productionInitiativeDeps();
     if (!(await deps.claim(key, userId, 'meeting_summary', localDateKey(new Date(), recipient.timezone)))) return false;
     // The notification opens the chat with Vorian (not the live voice).
-    await deliver(recipient, 'meeting_summary', [key], note, deps);
+    await deliver(recipient, 'meeting_summary', [key], note, deps, undefined, `Resumen de tu llamada con ${withWhom}:`, 'Resumen de tu llamada');
     return true;
 }
 

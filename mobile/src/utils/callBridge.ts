@@ -24,6 +24,26 @@ export function isCallPageUrl(apiUrl: string, url: string): boolean {
     try { return new URL(url).origin === new URL(apiUrl).origin; } catch { return false; }
 }
 
+/** The other messages of the call page: camera, pictures, speaker and sound problems. */
+export type CallPageEvent =
+    | { type: 'call-camera'; on: boolean; ok: boolean }
+    | { type: 'call-videos'; count: number }
+    | { type: 'call-route'; route: 'speaker' | 'earpiece'; ok: boolean }
+    | { type: 'call-sound'; problem: string };
+
+export function parseCallPageEvent(raw: string): CallPageEvent | null {
+    try {
+        const value = JSON.parse(raw);
+        if (value?.type === 'call-camera') return { type: 'call-camera', on: value.on === true, ok: value.ok === true };
+        if (value?.type === 'call-videos' && Number.isInteger(value.count)) return { type: 'call-videos', count: value.count };
+        if (value?.type === 'call-route' && ['speaker', 'earpiece'].includes(value.route)) return { type: 'call-route', route: value.route, ok: value.ok === true };
+        if (value?.type === 'call-sound' && /^[a-z_]{3,40}$/.test(value.problem)) return { type: 'call-sound', problem: value.problem };
+    } catch {
+        return null;
+    }
+    return null;
+}
+
 export function getAllowedCallPermissionResources(isVideo: boolean): string[] {
     return isVideo ? ['AUDIO_CAPTURE', 'VIDEO_CAPTURE'] : ['AUDIO_CAPTURE'];
 }
