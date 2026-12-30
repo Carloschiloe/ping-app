@@ -9,6 +9,7 @@ import { resolveMessageAttachmentPresentation, resolveMessageContent, resolvable
 import { isMicBusyBesides, onMicBusyChange, setMicBusy } from './micBusy';
 import { messageFrom, namedExactly, readCallRequest, readDecision, readSendRequest, readWho, type Contact } from './drivingSend';
 import { placeHandsFreeCall } from './handsFreeCall';
+import { drivingHolds } from './callInBackground';
 import { reportAppError } from './appTelemetry';
 import { createNameListener } from './nameListener';
 import { createClientMessageId } from './synchronization';
@@ -1076,6 +1077,7 @@ export async function startDriving(userId: string): Promise<boolean> {
     offAccount = onDrivingAccountExit(() => { void stopDriving(); });
     currentUserId = userId;
     startedAt = Date.now();
+    drivingHolds(true);
     setMicBusy('driving', true);
     setSessionKeptAlive(true);
     update({ ...initial, phase: 'idle', route: drivingNative.route() });
@@ -1127,6 +1129,7 @@ export async function stopDriving(by: 'screen' | 'notification' | 'voice' = 'scr
     offStopped?.();
     offStopped = null;
     drivingNative.stop();
+    drivingHolds(false);
     setMicBusy('driving', false);
     setSessionKeptAlive(false);
     update(initial);
