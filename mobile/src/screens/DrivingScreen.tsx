@@ -10,6 +10,7 @@ import { PingOrb } from '../design/PingOrb';
 import { night as colors, nightGradients as gradients, radius, space } from '../design/tokens';
 import { fonts, nightType as type } from '../design/typography';
 import { useAuth } from '../context/AuthContext';
+import { useStayAwake } from '../hooks/useStayAwake';
 import {
     canBeCalled, drivingModeAvailable, getDrivingState, onDrivingState, simulateIncoming, startDriving, stopDriving, type DrivingState,
 } from '../utils/drivingMode';
@@ -43,6 +44,8 @@ export default function DrivingScreen({ navigation }: any) {
     const on = state.phase !== 'off';
 
     useEffect(() => onDrivingState(setState), []);
+    // With this on the screen it stays lit: a call asked for by voice only opens that way.
+    useStayAwake('vorian-driving', on);
 
     const start = async () => {
         if (!user?.id || starting) return;
@@ -72,7 +75,7 @@ export default function DrivingScreen({ navigation }: any) {
 
     return (
         <GlassBackdrop night moving={on}>
-            <ScrollView contentContainerStyle={[styles.page, { paddingTop: insets.top + space.lg, paddingBottom: Math.max(insets.bottom, 48) + space.xxl }]}>
+            <ScrollView style={styles.scroll} contentContainerStyle={[styles.page, { paddingTop: insets.top + space.lg, paddingBottom: space.lg }]}>
                 <View style={styles.top}>
                     <Text style={type.overline}>VORIAN</Text>
                     <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={12}>
@@ -106,12 +109,6 @@ export default function DrivingScreen({ navigation }: any) {
                             )}
                         </Glass>
 
-                        <Pressable onPress={stop} accessibilityRole="button" style={({ pressed }) => [styles.stop, pressed && styles.pressed]}>
-                            <Glass style={styles.stopGlass}>
-                                <Ionicons name="stop-circle-outline" size={22} color={colors.text} />
-                                <Text style={styles.stopText}>Terminar</Text>
-                            </Glass>
-                        </Pressable>
                         {__DEV__ && (
                             <Pressable
                                 onPress={() => void simulateIncoming({
@@ -134,6 +131,20 @@ export default function DrivingScreen({ navigation }: any) {
                             <Row icon="mic-outline" text="Respondes con la voz. Nada se envía ni se agenda sin tu «sí»." />
                             <Row icon="time-outline" text="Di «después» y sigues manejando tranquilo." />
                         </Glass>
+                    </>
+                )}
+            </ScrollView>
+            {/* Always in sight, above the phone's own buttons: inside the page it ended up under them. */}
+            <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.md) + space.md }]}>
+                {on ? (
+                    <Pressable onPress={stop} accessibilityRole="button" style={({ pressed }) => [styles.stop, pressed && styles.pressed]}>
+                        <Glass style={styles.stopGlass}>
+                            <Ionicons name="stop-circle-outline" size={22} color={colors.text} />
+                            <Text style={styles.stopText}>Terminar</Text>
+                        </Glass>
+                    </Pressable>
+                ) : (
+                    <>
                         {!available && (
                             <Text style={styles.problem}>El modo conducir llega con la próxima versión de la app.</Text>
                         )}
@@ -152,7 +163,7 @@ export default function DrivingScreen({ navigation }: any) {
                         <Text style={styles.hint}>Conecta el teléfono al auto por Bluetooth antes de empezar.</Text>
                     </>
                 )}
-            </ScrollView>
+            </View>
         </GlassBackdrop>
     );
 }
@@ -167,6 +178,8 @@ function Row({ icon, text }: { icon: any; text: string }) {
 }
 
 const styles = StyleSheet.create({
+    scroll: { flex: 1 },
+    footer: { paddingHorizontal: space.xl, paddingTop: space.md },
     page: { flexGrow: 1, paddingHorizontal: space.xl },
     top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     close: { width: 40, height: 40, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
@@ -184,17 +197,17 @@ const styles = StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'flex-start' },
     rowIcon: { marginRight: space.md, marginTop: 1 },
     rowText: { ...type.subhead, flex: 1, lineHeight: 20 },
-    startWrap: { marginTop: space.xl, borderRadius: radius.full, overflow: 'hidden' },
+    startWrap: { borderRadius: radius.full, overflow: 'hidden' },
     start: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.lg },
     startText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.onAccent },
-    stop: { marginTop: space.xl, borderRadius: radius.full, overflow: 'hidden' },
+    stop: { borderRadius: radius.full, overflow: 'hidden' },
     stopGlass: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.lg,
         borderRadius: radius.full, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassEdge,
     },
     stopText: { fontFamily: fonts.semibold, fontSize: 17, color: colors.text },
     hint: { ...type.caption, color: colors.textFaint, textAlign: 'center', marginTop: space.md },
-    problem: { ...type.subhead, color: colors.warning, textAlign: 'center', marginTop: space.lg },
+    problem: { ...type.subhead, color: colors.warning, textAlign: 'center', marginVertical: space.md },
     disabled: { opacity: 0.5 },
     pressed: { opacity: 0.85 },
     devLink: { alignSelf: 'center', marginTop: space.lg, padding: space.sm },

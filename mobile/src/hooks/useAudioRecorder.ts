@@ -13,6 +13,7 @@ import {
 } from '../lib/privateFiles';
 import { resolveRecordingDurationMs } from '../utils/audioRecording';
 import { isNetworkFailure } from '../utils/synchronization';
+import { useStayAwake } from './useStayAwake';
 
 interface UseAudioRecorderProps {
     conversationId: string;
@@ -35,6 +36,7 @@ export function useAudioRecorder({ conversationId, onAudioSent, onRecordingState
     // el código anterior.
     const recorderState = useAudioRecorderState(recorder, 250);
     const [isRecording, setIsRecording] = useState(false);
+    useStayAwake('vorian-voice-note', isRecording);
     const [recordingUri, setRecordingUri] = useState<string | null>(null);
     const [recordingDurationMs, setRecordingDurationMs] = useState(0);
     const recordingDurationRef = useRef(0);

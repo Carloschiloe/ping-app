@@ -38,6 +38,8 @@ import {
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
 import { reportAppError } from '../utils/appTelemetry';
 import { useMeetingRecording } from '../hooks/useMeetingRecording';
+import { useStayAwake } from '../hooks/useStayAwake';
+import { holdCall } from '../utils/callInBackground';
 
 // Switching between earpiece and speaker is done through the phone's audio
 // settings, which the app can only change on Android.
@@ -57,6 +59,8 @@ function applyAudioRoute(earpiece: boolean): Promise<void> {
 const CallScreen = ({ route, navigation }: any) => {
     // A call has the microphone; listening for "Hola Vorian" waits.
     useEffect(() => { setMicBusy('call', true); return () => setMicBusy('call', false); }, []);
+    // The phone never locks by itself in a call: locked, Android cuts the microphone.
+    useStayAwake('vorian-call');
     const { conversationId, isIncoming = false } = route.params;
     // Asked for by voice while driving: nobody holds the phone to the ear.
     const handsFree = !!route.params.handsFree;
@@ -383,6 +387,11 @@ const CallScreen = ({ route, navigation }: any) => {
         const release = setActiveCall(() => latest.current.leave());
         return () => { back.remove(); release(); };
     }, []);
+
+    // Locked with the button, or in another app, the call goes on. The page
+    // only has an address once the microphone was allowed.
+    const holding = !!callUrl;
+    useEffect(() => (holding ? holdCall(() => { void latest.current.hangup(); }) : undefined), [holding]);
 
     if (loading || !callUrl) {
         return (
