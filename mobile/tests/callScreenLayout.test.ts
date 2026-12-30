@@ -33,6 +33,12 @@ describe('the call screen', () => {
         expect(screen.match(/applyAudioRoute\(/g)).toHaveLength(4);
     });
 
+    it('one speaker button, marked only when it is on; a voice call starts without it', () => {
+        expect(screen).not.toMatch(/'ear'|Auricular/);
+        expect(screen).toContain('isSpeaker && styles.controlBtnActive');
+        expect(screen).toContain('useState(isVideo || handsFree);');
+    });
+
     it('a voice call offers the camera too', () => {
         expect(screen).toContain('window.setCamera(');
         expect(screen).not.toMatch(/\{isVideo && \(/);
