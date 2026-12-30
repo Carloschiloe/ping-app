@@ -580,11 +580,13 @@ const CallScreen = ({ route, navigation }: any) => {
                                 <TouchableOpacity
                                     style={[styles.controlBtn, isSpeaker && styles.controlBtnActive]}
                                     onPress={toggleSpeaker}
-                                    accessibilityLabel={isSpeaker ? 'Usar el auricular' : 'Usar el altavoz'}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Altavoz"
+                                    accessibilityState={{ selected: isSpeaker }}
                                 >
-                                    <Ionicons name={isSpeaker ? 'volume-high' : 'ear'} size={24} color={colors.text} />
+                                    <Ionicons name="volume-high" size={24} color={colors.text} />
                                 </TouchableOpacity>
-                                <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>{isSpeaker ? 'Altavoz' : 'Auricular'}</Text>
+                                <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.15}>Altavoz</Text>
                             </View>
                         )}
 
