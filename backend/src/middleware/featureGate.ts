@@ -34,6 +34,11 @@ export function assertLegacySatelliteWriterEnabled(
     );
 }
 
+/** Whether a non-MVP capability is on (its own switch and the master one). */
+export function isFeatureEnabled(envName: string): boolean {
+    return process.env.ENABLE_NON_MVP_CAPABILITIES === 'true' && process.env[envName] === 'true';
+}
+
 function createFeatureGate(envName: string, requiresNonMvpMaster: boolean) {
     return (_req: Request, res: Response, next: NextFunction) => {
         const masterGateEnabled = process.env.ENABLE_NON_MVP_CAPABILITIES === 'true';

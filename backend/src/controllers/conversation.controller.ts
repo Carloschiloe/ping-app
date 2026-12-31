@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Request, Response, NextFunction } from 'express';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { processUserMessage } from '../services/message.service';
@@ -88,6 +89,23 @@ export const createSelf = async (req: Request, res: Response): Promise<void> => 
 
 
 // GET /conversations — list all conversations for the current user
+export const latest = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const { data, error } = await supabaseAdmin
+            .from('conversation_participants')
+            .select('conversation_id, conversations(last_message_id)')
+            .eq('user_id', req.user!.id);
+        if (error) throw error;
+        const marks = (data || []).map((row: any) => {
+            const conversation = Array.isArray(row.conversations) ? row.conversations[0] : row.conversations;
+            return `${row.conversation_id}:${conversation?.last_message_id ?? ''}`;
+        }).sort();
+        res.json({ latest: createHash('sha256').update(marks.join('|')).digest('hex') });
+    } catch {
+        res.status(500).json({ error: 'Unable to check conversations' });
+    }
+};
+
 export const list = async (req: Request, res: Response): Promise<void> => {
     try {
         const userId = req.user!.id;

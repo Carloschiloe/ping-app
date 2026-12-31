@@ -65,6 +65,8 @@ type StoredTelemetry = {
     closed: boolean;
     events: M8LiveVoiceTelemetry[];
     conversationScopeHash?: string;
+    /** This server already saved the session's file, so memory holds all of it. */
+    saved?: boolean;
 };
 
 const telemetryByVoiceSession = new Map<string, StoredTelemetry>();
@@ -474,17 +476,24 @@ async function persistTelemetryEvent(actorUserId: string, event: M8LiveVoiceTele
     const next = waiting ?? previous.catch(() => undefined).then(async () => {
         telemetryWritesNotStarted.delete(event.voiceSessionId);
         const path = telemetryPath(actorUserId, event.voiceSessionId);
-        const existing = await downloadJson(path);
+        const inMemory = telemetryByVoiceSession.get(event.voiceSessionId);
+        const existing = inMemory?.saved ? null : await downloadJson(path);
         // If Storage was temporarily unavailable, the in-process event ledger
         // is the authoritative recovery source until the next successful
         // upload. This prevents the first recovered write from silently
         // discarding the events collected during the outage.
-        const inMemory = telemetryByVoiceSession.get(event.voiceSessionId);
         const recordEvents = mergeTelemetryEvents(
             Array.isArray(existing?.events) ? existing.events : [],
             inMemory?.events ?? [],
             [payload],
         );
+        // What an earlier server had saved is kept in memory too, so the next
+        // writes of this session need not read the file again.
+        if (existing && inMemory) {
+            inMemory.events = [...recordEvents];
+            inMemory.closed ||= existing.closed === true;
+            inMemory.createdAt = existing.createdAt || inMemory.createdAt;
+        }
         const now = new Date().toISOString();
         const record = {
             voiceSessionId: event.voiceSessionId,
@@ -499,6 +508,7 @@ async function persistTelemetryEvent(actorUserId: string, event: M8LiveVoiceTele
             sideEffects: recordEvents.some(item => Number(item?.sideEffects || 0) > 0) ? 1 : 0,
         };
         await uploadJson(path, record);
+        if (inMemory) inMemory.saved = true;
         await uploadJson(latestTelemetryPath(event.voiceSessionId), { actorUserIdHash: record.actorUserIdHash, voiceSessionId: event.voiceSessionId, updatedAt: now });
         await cleanupExpiredTelemetry();
         markTelemetryPersistenceReady();
