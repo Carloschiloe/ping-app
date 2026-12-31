@@ -379,7 +379,7 @@ describe('Archivados al final de la lista', () => {
 
     it('opens as its own page, left with its arrow or the back button of the phone', () => {
         expect(CHATS_SRC).toContain('accessibilityLabel="Volver a todos los chats"');
-        expect(CHATS_SRC).toMatch(/hardwareBackPress', \(\) => \{ setFilter\('all'\); return true; \}/);
+        expect(CHATS_SRC).toContain("useBackToClose(showingArchived, () => setFilter('all'))");
     });
 
     it('its own filtering logic (filter === "archived") still works, unchanged', () => {

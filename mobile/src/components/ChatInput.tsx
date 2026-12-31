@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AudioPlayer from './AudioPlayer';
 import { Glass } from '../design/Glass';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { colors, gradients, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
 import { formatRecordingDuration } from '../utils/audioRecording';
@@ -84,6 +85,7 @@ export const ChatInput = React.forwardRef<ChatInputHandle, ChatInputProps>(({
 }, ref) => {
     const insets = useSafeAreaInsets();
     const [showActions, setShowActions] = React.useState(false);
+    useBackToClose(showActions && !recordingUri, () => setShowActions(false));
     const inputRef = React.useRef<TextInput>(null);
     // While the keyboard is open it already covers the phone's navigation
     // bar, so keeping that space under the composer only left an empty gap

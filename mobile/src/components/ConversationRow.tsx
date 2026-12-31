@@ -25,6 +25,7 @@ import { Glass } from '../design/Glass';
 import { avatarGradient } from '../design/ScreenHeader';
 import { groupInitialsOf, initialsOf } from '../utils/initials';
 import { messagePreview } from '../utils/messagePreview';
+import { useDraftText } from '../utils/chatDrafts';
 
 const AVATAR_SIZE = 52;
 
@@ -85,7 +86,9 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
         ? groupMeta?.participants?.find((p: any) => p?.id === lastMsg?.sender_id)?.full_name?.trim().split(/\s+/)[0]
         : null;
     const groupSender = senderName ? `${senderName}: ` : '';
-    const preview = previewOverride ?? (isTyping
+    const draft = useDraftText(item.id);
+    const showDraft = !!draft && !isTyping && !isUnread;
+    const preview = showDraft ? `Borrador: ${draft.trim().replace(/\s+/g, ' ')}` : previewOverride ?? (isTyping
         ? (typers[0].isRecording ? 'Grabando audio…' : 'Escribiendo…')
         : (lastMsg && !isSystem ? `${groupSender}${messagePreview(lastMsg)}` : 'Sin mensajes aún'));
     // A screen reader hears what the row shows, not only the name.
@@ -105,7 +108,7 @@ export const ConversationRow = React.memo(function ConversationRow({ item, userI
     }));
 
     const ticks = (() => {
-        if (isTyping || !isByMe || !lastMsg) return null;
+        if (showDraft || isTyping || !isByMe || !lastMsg) return null;
         if (lastMsg.status === 'pending_offline') return <Ionicons name="time-outline" size={15} color={colors.textFaint} style={styles.tickGap} />;
         return <View style={styles.tickGap}><DeliveryTicks state={deliveryStateOf(lastMsg)} onList /></View>;
     })();

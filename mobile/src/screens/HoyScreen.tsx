@@ -35,6 +35,7 @@ import { CommitmentDetailSheet } from '../components/compromisos/CommitmentDetai
 import { RescheduleModal } from '../components/compromisos/RescheduleModal';
 import { ConfirmCommitmentModal } from '../components/compromisos/ConfirmCommitmentModal';
 import { CloseCommitmentSheet, type CloseOutcome } from '../components/compromisos/CloseCommitmentSheet';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { fetchCommitmentsDashboard } from '../hooks/useCommitmentsDashboard';
 import { useCloseCommitment, type ClosedNotice } from '../hooks/useCloseCommitment';
 import { WeekStrip } from '../components/hoy/WeekStrip';
@@ -130,6 +131,11 @@ export default function HoyScreen() {
             return !visible;
         });
     }, [clearFilters]);
+
+    // The last one opened is the first the phone's back button closes.
+    useBackToClose(calendarVisible, toggleCalendar);
+    useBackToClose(searchVisible, toggleSearch);
+    useBackToClose(view === 'historial', () => setView('mine'));
 
     // ─── Sheets ──────────────────────────────────────────────────────────────
     const [detailItem, setDetailItem] = useState<any | null>(null);

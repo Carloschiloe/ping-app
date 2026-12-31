@@ -1,7 +1,7 @@
 export type PendingSyncState = 'pending' | 'syncing' | 'result_unknown' | 'rejected';
 
 export type SyncResult =
-    | { state: 'confirmed' }
+    | { state: 'confirmed'; message?: unknown }
     | { state: 'result_unknown'; error: string }
     | { state: 'rejected'; error: string };
 
@@ -77,7 +77,7 @@ const sanitizeOfflineMeta = (value: unknown): Record<string, unknown> | undefine
     return Object.keys(safe).length > 0 ? safe : undefined;
 };
 
-const looksLikeTransientCredential = (value: string) =>
+export const looksLikeTransientCredential = (value: string) =>
     /\bBearer\s+[A-Za-z0-9._~-]+/i.test(value)
     || /[?&](token|signature|x-amz-signature|x-amz-credential)=/i.test(value);
 

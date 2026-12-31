@@ -27,7 +27,7 @@ export async function sendPendingMessage(msg: PendingMessage): Promise<SyncResul
             );
         }
 
-        await apiClient.post(`/conversations/${msg.conversationId}/messages`, {
+        const sent: any = await apiClient.post(`/conversations/${msg.conversationId}/messages`, {
             text: msg.text,
             meta: msg.meta,
             reply_to_id: msg.replyToId,
@@ -36,7 +36,7 @@ export async function sendPendingMessage(msg: PendingMessage): Promise<SyncResul
             attachmentId: attachment?.attachmentId,
             attachment: attachment?.attachmentId ? undefined : attachment,
         }, {}, { expectedUserId: msg.userId });
-        return { state: 'confirmed' };
+        return { state: 'confirmed', message: sent?.message };
     } catch (error) {
         return classifySendFailure(
             error instanceof ApiError ? error.status : null,

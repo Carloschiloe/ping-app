@@ -50,15 +50,15 @@ describe('a message that could not be sent stays with the person', () => {
         expect((await sendPendingMessage(waiting)).state).toBe('result_unknown');
         post.mockRejectedValueOnce(new (ApiError as any)('bloqueado', 403));
         expect((await sendPendingMessage(waiting)).state).toBe('rejected');
-        post.mockResolvedValueOnce({});
-        expect((await sendPendingMessage(waiting)).state).toBe('confirmed');
+        post.mockResolvedValueOnce({ message: { id: 's1' } });
+        expect(await sendPendingMessage(waiting)).toEqual({ state: 'confirmed', message: { id: 's1' } });
         expect(post.mock.calls[2][1].client_message_id).toBe('m1');
         expect(post.mock.calls[2][3]).toEqual({ expectedUserId: 'ana' });
     });
 
     it('one sender for the whole app, and failures caught on the promise itself', () => {
         const read = (file: string) => readFileSync(join(__dirname, '../src', file), 'utf8');
-        expect(read('navigation/index.tsx')).toContain('useOfflineSync(sendPendingMessage);');
+        expect(read('navigation/index.tsx')).toContain('placeSentMessage(queryClient, waiting.conversationId, result.message)');
         expect(read('hooks/useChatMessages.ts')).toContain('useOfflineSync();');
         expect(read('hooks/useChatMessages.ts')).toContain('sendNow(dataWithTemporalContext).catch(');
     });

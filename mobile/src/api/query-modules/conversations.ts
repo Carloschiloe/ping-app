@@ -58,6 +58,15 @@ function reconcileMessagePages(oldData: any, confirmed: any) {
     };
 }
 
+/** Puts a message the server accepted in its chat, in place of the one that was waiting. */
+export function placeSentMessage(queryClient: ReturnType<typeof useQueryClient>, conversationId: string, message: any) {
+    if (!message) return;
+    queryClient.setQueriesData(
+        { queryKey: ['conversation-messages', conversationId] },
+        (oldData: any) => reconcileMessagePages(oldData, message),
+    );
+}
+
 function realtimeMessageId(payload: any): string | null {
     const row = payload?.new || payload?.old;
     return typeof row?.message_id === 'string' ? row.message_id : null;
@@ -349,14 +358,7 @@ export const useSendConversationMessage = (conversationId: string) => {
             } : old));
         },
         onSuccess: (result: any) => {
-            const confirmed = result?.message;
-            if (!confirmed) return;
-            queryClient.setQueriesData(
-                { queryKey: ['conversation-messages', conversationId] },
-                (oldData: any) => {
-                    return reconcileMessagePages(oldData, confirmed);
-                }
-            );
+            placeSentMessage(queryClient, conversationId, result?.message);
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ['conversations'] });
