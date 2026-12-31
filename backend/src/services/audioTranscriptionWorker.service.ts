@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unlink, writeFile } from 'node:fs/promises';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
+import { QueuePace } from '../utils/queuePace';
 import {
     isTranscriptionConfigured,
     transcribeAudioDetailed,
@@ -48,6 +49,7 @@ type JobContext = {
     pipeline_version: string;
 };
 
+const pace = new QueuePace();
 let sweepRunning = false;
 let interval: NodeJS.Timeout | null = null;
 
@@ -115,6 +117,7 @@ export async function processNextAudioTranscriptionJob(): Promise<boolean> {
     // fields are all null, which is truthy in JavaScript. Validate its shape
     // before using the claimed identifier in more RPCs.
     if (!isClaimedJob(claimed, 'processing')) return false;
+    pace.busy();
     const job = claimed;
 
     let temporaryFile: string | undefined;
@@ -210,6 +213,7 @@ export async function processNextAudioTranscriptionJob(): Promise<boolean> {
 export async function processNextAudioAnalysisJob(): Promise<boolean> {
     const claimed = await rpc<unknown>('claim_audio_transcription_analysis', { p_worker_id: WORKER_ID });
     if (!isClaimedJob(claimed, 'completed')) return false;
+    pace.busy();
     const job = claimed;
 
     try {
@@ -285,7 +289,7 @@ export async function runAudioTranscriptionSweep() {
     }
 }
 
-export function wakeAudioTranscriptionWorker() {
+function sweepSoon() {
     queueMicrotask(() => {
         runAudioTranscriptionSweep().catch((error) => {
             console.error('[AudioWorker] Sweep failed', {
@@ -295,9 +299,15 @@ export function wakeAudioTranscriptionWorker() {
     });
 }
 
+/** A new audio is waiting. */
+export function wakeAudioTranscriptionWorker() {
+    pace.busy();
+    sweepSoon();
+}
+
 export function startAudioTranscriptionWorker() {
     if (interval) return;
     wakeAudioTranscriptionWorker();
-    interval = setInterval(wakeAudioTranscriptionWorker, SWEEP_INTERVAL_MS);
+    interval = setInterval(() => { if (pace.due()) sweepSoon(); }, SWEEP_INTERVAL_MS);
     interval.unref?.();
 }

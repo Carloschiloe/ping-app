@@ -54,6 +54,7 @@ import * as contactDiscoverySchema from '../schemas/contactDiscovery.schema';
 import {
     requireFeature, isFeatureEnabled,
 } from '../middleware/featureGate';
+import { TtlCache } from '../utils/ttlCache';
 import { createAgentRateLimiter } from '../middleware/agentRateLimit';
 import { getRateLimitStoreStatus } from '../middleware/rateLimitStore';
 import { getM8LiveVoiceTelemetryPersistenceStatus, recordLiveVoiceUsage } from '../services/m8LiveVoice.service';
@@ -81,13 +82,19 @@ const calendarEnabled = requireFeature('ENABLE_CALENDAR_INTEGRATION');
 // Calls are a core feature; only recording a call stays switched off.
 const callRecordingEnabled = requireFeature('ENABLE_CALL_RECORDING');
 
-// Health
+// Health. Render asks every five seconds and every open phone every fifteen:
+// one good answer from the database is enough for a minute. A bad one is not
+// kept, so the next question looks again.
+const databaseAnswered = new TtlCache<true>(60_000, 1);
 router.get('/health', async (req, res) => {
     try {
         // Liveness/readiness sólo necesita comprobar conectividad. Un COUNT
         // exacto fuerza trabajo innecesario sobre una tabla que puede crecer.
-        const { error } = await supabaseAdmin.from('profiles').select('id').limit(1);
-        if (error) throw error;
+        if (!databaseAnswered.get('ok')) {
+            const { error } = await supabaseAdmin.from('profiles').select('id').limit(1);
+            if (error) throw error;
+            databaseAnswered.set('ok', true);
+        }
         const durableStatus = getDurableAgentRuntimeStatus();
         const durableAgentRuntime = durableStatus.enabled;
         const agentConversationEvents = isAgentConversationTurnPersistenceEnabled();

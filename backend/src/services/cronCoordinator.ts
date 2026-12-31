@@ -90,6 +90,7 @@ export function startAgentHistoryReconciler() {
     // executes tools and is safe to run on more than one web instance because
     // the conversation event key is idempotent in Postgres.
     reconcileAgentHistory();
-    setInterval(reconcileAgentHistory, 60_000);
+    // A repair for the rare turn that was cut halfway: it can wait a little.
+    setInterval(reconcileAgentHistory, 5 * 60_000);
     hasAgentHistoryReconciler = true;
 }
