@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { AppState } from 'react-native';
 import * as Linking from 'expo-linking';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
@@ -60,7 +60,8 @@ export function openVoiceFromLink(
     return () => clearTimeout(timer);
 }
 
-export function useVoiceLinks(navigationRef: any) {
+/** `linkUsed` outlives a redraw of the screens (a new look): the link that opened the app is followed once. */
+export function useVoiceLinks(navigationRef: any, linkUsed: RefObject<boolean>) {
     const { user } = useAuth();
 
     useEffect(() => {
@@ -73,7 +74,7 @@ export function useVoiceLinks(navigationRef: any) {
         const flush = () => {
             if (disposed || !active || !pending) return;
             cancel?.();
-            cancel = openVoiceFromLink(navigationRef, pending, () => { pending = null; }, expiresAt);
+            cancel = openVoiceFromLink(navigationRef, pending, () => { pending = null; linkUsed.current = true; }, expiresAt);
         };
         const handle = (url: string | null) => {
             if (disposed) return;
@@ -85,7 +86,7 @@ export function useVoiceLinks(navigationRef: any) {
                 flush();
             }
         };
-        void Linking.getInitialURL().then(url => { if (!receivedLink) handle(url); }, () => undefined);
+        if (!linkUsed.current) void Linking.getInitialURL().then(url => { if (!receivedLink) handle(url); }, () => undefined);
         const subscription = Linking.addEventListener('url', ({ url }) => handle(url));
         const appState = AppState.addEventListener('change', state => {
             const next = state === 'active';
@@ -100,7 +101,7 @@ export function useVoiceLinks(navigationRef: any) {
             subscription.remove();
             appState.remove();
         };
-    }, [navigationRef]);
+    }, [navigationRef, linkUsed]);
 
     useEffect(() => {
         if (!user?.id) return;

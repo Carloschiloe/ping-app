@@ -11,7 +11,7 @@ describe('Welcome pages', () => {
     it('show once per person before the app, and permissions wait for them', () => {
         expect(nav).toContain('hasSeenWelcome(userId)');
         expect(nav).toContain('session && profileComplete && !welcomeSeen');
-        expect(nav).toContain('{signedIn && welcomeSeen && <PushNotificationHandler />}');
+        expect(nav).toContain('{signedIn && welcomeSeen && <PushNotificationHandler linkUsed={linkUsed} />}');
         expect(read('src/utils/welcome.ts')).toContain('`ping.welcome.v3:${userId}`');
     });
 

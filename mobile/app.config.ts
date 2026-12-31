@@ -102,6 +102,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
         extra: {
             ...base.extra,
+            testApp: testVariant,
             // Expo Go does not load the EAS profile env block. Keep the main
             // Ping voice capability visible there while preserving an
             // explicit false value for builds that intentionally disable it.
