@@ -350,10 +350,12 @@ export async function listAgentConversationTurns(
     limit = 100,
     options: { includeAssistantMemory?: boolean } = {},
 ): Promise<AgentConversationTurnRecord[]> {
-    await assertConversationParticipant(actorUserId, conversationId);
-    const { data, error } = await supabaseAdmin
+    // Asked together to save a trip; without the permission nothing is returned.
+    const allowed = assertConversationParticipant(actorUserId, conversationId);
+    const history = supabaseAdmin
         .from('agent_conversation_turns')
-        .select('id, conversation_id, actor_user_id, client_turn_key, input_text, input_mode, result_kind, result, created_at, conversations!inner(deleted_at, agent_history_cleared_at)')
+        .select(`id, conversation_id, actor_user_id, client_turn_key, input_text, input_mode, result_kind, created_at, conversations!inner(deleted_at, agent_history_cleared_at), ${
+            options.includeAssistantMemory ? 'result' : VISIBLE_RESULT_SELECT}`)
         .eq('conversation_id', conversationId)
         .eq('actor_user_id', actorUserId)
         .is('conversations.deleted_at', null)
@@ -364,10 +366,12 @@ export async function listAgentConversationTurns(
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(Math.min(Math.max(limit, 1), 200));
+    const [, { data, error }] = await Promise.all([allowed, history]);
 
     if (error) throw new AppError('Could not load the Agent conversation history', 500);
-    return (data || [])
-        .filter((row: any) => !isClearedAgentHistoryRow(row))
+    const rows = (data || []).filter((row: any) => !isClearedAgentHistoryRow(row));
+    if (!options.includeAssistantMemory) await fillVisibleResults(rows);
+    return rows
         .map((row: any) => ({
         id: row.id,
         conversationId: row.conversation_id,
@@ -380,6 +384,30 @@ export async function listAgentConversationTurns(
         createdAt: row.created_at,
         }))
         .reverse();
+}
+
+// The assistant's memory is over 90 % of each row and the app never sees it:
+// only the parts of an answer that the app shows are read from the database.
+const VISIBLE_RESULT_PARTS = ['kind', 'response', 'pendingActions', 'changed', 'initiative', 'debug'] as const;
+const VISIBLE_RESULT_SELECT = VISIBLE_RESULT_PARTS.map((part) => `part_${part}:result->${part}`).join(', ');
+
+async function fillVisibleResults(rows: any[]): Promise<void> {
+    for (const row of rows) {
+        if (row.result_kind !== 'response') continue;
+        row.result = {};
+        for (const part of VISIBLE_RESULT_PARTS) {
+            const value = row[`part_${part}`];
+            if (value !== null && value !== undefined) row.result[part] = value;
+        }
+    }
+    // Rows from before the assistant have other shapes: read whole.
+    const older = rows.filter((row) => row.result_kind !== 'response');
+    if (older.length === 0) return;
+    const { data, error } = await supabaseAdmin
+        .from('agent_conversation_turns').select('id, result').in('id', older.map((row) => row.id));
+    if (error) throw new AppError('Could not load the Agent conversation history', 500);
+    const results = new Map((data || []).map((row: any) => [row.id, row.result]));
+    for (const row of older) row.result = results.get(row.id);
 }
 
 /** Assistant memory holds internal ids; it never leaves the server. */
