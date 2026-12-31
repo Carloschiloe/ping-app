@@ -8,6 +8,7 @@
 // total to meeting_jobs.cost_usd), so the admin panel always shows it.
 import { randomUUID } from 'node:crypto';
 import { supabaseAdmin } from '../../lib/supabaseAdmin';
+import { QueuePace } from '../../utils/queuePace';
 import { costFor, recordAiUsage, type AiUsage } from '../aiUsage.service';
 import { deliverMeetingSummary, INITIATIVE_NOTE_PREFIX } from '../assistant/assistantInitiative.service';
 import { resolveAutomationTimezone } from '../automationTimezone.service';
@@ -246,6 +247,7 @@ export async function processNextMeetingJob(): Promise<boolean> {
     if (error) return false; // before the database change, or the database is away
     const job = (Array.isArray(data) ? data[0] : data) as JobRow | null;
     if (!job) return false;
+    pace.busy();
     try {
         await processJob(job);
     } catch (error: any) {
@@ -263,6 +265,7 @@ export async function processNextMeetingJob(): Promise<boolean> {
     return true;
 }
 
+const pace = new QueuePace();
 let interval: NodeJS.Timeout | null = null;
 let running = false;
 
@@ -277,12 +280,18 @@ export async function runMeetingSweep(): Promise<void> {
     }
 }
 
-export function wakeMeetingWorker(): void {
+function sweepSoon(): void {
     queueMicrotask(() => { runMeetingSweep().catch(() => undefined); });
+}
+
+/** A phone finished uploading its recording. */
+export function wakeMeetingWorker(): void {
+    pace.busy();
+    sweepSoon();
 }
 
 export function startMeetingWorker(): void {
     if (interval) return;
-    interval = setInterval(wakeMeetingWorker, SWEEP_INTERVAL_MS);
+    interval = setInterval(() => { if (pace.due()) sweepSoon(); }, SWEEP_INTERVAL_MS);
     interval.unref?.();
 }
