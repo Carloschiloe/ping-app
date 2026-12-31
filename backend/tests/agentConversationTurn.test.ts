@@ -363,6 +363,34 @@ describe('Agent conversation persistence', () => {
         expect(db.getCalledTables()).toEqual(['conversation_participants', 'agent_conversation_turns']);
     });
 
+    it('gives the app only the visible parts, whole for older shapes, and nothing without permission', async () => {
+        const row = (id: string, more: object) => ({
+            id, conversation_id: CONVERSATION_ID, actor_user_id: ACTOR_ID, client_turn_key: id, input_text: id, input_mode: 'text',
+            created_at: '2026-12-31T01:00:00.000Z', conversations: { deleted_at: null, agent_history_cleared_at: null }, ...more,
+        });
+        const answered = { status: 'answered', answer: 'Listo', citations: [] };
+        const plan = { kind: 'plan', plan: { humanReadableSummary: 'Crear' } };
+        setSupabaseAdminMock(createSupabaseAdminMock({
+            conversation_participants: [{ data: { conversation_id: CONVERSATION_ID }, error: null }],
+            agent_conversation_turns: [
+                { data: [
+                    row('now', { result_kind: 'response', part_kind: 'response', part_response: answered, part_changed: true, part_pendingActions: null }),
+                    row('older', { result_kind: 'plan', part_kind: 'plan' }),
+                ], error: null },
+                { data: [{ id: 'older', result: plan }], error: null },
+            ],
+        }));
+        const { listAgentConversationTurns } = await import('../src/services/agentConversationTurn.service');
+        const turns = await listAgentConversationTurns(ACTOR_ID, CONVERSATION_ID);
+        expect(turns.map((turn) => turn.result)).toEqual([plan, { kind: 'response', response: answered, changed: true }]);
+
+        setSupabaseAdminMock(createSupabaseAdminMock({
+            conversation_participants: [{ data: null, error: null }],
+            agent_conversation_turns: [{ data: [], error: null }],
+        }));
+        await expect(listAgentConversationTurns(ACTOR_ID, CONVERSATION_ID)).rejects.toThrow();
+    });
+
     it('clears the Agent projection with a reversible cutoff, without deleting events', async () => {
         const db = createSupabaseAdminMock({
             conversation_participants: [{ data: { conversation_id: CONVERSATION_ID }, error: null }],

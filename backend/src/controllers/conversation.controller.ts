@@ -135,11 +135,33 @@ export const list = async (req: Request, res: Response): Promise<void> => {
         // pinned_message_id y active_commitment_id pertenecen al modulo
         // Operacion (postergado) y todavia no existen en el esquema V2 —
         // se devuelven con defaults seguros de compatibilidad.
-        const { data: conversationsData, error: cErr } = await supabaseAdmin
-            .from('conversations')
-            .select('id, conversation_type, name, avatar_url, deleted_at, last_message_id, last_message_at, last_message_text')
-            .in('id', conversationIds)
-            .is('deleted_at', null);
+        //
+        // The three do not need each other: asked together, the list takes the
+        // time of the slowest one instead of the sum.
+        const [
+            { data: conversationsData, error: cErr },
+            { data: participantRows, error: apErr },
+            { data: unreadCountsData, error: unreadErr },
+        ] = await Promise.all([
+            supabaseAdmin
+                .from('conversations')
+                .select('id, conversation_type, name, avatar_url, deleted_at, last_message_id, last_message_at, last_message_text')
+                .in('id', conversationIds)
+                .is('deleted_at', null),
+            // All participants in these conversations (incluye al propio
+            // usuario para poder derivar quien es admin del grupo).
+            supabaseAdmin
+                .from('conversation_participants')
+                .select('conversation_id, user_id, role, profiles(id, email, full_name, avatar_url, last_seen)')
+                .in('conversation_id', conversationIds),
+            // Unread es una propiedad del receipt del actor, no del status global.
+            supabaseAdmin
+                .from('message_receipts')
+                .select('message_id, messages!inner(conversation_id, metadata, deleted_at, created_at)')
+                .eq('user_id', userId)
+                .is('read_at', null)
+                .in('messages.conversation_id', conversationIds),
+        ]);
 
         if (cErr) throw cErr;
         const activeConversationIds = (conversationsData || []).map((conversation) => conversation.id);
@@ -150,15 +172,10 @@ export const list = async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
-        // Get all participants in these conversations (incluye al propio
-        // usuario para poder derivar quien es admin del grupo).
-        const { data: allParticipants, error: apErr } = await supabaseAdmin
-            .from('conversation_participants')
-            .select('conversation_id, user_id, role, profiles(id, email, full_name, avatar_url, last_seen)')
-            .in('conversation_id', activeConversationIds);
-
         if (apErr) throw apErr;
-        await hidePrivateLastSeen(allParticipants || [], userId);
+        if (unreadErr) throw unreadErr;
+        const active = new Set(activeConversationIds);
+        const allParticipants = (participantRows || []).filter((p) => active.has(p.conversation_id));
 
         // The canonical conversation snapshot identifies the last message.
         // Fetching by those IDs avoids downloading the entire history of every
@@ -166,12 +183,15 @@ export const list = async (req: Request, res: Response): Promise<void> => {
         const lastMessageIds = (conversationsData || [])
             .map((conversation) => conversation.last_message_id)
             .filter((id): id is string => typeof id === 'string' && id.length > 0);
-        const { data: cachedLastMessages, error: cachedLastMessagesError } = lastMessageIds.length > 0
-            ? await supabaseAdmin
-                .from('messages')
-                .select('id, conversation_id, content, created_at, metadata, status, sender_id, deleted_at, message_receipts(*)')
-                .in('id', lastMessageIds)
-            : { data: [], error: null };
+        const [{ data: cachedLastMessages, error: cachedLastMessagesError }] = await Promise.all([
+            lastMessageIds.length > 0
+                ? supabaseAdmin
+                    .from('messages')
+                    .select('id, conversation_id, content, created_at, metadata, status, sender_id, deleted_at, message_receipts(*)')
+                    .in('id', lastMessageIds)
+                : { data: [], error: null },
+            hidePrivateLastSeen(allParticipants, userId),
+        ]);
 
         if (cachedLastMessagesError) throw cachedLastMessagesError;
 
@@ -203,16 +223,6 @@ export const list = async (req: Request, res: Response): Promise<void> => {
         }));
         const lastMessages = [...humanSnapshots, ...fallbackLastMessages.filter((message): message is NonNullable<typeof message> => message !== null)];
 
-        // Unread es una propiedad del receipt del actor, no del status global.
-        const { data: unreadCountsData, error: unreadErr } = await supabaseAdmin
-            .from('message_receipts')
-            .select('message_id, messages!inner(conversation_id, metadata, deleted_at, created_at)')
-            .eq('user_id', userId)
-            .is('read_at', null)
-            .in('messages.conversation_id', activeConversationIds);
-
-        if (unreadErr) throw unreadErr;
-
         const unreadCounts = (unreadCountsData || []).reduce((acc: Record<string, number>, receipt: any) => {
             const message = Array.isArray(receipt.messages) ? receipt.messages[0] : receipt.messages;
             // Someone who turned off read receipts has no «read» on the receipt
@@ -235,7 +245,7 @@ export const list = async (req: Request, res: Response): Promise<void> => {
         const participantMap: Record<string, any[]> = {};
         const otherParticipantMap: Record<string, any[]> = {};
         const adminIdMap: Record<string, string | null> = {};
-        allParticipants?.forEach(p => {
+        allParticipants.forEach(p => {
             if (!participantMap[p.conversation_id]) participantMap[p.conversation_id] = [];
             participantMap[p.conversation_id].push(p.profiles);
 
