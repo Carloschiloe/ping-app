@@ -44,7 +44,6 @@ export type VoiceSessionState =
     | 'cancelled'
     | 'failed';
 
-export type MicrophonePermissionState = 'unknown' | 'granted' | 'denied' | 'blocked' | 'restricted';
 export type TranscriptStatus = 'partial' | 'final' | 'failed';
 
 export interface TranscriptSegment {
@@ -126,17 +125,6 @@ export interface AgentSession {
     referents: ContextReferent[];
 }
 
-export interface VoiceSession {
-    voiceSessionId: string;
-    agentSessionId: string;
-    actorUserId: string;
-    surface: AgentSurface;
-    state: VoiceSessionState;
-    startedAt: string;
-    endedAt: string | null;
-    failureCode?: string;
-}
-
 export interface AgentInputEnvelope {
     inputId: string;
     actorUserId: string;
@@ -165,14 +153,3 @@ export interface AgentInputEnvelope {
     };
 }
 
-export interface AgentOutputEnvelope {
-    outputId: string;
-    inputId: string;
-    text: string;
-    modalities: Array<'text' | 'speech'>;
-    speechRef: string | null;
-    createdAt: string;
-    provenance: {
-        semanticSource: 'agent_response_text';
-    };
-}

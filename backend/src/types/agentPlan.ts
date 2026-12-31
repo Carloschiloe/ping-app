@@ -231,50 +231,10 @@ export type AgentPlanFailureMode =
     | 'missing_context'
     | 'policy_blocked';
 
-export interface AgentPlanValidationIssue {
-    code: AgentPlanFailureMode;
-    message: string;
-    stepId?: string;
-}
-
-export interface AgentPlanValidationResult {
-    valid: boolean;
-    issues: AgentPlanValidationIssue[];
-}
-
 export interface ClarificationQuestion {
     field: string;
     question: string;
     options?: { id: string; label: string }[];
-}
-
-export interface AgentPlanRiskSummary {
-    highestRiskLevel: 'low' | 'medium' | 'high';
-    riskLevelCounts: Record<'low' | 'medium' | 'high', number>;
-}
-
-// ─── AgentPlan (sección 8) ───────────────────────────────────────────────────
-export interface AgentPlan {
-    planId: string;
-    objective: AgentObjective;
-    status: AgentPlanStatus;
-    steps: AgentPlanStep[];
-    requiredConfirmations: ConfirmationPolicy[];
-    unresolvedInputs: ClarificationQuestion[];
-    riskSummary: AgentPlanRiskSummary;
-    canExecute: boolean;
-    createdAt: string;
-    validation: AgentPlanValidationResult;
-    failureMode?: AgentPlanFailureMode;
-    humanReadableSummary: string;
-    traceId?: string;
-    // M-4 (sección 5/9/10) — fingerprint determinístico del contenido
-    // material del plan (agentPlanDigest.service.ts#computePlanDigest,
-    // calculado por el orquestador para evitar un import circular con este
-    // archivo de tipos). Nunca contiene datos sensibles -- es un hash, no el
-    // plan serializado. Presente sólo cuando status==='ready_for_authorization'
-    // (nunca tiene sentido autorizar un plan bloqueado/incompleto).
-    planDigest?: string;
 }
 
 // ─── Public response DTO (sección 38) — deliberately minimal, mirrors the
@@ -310,35 +270,3 @@ export interface AgentPlanPublicResponse {
     planDigest?: string;
 }
 
-export function toPublicAgentPlanResponse(plan: AgentPlan): AgentPlanPublicResponse {
-    const primaryIssue = plan.validation.issues[0];
-    return {
-        planId: plan.planId,
-        status: plan.status,
-        objectiveType: plan.objective.objectiveType,
-        humanReadableSummary: plan.humanReadableSummary,
-        planDigest: plan.status === 'ready_for_authorization' ? plan.planDigest : undefined,
-        steps: plan.steps.map((step) => ({
-            stepId: step.stepId,
-            toolId: step.toolId,
-            operation: step.operation,
-            dependsOn: step.dependsOn,
-            expectedEffect: step.expectedEffect,
-            sideEffectClass: step.sideEffectClass,
-            riskLevel: step.riskLevel,
-            confirmationRequirement: step.confirmationRequirement,
-            conditionDescription: step.condition.description,
-        })),
-        canExecute: plan.canExecute,
-        clarification: plan.status === 'needs_clarification' ? plan.unresolvedInputs : undefined,
-        failureMode: plan.failureMode,
-        failureMessage: plan.failureMode ? primaryIssue?.message : undefined,
-    };
-}
-
-// ─── Scale/security limits (sección 47) ──────────────────────────────────────
-export const AGENT_PLAN_LIMITS = {
-    maxSteps: 8,
-    maxDependencyDepth: 4,
-    maxParallelSteps: 4,
-} as const;

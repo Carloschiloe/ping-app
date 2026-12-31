@@ -12,8 +12,8 @@ Ping (`20260712000000_baseline_v2.sql`) y, a partir de ahora, todas las
 migraciones futuras del proyecto.
 
 Nace de una auditoría que confirmó que el esquema anterior (`supabase/schema.sql`
-+ `supabase/schema.full.sql` + `backend/phase*.sql`) **no representa
-completamente** la base de datos real: tablas centrales (`conversations`,
++ `supabase/schema.full.sql` + `backend/phase*.sql`, retirados el 2026-12-31 y
+disponibles en el historial de git) **no representa completamente** la base de datos real: tablas centrales (`conversations`,
 `conversation_participants`) y varias columnas (`profiles.full_name`,
 `profiles.avatar_url`, `profiles.phone`, `messages.sender_id`) fueron creadas
 manualmente en Supabase Studio en algún momento, sin dejar ninguna migración

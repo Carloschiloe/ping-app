@@ -14,7 +14,6 @@
 //   - console.log output mirrors the existing [PING_PLAN_TRACE] convention
 //     (so it is also visible in local logs), in addition to the bounded
 //     in-memory buffer used by unit diagnostics.
-import { createHash } from 'crypto';
 import { getEnvConfig } from '../config/env';
 
 const MAX_ENTRIES = 50;
@@ -50,13 +49,6 @@ export function isAgentDeviceTraceEnabled(): boolean {
         && process.env.PING_AGENT_DEVICE_TRACE === 'true';
 }
 
-// Truncated (first 16 hex chars) SHA-256 -- enough to correlate the SAME
-// actor across two requests in the trace output, never enough to be
-// reversed into a usable identifier, and never the raw UUID itself.
-export function hashForTrace(value: string): string {
-    return createHash('sha256').update(value).digest('hex').slice(0, 16);
-}
-
 export function traceAgentDevice(traceId: string, label: string, data: Record<string, unknown>): void {
     if (!isAgentDeviceTraceEnabled()) return;
     try {
@@ -69,12 +61,6 @@ export function traceAgentDevice(traceId: string, label: string, data: Record<st
         // eslint-disable-next-line no-console
         console.log(`[PING_DEVICE_TRACE][${traceId}][${label}] (unserializable payload)`);
     }
-}
-
-// Read-only snapshot for the bounded debug endpoint -- newest last, exactly
-// as recorded; the endpoint layer decides pagination/formatting.
-export function getAgentDeviceTraceBuffer(): readonly AgentDeviceTraceEntry[] {
-    return buffer;
 }
 
 export function getAgentDeviceDebugMetadata(traceId: string): AgentDeviceDebugMetadata | undefined {

@@ -17,7 +17,6 @@ import type { AgentInputEnvelope, AgentSurface, CanonicalTranscript } from '../t
 export const MAX_AGENT_VOICE_BYTES = 10 * 1024 * 1024;
 export const MAX_AGENT_VOICE_DURATION_MS = 2 * 60 * 1000;
 export const MIN_AGENT_VOICE_DURATION_MS = 250;
-export const LOW_CONFIDENCE_ACTION_THRESHOLD = 0.65;
 
 export const AGENT_VOICE_MIME_TYPES = new Set([
     'audio/aac',

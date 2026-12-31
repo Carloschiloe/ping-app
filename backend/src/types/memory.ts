@@ -25,13 +25,6 @@ export type MemoryStatus = 'candidate' | 'active' | 'superseded' | 'invalidated'
 
 export type MemorySensitivity = 'normal' | 'sensitive' | 'restricted';
 
-// 'private' es el único valor CON efecto en este ticket (ver invariante de
-// alcance en la migración) -- 'conversation'/'shared' son aceptados por el
-// esquema para no requerir una migración futura sólo para agregar un valor,
-// pero ningún camino de lectura de este ticket los trata distinto de
-// 'private': la visibilidad real siempre es owner-only.
-export type MemoryVisibilityScope = 'private' | 'conversation' | 'shared';
-
 export type MemoryExtractionMethod = 'deterministic' | 'llm' | 'manual';
 
 export type MemorySourceType =
@@ -48,38 +41,6 @@ export interface MemoryEvidenceRef {
     messageId?: string | null;
     conversationId?: string | null;
     timestamp?: string | null;
-}
-
-// Forma completa de una fila real (post-validación, post-Core-resolution).
-export interface MemoryRecord {
-    id: string;
-    ownerUserId: string;
-    memoryType: MemoryType;
-    subjectPersonId: string | null;
-    subjectContactId: string | null;
-    subjectUnresolvedHint: string | null;
-    predicate: string;
-    objectValue: string;
-    canonicalText: string;
-    sourceType: MemorySourceType;
-    sourceId: string | null;
-    conversationId: string | null;
-    evidenceRefs: MemoryEvidenceRef[];
-    observedAt: string;
-    validFrom: string | null;
-    validUntil: string | null;
-    status: MemoryStatus;
-    supersededBy: string | null;
-    supersededAt: string | null;
-    confidence: number;
-    sensitivity: MemorySensitivity;
-    visibilityScope: MemoryVisibilityScope;
-    extractionMethod: MemoryExtractionMethod;
-    modelProvider: string | null;
-    modelVersion: string | null;
-    contentHash: string;
-    createdAt: string;
-    updatedAt: string;
 }
 
 // ─── Frontera de extracción LLM (sección "esquema de extracción") ──────────

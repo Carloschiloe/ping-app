@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import { createMeteredOpenAI } from './aiUsage.service';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { notifyCommitment } from './agreementNotice.service';
-import { assertCommitmentConversationParticipant, assertCommitmentOwner, assertCommitmentOwnerOrResponsible, assertConversationParticipant, assertOwnContact } from '../utils/authz';
+import { assertCommitmentConversationParticipant, assertCommitmentOwner, assertConversationParticipant, assertOwnContact } from '../utils/authz';
 import { normalizeCommitmentStatus } from '../utils/commitmentStatus';
 import { AppError } from '../utils/AppError';
 import {

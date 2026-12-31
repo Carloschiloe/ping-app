@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert } from 'react-native';
 import { supabase } from '../../lib/supabase';
@@ -263,14 +263,6 @@ export const useScheduleFollowUp = () => {
     return useMutation({
         mutationFn: async ({ id, followUpAt, nextAction }: { id: string; followUpAt: string; nextAction: string }) =>
             apiClient.post(`/commitments/${id}/follow-up`, { followUpAt, nextAction }),
-        onSuccess: invalidate,
-    });
-};
-
-export const useMarkActionCompleted = () => {
-    const invalidate = useCommitmentLifecycleInvalidation();
-    return useMutation({
-        mutationFn: async (id: string) => apiClient.post(`/commitments/${id}/action-completed`, {}),
         onSuccess: invalidate,
     });
 };

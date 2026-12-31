@@ -8,7 +8,6 @@ import type { ClarificationQuestion } from './agentPlan';
 import type { AgentDeviceDebugMetadata } from '../utils/agentDeviceTrace';
 import type { ReadExecutionResult } from './agentReadExecution';
 
-export type AgentTurnKind = 'response' | 'plan' | 'clarification' | 'unsupported' | 'read';
 export type AgentTurnConfirmationState = 'required' | 'received';
 
 export interface AgentTurnResponse {
@@ -114,33 +113,3 @@ export interface AgentPlanPresentation {
     objectiveType: string;               // e.g. 'communicate_message'
 }
 
-export interface AgentTurnInput {
-    actorUserId: string;
-    input?: string;
-    voiceInputToken?: string;
-    /** Signed voice provenance plus the transcript explicitly reviewed by the user. */
-    reviewedVoiceInputToken?: string;
-    conversationId?: string;
-    channel?: string;
-    locale?: string;
-    timezone?: string;
-    now?: Date;
-    traceId?: string;
-}
-
-// Helper to check if turn result is a plan requiring authorization
-export function isAgentTurnPlan(result: AgentTurnResult): result is AgentTurnPlan {
-    return result.kind === 'plan';
-}
-
-export function isAgentTurnResponse(result: AgentTurnResult): result is AgentTurnResponse {
-    return result.kind === 'response';
-}
-
-export function isAgentTurnClarification(result: AgentTurnResult): result is AgentTurnClarification {
-    return result.kind === 'clarification';
-}
-
-export function isAgentTurnUnsupported(result: AgentTurnResult): result is AgentTurnUnsupported {
-    return result.kind === 'unsupported';
-}

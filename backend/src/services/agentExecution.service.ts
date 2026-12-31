@@ -35,19 +35,6 @@ export interface ExecuteAuthorizationInput {
     historySourceTurnKey?: string;
 }
 
-export async function markAgentExecutionHistoryProjection(input: {
-    authorizationId: string;
-    actorUserId: string;
-    errorCode?: string | null;
-}): Promise<{ error: { code?: string; message?: string } | null }> {
-    const { error } = await supabaseAdmin.rpc('complete_agent_execution_history', {
-        p_authorization_id: input.authorizationId,
-        p_actor_user_id: input.actorUserId,
-        p_error_code: input.errorCode ?? null,
-    });
-    return { error };
-}
-
 function pgErrorToStatus(code: string | undefined): number {
     if (code === 'P0002') return 404;
     if (code === '42501') return 403;
@@ -240,7 +227,7 @@ export async function executeAuthorization(input: ExecuteAuthorizationInput): Pr
 
         const executor = getToolExecutor(step.toolId);
         if (!executor) {
-            const failed = await completeExecutionStep(execution.id, 'failed_terminal', undefined, 'tool_not_executable');
+            await completeExecutionStep(execution.id, 'failed_terminal', undefined, 'tool_not_executable');
             stepResults.push({ stepId: step.stepId, toolId: step.toolId, status: 'failed_terminal', failureCode: 'tool_not_executable', createdEntityRefs: [], updatedEntityRefs: [], messageSent: false, verified: false, idempotentReplay: false });
             traceExecution(input.traceId, 'STEP_TOOL_MISSING', { stepId: step.stepId, toolId: step.toolId });
             continue;

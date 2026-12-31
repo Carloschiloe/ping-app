@@ -19,46 +19,11 @@ import type {
     RetrievalTranscript,
 } from './retrieval';
 import type { MemoryFreshness, MemoryQueryCardinality, RetrievalMemory } from './memory';
-import type { AgentReadContext } from './agentDialogueState';
 
 // ─── Input ───────────────────────────────────────────────────────────────────
 // `channel` is contextual metadata only — it never changes authorization or
 // retrieval semantics, only informs diagnostics/future presentation layers.
 export type AgentChannel = 'mobile' | 'web' | 'voice' | 'device' | 'car' | string;
-
-export interface AgentContextInput {
-    actorUserId: string;
-    input: string;
-    conversationId?: string;
-    channel?: AgentChannel;
-    now?: string; // ISO timestamp; defaults to server "now" if absent
-    locale?: string;
-    timezone?: string; // IANA name; validated, never trusted blindly
-    // PING — REMOVE LLM AUTHORITY FROM PERSON SCOPE: an already-authorized
-    // person id the CALLER resolved and vouches for BEFORE this input ever
-    // reached the interpreter (e.g. a future voice/session flow that
-    // resolved a referent through its own authorization path) — never
-    // derived from parsed text, never supplied by an interpreter. This is
-    // one of the exactly two canonical sources allowed to establish
-    // BLOCKING person scope (the other being the deterministic interpreter's
-    // own structural cue extraction) — see
-    // agentContextBuilder.service.ts#canonicalPersonScope. No current caller
-    // populates this field; it exists so the authority boundary has a real,
-    // typed place to receive a legitimately authorized referent without
-    // ever routing it through personHints/LLM output.
-    authorizedPersonReferentId?: string;
-    // Sólo lo puede poblar el Agent Core después de que el usuario eligió
-    // uno de sus candidatos de una aclaración de lectura. Nunca llega desde
-    // el payload público ni desde el intérprete; retrieval lo vuelve a
-    // autorizar contra el actor antes de devolver evidencia.
-    authorizedCommitmentReferentId?: string;
-    // Core-derived, bounded context from the immediately preceding read in
-    // the same dialogue scope. It contains no raw utterance; canonical IDs,
-    // when present, are only re-authorized references, never evidence.
-    priorReadContext?: AgentReadContext | null;
-    // [PING_OVERDUE_TRACE] TEMPORARY — ver backend/src/utils/overdueTrace.ts. Remover junto con esa instrumentación.
-    traceId?: string;
-}
 
 // ─── Intent (sección 7) ──────────────────────────────────────────────────────
 // Taxonomía mínima justificada por las consultas objetivo reales del ticket
@@ -134,19 +99,6 @@ export type PriorReferenceIntent = 'single_entity' | 'result_set';
 export type AgentFollowUpAttribute = 'time' | 'date' | 'responsible' | 'status' | 'details';
 export type AgentDialogueControl = 'resume_suspended' | 'suspend_current';
 export type AgentDialogueAct = 'confirm' | 'reject' | 'defer' | 'correct' | 'clarify' | 'new_objective' | 'other';
-
-// Structural, non-authoritative summary of the immediately preceding read.
-// It is safe to expose to the language interpreter because it contains no
-// identifiers, titles, evidence, permissions, or other canonical facts. Core
-// remains responsible for re-authorizing the actual referent after semantic
-// interpretation.
-export interface AgentPriorReadSummary {
-    kind: 'commitment_query';
-    referentCount: number;
-    uniqueReferent: boolean;
-    entityTypes: Array<'commitment' | 'commitment_proposal'>;
-    hasTimeRange: boolean;
-}
 
 // Semantic temporal constraint proposed by the interpreter and resolved by
 // Core. The raw wording remains available in timeExpression for traceability,
@@ -487,11 +439,3 @@ export interface AgentContext {
     diagnostics?: AgentDiagnostics;
 }
 
-export interface AgentContextBudget {
-    commitments?: number;
-    events?: number;
-    messages?: number;
-    transcriptions?: number;
-    attachments?: number;
-    memory?: number;
-}

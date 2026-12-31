@@ -35,10 +35,6 @@ const loaded = new Function(`${M8_VOICE_FAREWELL_BROWSER_SOURCE}; return { isVoi
     farewellNormalize: (value: string) => string;
 };
 
-export function normalizeFarewell(value: string): string {
-    return loaded.farewellNormalize(value);
-}
-
 export function isVoiceFarewell(value: unknown): boolean {
     return loaded.isVoiceFarewell(value);
 }

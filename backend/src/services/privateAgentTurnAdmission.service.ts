@@ -1,7 +1,6 @@
 import { Pool } from 'pg';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { AgentTurnAdmissionService } from './agentTurnAdmission.service';
 
 const ADMISSION_RPC = 'admit_agent_turn_with_routing_mode';
 const CLAIM_RPC = 'claim_agent_turn_admission';
@@ -346,8 +345,3 @@ export function isPrivateAgentTurnDatabaseDiagnosticEnabled(): boolean {
         && process.env.PING_M7_PRIVATE_DB_CHECK === 'true';
 }
 
-export function createPrivateAgentTurnAdmissionService(): AgentTurnAdmissionService {
-    const databaseUrl = process.env.PING_M7_DATABASE_URL;
-    if (!databaseUrl) throw new Error('PING_M7_DATABASE_URL is required for private Agent Turn admission');
-    return new AgentTurnAdmissionService(new PrivateAgentTurnAdmissionService(databaseUrl));
-}
