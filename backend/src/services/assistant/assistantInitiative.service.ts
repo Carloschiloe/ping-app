@@ -354,7 +354,50 @@ export async function briefingNowForUser(userId: string): Promise<{ spoken: stri
     return briefingNow(recipientFromRow(data), productionInitiativeDeps(), isAgentConversationTurnPersistenceEnabled());
 }
 
+const MAX_LATE_ITEMS = 5;
+const LATE_PAGE = 1000;
+
+interface LateRow {
+    id: string;
+    title: string;
+    due_at: string;
+    owner_user_id: string;
+    assigned_to_user_id: string | null;
+}
+
+/** Everybody's commitments whose time passed lately, soonest first, by person. */
+async function loadLate(now: Date): Promise<Map<string, LateRow[]>> {
+    const byPerson = new Map<string, LateRow[]>();
+    const from = new Date(now.getTime() - Math.max(OVERDUE_GRACE_MS + OVERDUE_WINDOW_MS, OWED_GRACE_MS + OWED_WINDOW_MS));
+    for (let start = 0; ; start += LATE_PAGE) {
+        const { data, error } = await supabaseAdmin
+            .from('commitments')
+            .select('id, title, due_at, owner_user_id, assigned_to_user_id')
+            .eq('status', 'accepted')
+            .is('archived_at', null)
+            .gte('due_at', from.toISOString())
+            .lte('due_at', now.toISOString())
+            .order('due_at')
+            .order('id')
+            .range(start, start + LATE_PAGE - 1);
+        if (error) throw new Error(`commitments: ${error.message}`);
+        for (const row of (data || []) as LateRow[]) {
+            for (const person of new Set([row.owner_user_id, row.assigned_to_user_id])) {
+                if (person) byPerson.set(person, [...(byPerson.get(person) || []), row]);
+            }
+        }
+        if ((data || []).length < LATE_PAGE) return byPerson;
+    }
+}
+
 export function productionInitiativeDeps(now = new Date()): InitiativeDeps {
+    // One question per pass for everybody, not two per person.
+    let late: Promise<Map<string, LateRow[]>> | null = null;
+    const lateFor = async (userId: string, fromIso: string, toIso: string): Promise<LateRow[]> => {
+        const [from, to] = [Date.parse(fromIso), Date.parse(toIso)];
+        return ((await (late ??= loadLate(now))).get(userId) || [])
+            .filter((row) => Date.parse(row.due_at) >= from && Date.parse(row.due_at) <= to);
+    };
     return {
         now,
         async listRecipients() {
@@ -371,40 +414,21 @@ export function productionInitiativeDeps(now = new Date()): InitiativeDeps {
         },
         async listOverdue(userId, fromIso, toIso) {
             // The one who has to do it: the assignee, or the owner when there is none.
-            const { data, error } = await supabaseAdmin
-                .from('commitments')
-                .select('id, title, due_at')
-                .eq('status', 'accepted')
-                .is('archived_at', null)
-                .or(`assigned_to_user_id.eq.${userId},and(owner_user_id.eq.${userId},assigned_to_user_id.is.null)`)
-                .gte('due_at', fromIso)
-                .lte('due_at', toIso)
-                .order('due_at')
-                .limit(5);
-            if (error) throw new Error(`commitments: ${error.message}`);
-            return (data || []).map((row: any) => ({ id: row.id, title: row.title, dueAt: new Date(row.due_at).toISOString() }));
+            return (await lateFor(userId, fromIso, toIso))
+                .filter((row) => (row.assigned_to_user_id ?? row.owner_user_id) === userId)
+                .slice(0, MAX_LATE_ITEMS)
+                .map((row) => ({ id: row.id, title: row.title, dueAt: new Date(row.due_at).toISOString() }));
         },
         async listOwed(userId, fromIso, toIso) {
             // "Me deben": the user handed it to someone else, who accepted it.
-            const { data, error } = await supabaseAdmin
-                .from('commitments')
-                .select('id, title, due_at, assigned_to_user_id')
-                .eq('status', 'accepted')
-                .is('archived_at', null)
-                .eq('owner_user_id', userId)
-                .not('assigned_to_user_id', 'is', null)
-                .neq('assigned_to_user_id', userId)
-                .gte('due_at', fromIso)
-                .lte('due_at', toIso)
-                .order('due_at')
-                .limit(5);
-            if (error) throw new Error(`commitments: ${error.message}`);
-            const rows = data || [];
+            const rows = (await lateFor(userId, fromIso, toIso))
+                .filter((row) => row.owner_user_id === userId && row.assigned_to_user_id && row.assigned_to_user_id !== userId)
+                .slice(0, MAX_LATE_ITEMS);
             if (!rows.length) return [];
-            const names = await new SupabaseAssistantDataPort(userId).personNames(rows.map((row: any) => row.assigned_to_user_id));
-            return rows.map((row: any) => ({
+            const names = await new SupabaseAssistantDataPort(userId).personNames(rows.map((row) => row.assigned_to_user_id as string));
+            return rows.map((row) => ({
                 id: row.id, title: row.title, dueAt: new Date(row.due_at).toISOString(),
-                personName: names[row.assigned_to_user_id] ?? 'alguien',
+                personName: names[row.assigned_to_user_id as string] ?? 'alguien',
             }));
         },
         async countSentOn(userId, localDate) {

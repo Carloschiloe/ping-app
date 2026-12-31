@@ -5,6 +5,7 @@ import { forgetVerifiedTokens } from '../middleware/auth';
 import { USER_FACT_PREDICATE } from './memoryFacts.service';
 import { reportCutoff } from '../utils/privacy';
 import { forgetAdminCache } from '../admin/admin.service';
+import { eraseDeletedMessages, erasePrivateNotes } from './erasure.service';
 
 // Account deletion, blocking, reports and feedback: what Google Play asks of
 // a chat app with AI replies, and the right to erase of Chile's Ley 21.719.
@@ -63,6 +64,13 @@ export async function deleteAccount(userId: string): Promise<void> {
     if (error) throw new AppError('Unable to delete account data', 500);
 
     forgetAdminCache(userId);
+    try {
+        await erasePrivateNotes(userId);
+        await eraseDeletedMessages();
+    } catch (cleanupError: any) {
+        console.error('[Account] private notes cleanup incomplete', { code: cleanupError?.code ?? 'unknown' });
+        throw new AppError(DELETION_PENDING, 503);
+    }
     await removeProfileFiles(userId);
 
     // Soft delete keeps the auth row for the shared history's foreign keys

@@ -11,6 +11,10 @@ import { getBackendHealthUrl } from '../utils/backendHealth';
 
 const HEALTH_URL = getBackendHealthUrl(API_URL);
 const HEALTH_TIMEOUT_MS = 20_000;
+// While all is well a look a minute is enough (the phone says at once when it
+// loses the network); with trouble, more often, to notice when it is over.
+const LOOK_WELL_MS = 60_000;
+const LOOK_TROUBLE_MS = 15_000;
 // A blink of the network is not news.
 const SETTLED_MS = 1_200;
 const SHOWN_MS = 4_000;
@@ -78,7 +82,12 @@ function useServerWatch(): () => void {
 
     useEffect(() => {
         const first = setTimeout(() => { void check(); }, 0);
-        const timer = setInterval(check, 15_000);
+        let last = Date.now();
+        const timer = setInterval(() => {
+            if (connection === 'connected' && Date.now() - last < LOOK_WELL_MS) return;
+            last = Date.now();
+            void check();
+        }, LOOK_TROUBLE_MS);
         const front = AppState.addEventListener('change', (state) => { if (state === 'active') void check(); });
         const network = NetInfo.addEventListener((state) => {
             // Null is «not known yet», as it is for a moment on opening.

@@ -1,6 +1,6 @@
 import { redactSensitiveText } from './safeError';
 
-// Bound visibility to the stated 12 months. Physical erasure is separate.
+// Reports are kept for the stated 12 months; erasure.service removes older ones.
 export function reportCutoff(now: number) {
     const cutoff = new Date(now);
     const day = cutoff.getUTCDate();
