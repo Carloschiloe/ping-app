@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { configureBriefingAlarm } from '../../modules/vorian-alarm';
 
 // The phone's own alarm for the day's summary, kept in step with Ajustes.
@@ -19,9 +20,12 @@ export function briefingAlarmText(prefs: Pick<SummaryPrefs, 'hour' | 'firstName'
     return { title: 'Vorian', body: `${greetingFor(prefs.hour)}${name} ☀️ ¿Te cuento tu día?` };
 }
 
+/** «Vorian Prueba» lives next to the real Vorian, with the same account: only the real one wakes the person up. */
+const isTestApp = () => Constants.expoConfig?.extra?.testApp === true;
+
 export function syncBriefingAlarm(prefs: SummaryPrefs): number | null {
     return configureBriefingAlarm({
-        enabled: prefs.enabled && prefs.days.length > 0,
+        enabled: prefs.enabled && prefs.days.length > 0 && !isTestApp(),
         hour: prefs.hour,
         minute: prefs.minute,
         days: prefs.days,

@@ -3,7 +3,7 @@ import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainer
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../context/AuthContext';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, type RefObject } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 import { useCommitmentSync } from '../hooks/useCommitmentSync';
@@ -162,7 +162,7 @@ const HOLD_LOOK = new Set(['Chat', 'PingAI', 'NewGroup', 'Call', 'IncomingCall',
 setLookBusyCheck(() => navigationRef.isReady() && HOLD_LOOK.has(navigationRef.getCurrentRoute()?.name ?? ''));
 
 // Inner component to use hooks with navigation context
-const PushNotificationHandler = () => {
+const PushNotificationHandler = ({ linkUsed }: { linkUsed: RefObject<boolean> }) => {
     usePushNotifications(navigationRef);
     useCommitmentSync();
     useOfflineSync(sendPendingMessage);
@@ -174,7 +174,7 @@ const PushNotificationHandler = () => {
         (navigationRef as any).navigate('Call', call);
         return true;
     }), []);
-    useVoiceLinks(navigationRef);
+    useVoiceLinks(navigationRef, linkUsed);
     useWakeWord(navigationRef);
     return null;
 };
@@ -183,6 +183,7 @@ export const AppNavigator = () => {
     const { session, user, profile, initialized, profileComplete, passwordRecoveryPending } = useAuth();
     const userId = user?.id ?? null;
     const look = useLook();
+    const linkUsed = useRef(false);
     const placeKept = useRef<{ owner: string | null; state?: NavigationState }>({ owner: null });
     // null while it is being read for this person.
     const [welcome, setWelcome] = useState<{ owner: string; seen: boolean } | null>(null);
@@ -229,7 +230,7 @@ export const AppNavigator = () => {
             }}
         >
             {/* Permissions are asked only after the welcome has said what they are for. */}
-            {signedIn && welcomeSeen && <PushNotificationHandler />}
+            {signedIn && welcomeSeen && <PushNotificationHandler linkUsed={linkUsed} />}
             <RootStack.Navigator screenOptions={{ headerShown: false }}>
                 {passwordRecoveryPending ? (
                     <RootStack.Screen name="PasswordRecovery" getComponent={screens.PasswordRecoveryScreen} />
