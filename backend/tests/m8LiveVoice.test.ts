@@ -251,6 +251,8 @@ describe('M8 live voice environment boundary', () => {
     it('draws the living aura and greets the user by first name once connected', () => {
         const html = getM8LiveVoiceClientHtml('aura-greeting-test-nonce');
         expect(html).toContain('<canvas id="orb" class="aura"');
+        // The orb gives way when pendings show below, so the buttons are never cut.
+        expect(html).toContain('height:clamp(140px,calc(100vh - 204px),260px)');
         expect(html).not.toContain('class="orb"');
         expect(html).toContain("aura.set(auraMode(name))");
         expect(html).toContain("stage('listening','Vorian está listo','Habla cuando quieras.');greet();");
