@@ -1,60 +1,44 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, Pressable, StyleSheet, Text } from 'react-native';
-import * as Updates from 'expo-updates';
+import React, { useEffect, useSyncExternalStore } from 'react';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import Reanimated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, space, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
+import { UpdateCard } from './UpdateCard';
+import { navigationRef } from '../navigation';
 import { isMicBusy, onMicBusyChange } from '../utils/micBusy';
+import { appUpdate, applyUpdate, onAppUpdateChange, postponeUpdate, watchForUpdates } from '../utils/appUpdate';
+import { updateNoticeFor } from '../utils/updateNoticePlace';
 
-const LOOK_AGAIN_MS = 5 * 60_000;
 const ABOVE_BARS = 108;
 
-// An improvement used to wait for the app to be closed completely, twice, and
-// driving mode keeps the app alive. Now it is looked for on opening and on
-// coming back, and one tap puts it on. Never during a call, the voice or a drive.
-export function UpdateNotice() {
+const onRouteChange = (listener: () => void) => navigationRef.addListener('state', listener);
+const currentRoute = () => (navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined);
+
+// There is a newer Vorian: said plainly on opening. Never during a call, the
+// voice or a drive, nor over what is being written; there, a small reminder.
+export function UpdateNotice({ locked }: { locked: boolean }) {
     const insets = useSafeAreaInsets();
-    const [ready, setReady] = useState(false);
-    const [applying, setApplying] = useState(false);
-    const lookedAt = useRef(0);
     const micBusy = useSyncExternalStore(onMicBusyChange, isMicBusy);
+    const route = useSyncExternalStore(onRouteChange, currentRoute);
+    const { state, postponed, applying } = useSyncExternalStore(onAppUpdateChange, appUpdate);
 
-    useEffect(() => {
-        if (__DEV__ || !Updates.isEnabled) return;
-        let gone = false;
-        const look = async () => {
-            if (Date.now() - lookedAt.current < LOOK_AGAIN_MS) return;
-            lookedAt.current = Date.now();
-            try {
-                const found = await Updates.checkForUpdateAsync();
-                if (!found.isAvailable) return;
-                await Updates.fetchUpdateAsync();
-                if (!gone) setReady(true);
-            } catch {
-                // No connection: it looks again next time.
-                lookedAt.current = 0;
-            }
-        };
-        void look();
-        const front = AppState.addEventListener('change', (state) => { if (state === 'active') void look(); });
-        return () => { gone = true; front.remove(); };
-    }, []);
+    useEffect(watchForUpdates, []);
 
-    if (!ready || micBusy) return null;
-    const apply = async () => {
-        setApplying(true);
-        try { await Updates.reloadAsync(); } catch { setApplying(false); }
-    };
-    return (
+    const place = updateNoticeFor({ ready: state === 'ready', locked, micBusy, route, postponed });
+    if (!place) return null;
+    const apply = () => { void applyUpdate(); };
+
+    if (place === 'reminder') return (
         <Reanimated.View entering={FadeInDown.duration(220)} exiting={FadeOutDown.duration(220)} pointerEvents="box-none" style={[styles.place, { bottom: Math.max(insets.bottom, 12) + ABOVE_BARS }]}>
-            <Pressable onPress={apply} disabled={applying} style={styles.pill} accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel="Hay una mejora de Vorian. Toca para actualizar">
+            <Pressable onPress={apply} disabled={applying} style={styles.pill} accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel="Hay una actualización de Vorian. Toca para actualizar">
                 <Ionicons name="sparkles-outline" size={17} color={colors.accent} />
-                <Text style={styles.text}>{applying ? 'Actualizando…' : 'Hay una mejora · Actualizar'}</Text>
+                <Text style={styles.text}>{applying ? 'Actualizando…' : 'Actualizar Vorian'}</Text>
             </Pressable>
         </Reanimated.View>
     );
+    return <UpdateCard applying={applying} onApply={apply} onLater={postponeUpdate} />;
 }
 
 const styles = themed(() => StyleSheet.create({

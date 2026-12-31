@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -21,6 +21,8 @@ import { FeedbackSheet } from '../components/perfil/FeedbackSheet';
 import { BlockedPeopleSheet } from '../components/perfil/BlockedPeopleSheet';
 import { DeleteAccountSheet } from '../components/perfil/DeleteAccountSheet';
 import { ICON_INSET, Row, Section, Toggle, kit } from '../components/perfil/SettingsKit';
+import { appUpdate, applyUpdate, inUseSince, lookForUpdate, onAppUpdateChange } from '../utils/appUpdate';
+import { updateLine } from '../utils/updateNoticePlace';
 import { openLegal } from '../utils/legalLinks';
 import { loadOpenInVoice, saveOpenInVoice } from '../utils/openInVoice';
 import { loadWakeWord, saveWakeWord } from '../utils/wakeWord';
@@ -43,6 +45,7 @@ import { fonts, type } from '../design/typography';
 export default function SettingsScreen() {
     const insets = useSafeAreaInsets();
     const topGlass = useTopGlass();
+    const update = useSyncExternalStore(onAppUpdateChange, appUpdate);
     const navigation = useNavigation();
     const { user, profile, isCurrentAccount } = useAuth();
     const isFocused = useIsFocused();
@@ -454,7 +457,13 @@ export default function SettingsScreen() {
             </Section>
 
             <Section order={5} label="Ayuda">
-                <Row icon="chatbox-ellipses-outline" title="Comentarios y sugerencias" subtitle="Cuéntanos qué mejorar" onPress={() => setFeedbackVisible(true)} />
+                <Row
+                    icon="sparkles-outline"
+                    title="Actualizaciones"
+                    subtitle={update.applying ? 'Actualizando…' : updateLine(update.state, inUseSince())}
+                    onPress={() => { void (update.state === 'ready' ? applyUpdate() : lookForUpdate(true)); }}
+                />
+                <Row divider icon="chatbox-ellipses-outline" title="Comentarios y sugerencias" subtitle="Cuéntanos qué mejorar" onPress={() => setFeedbackVisible(true)} />
                 <Row divider icon="document-lock-outline" title="Política de privacidad" onPress={() => openLegal('privacy')} />
                 <Row divider icon="document-text-outline" title="Términos de uso" onPress={() => openLegal('terms')} />
             </Section>
