@@ -7,7 +7,7 @@ import { supabase, setSessionKeptAlive } from '../lib/supabase';
 import { resolveAttachmentUrl, resolvePrivateFileUrl } from '../lib/privateFiles';
 import { resolveMessageAttachmentPresentation, resolveMessageContent, resolvableAttachmentId } from './messageCompat';
 import { isMicBusyBesides, onMicBusyChange, setMicBusy } from './micBusy';
-import { messageFrom, namedExactly, readCallRequest, readDecision, readSendRequest, readWho, type Contact } from './drivingSend';
+import { clearRequest, messageFrom, namedExactly, readCallRequest, readDecision, readSendRequest, readWho, type Contact } from './drivingSend';
 import { placeHandsFreeCall } from './handsFreeCall';
 import { drivingHolds } from './callInBackground';
 import { reportAppError } from './appTelemetry';
@@ -624,13 +624,18 @@ async function dictateReply(items: DrivingMessage[], reply: DrivingAnswer): Prom
 
 // --- The person starts: "Hola Vorian, dile a Ana que voy atrasado" ---
 
+/** After an answer the talk goes on: "dile a Ana que…" needs no name for a moment. */
+const FOLLOW_UP_MS = 30_000;
+let lastTalkAt = 0;
+
 const nameListener = createNameListener({
     recognizer: ExpoSpeechRecognitionModule as any,
     clock,
     free: () => !isMicBusyBesides('driving'),
     hints: WAKE_HINTS,
-    onCalled: (request) => { void ownRequest(request); },
-    onHearing: (words) => { if (running && !busy) update({ heard: words.split(/\s+/).slice(-8).join(' ') }); },
+    onCalled: (request, byName) => { void ownRequest(request, byName); },
+    clearRequest: (words) => clearRequest(words, contacts(), Date.now() - lastTalkAt < FOLLOW_UP_MS),
+    onHearing: (words) => { if (running && !busy) update({ line: '', heard: words.split(/\s+/).slice(-8).join(' ') }); },
     onProblem: (code) => {
         if (!running) return;
         update({ error: code ? `No logro escucharte (${code}). Sigo intentando.` : null });
@@ -643,17 +648,18 @@ function waitToBeCalled(): void {
     if (running && !busy && canBeCalled()) nameListener.start();
 }
 
-async function ownRequest(request: string): Promise<void> {
+async function ownRequest(request: string, byName: boolean): Promise<void> {
     if (!running || busy) return;
     busy = true;
     const drive = generation;
     // Seen at once on the screen: the car's sound takes a second to open.
     update({ phase: 'thinking', heard: request || state.heard });
     try {
-        const outcome = await dialog(() => attend(request));
+        const outcome = await dialog(() => attend(request, byName));
         if (outcome === 'stop' && drive === generation) await stopDriving('voice');
     } finally {
         busy = false;
+        lastTalkAt = Date.now();
         // Someone may have written meanwhile.
         if (running) { if (waiting.length > 0) void drain(); else waitToBeCalled(); }
     }
@@ -697,7 +703,7 @@ function contacts(): Contact[] {
         .filter((c) => c.name.trim());
 }
 
-async function attend(request: string): Promise<'done' | 'stop'> {
+async function attend(request: string, byName: boolean): Promise<'done' | 'stop'> {
     let content = request;
     if (!content) {
         await sayFree(CALLED);
@@ -711,7 +717,7 @@ async function attend(request: string): Promise<'done' | 'stop'> {
     if (conversations.size === 0) await loadConversations();
     const known = contacts();
     const call = readCallRequest(content, known);
-    if (call.kind !== 'none') return attendCall(call, known);
+    if (call.kind !== 'none') return attendCall(call, known, byName);
     const wanted = readSendRequest(content, known);
     if (wanted.kind === 'none') return askBrain(content);
 
@@ -749,9 +755,9 @@ async function attend(request: string): Promise<'done' | 'stop'> {
 }
 
 /** "Llama a Ana", "haz una videollamada a Ana": also without AI. */
-async function attendCall(call: Exclude<ReturnType<typeof readCallRequest>, { kind: 'none' }>, known: Contact[]): Promise<'done' | 'stop'> {
+async function attendCall(call: Exclude<ReturnType<typeof readCallRequest>, { kind: 'none' }>, known: Contact[], byName: boolean): Promise<'done' | 'stop'> {
     let to = call.kind === 'to' ? call.contact : null;
-    let sure = call.kind === 'to' && call.sure;
+    let sure = byName && call.kind === 'to' && call.sure;
     let options = call.kind === 'which' ? call.options : [];
     for (let tries = 0; !to && tries < 2 && running; tries += 1) {
         const choosing = options.length > 1;
@@ -767,7 +773,7 @@ async function attendCall(call: Exclude<ReturnType<typeof readCallRequest>, { ki
     if (!to) { await sayFree('No encontré a esa persona. No llamé a nadie.'); return 'done'; }
     const info = conversations.get(to.conversationId);
     if (!info) { await sayFree('No pude llamar. Vuelve a pedírmelo.'); return 'done'; }
-    // A name heard only more or less, or a whole group: asked first.
+    // A name heard only more or less, a whole group, or Vorian was not named: asked first.
     if (!sure || info.isGroup) {
         const answer = await askFree(`¿Llamo a ${to.name}?`, 12000, readAnswer);
         if (answer.kind === 'stop_mode') return 'stop';

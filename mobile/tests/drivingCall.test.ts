@@ -8,6 +8,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 
 import { afterWake } from '../src/utils/wakeWord';
 import { expectsAnswer, readDictation } from '../src/utils/drivingScript';
+import { clearRequest } from '../src/utils/drivingSend';
 import { createNameListener } from '../src/utils/nameListener';
 import { isMicBusyBesides, onMicBusyChange, setMicBusy } from '../src/utils/micBusy';
 
@@ -51,6 +52,7 @@ describe('driving mode: listening between messages', () => {
     beforeEach(() => { vi.useFakeTimers(); });
     afterEach(() => { vi.useRealTimers(); });
 
+    const contacts = [{ conversationId: 'a', name: 'alejandra' }, { conversationId: 'e', name: 'Emi' }];
     function setup(free = () => true) {
         const handlers = new Map<string, Set<(event: any) => void>>();
         const recognizer = {
@@ -70,7 +72,7 @@ describe('driving mode: listening between messages', () => {
         const onCalled = vi.fn();
         const onHearing = vi.fn();
         const onProblem = vi.fn();
-        const listener = createNameListener({ recognizer, clock, free, hints: [], onCalled, onHearing, onProblem });
+        const listener = createNameListener({ recognizer, clock, free, hints: [], onCalled, onHearing, onProblem, clearRequest: (words) => clearRequest(words, contacts, false) });
         const emit = (name: string, event: any = {}) => [...(handlers.get(name) ?? [])].forEach((run) => run(event));
         const say = (transcript: string, isFinal = false) => emit('result', { isFinal, results: [{ transcript }] });
         return { recognizer, onCalled, onHearing, onProblem, listener, emit, say };
@@ -85,7 +87,7 @@ describe('driving mode: listening between messages', () => {
         t.say('hola Vorian dile a Ana'); vi.advanceTimersByTime(1000);
         t.say('Hola Vorian, dile a Ana que voy', true); vi.advanceTimersByTime(1600);
         expect(t.onCalled).toHaveBeenCalledTimes(1);
-        expect(t.onCalled).toHaveBeenCalledWith('dile a Ana que voy');
+        expect(t.onCalled).toHaveBeenCalledWith('dile a Ana que voy', true);
         expect(t.recognizer.abort).toHaveBeenCalledTimes(1);
         vi.advanceTimersByTime(600_000);
         expect(t.recognizer.start).toHaveBeenCalledTimes(1);
@@ -95,13 +97,32 @@ describe('driving mode: listening between messages', () => {
         const t = setup();
         t.listener.start(); vi.advanceTimersByTime(700);
         t.say('Vorian llama a Alejandra'); t.say('Vorian, llama a Alejandra', true); vi.advanceTimersByTime(650);
-        expect(t.onCalled).toHaveBeenCalledWith('llama a Alejandra');
+        expect(t.onCalled).toHaveBeenCalledWith('llama a Alejandra', true);
         const only = setup();
         only.listener.start(); vi.advanceTimersByTime(700);
         only.say('Vorian', true); vi.advanceTimersByTime(1000);
         expect(only.onCalled).not.toHaveBeenCalled();
         only.say('dile a Ana que voy', true); vi.advanceTimersByTime(650);
-        expect(only.onCalled).toHaveBeenCalledWith('dile a Ana que voy');
+        expect(only.onCalled).toHaveBeenCalledWith('dile a Ana que voy', true);
+    });
+
+    it('takes "llama a Alejandra" without the name, or with it misheard, among other talk', () => {
+        for (const heard of ['llama a Alejandra', 'Fabián llama a Alejandra por favor', 'a dormir mi amor mañana voy a descansar llama a Alejandra']) {
+            const t = setup();
+            t.listener.start(); vi.advanceTimersByTime(700);
+            t.say(heard); vi.advanceTimersByTime(1600);
+            expect(t.onCalled).toHaveBeenCalledTimes(1);
+            expect(t.onCalled.mock.calls[0][0]).toMatch(/^llama a Alejandra/);
+            expect(t.onCalled.mock.calls[0][1]).toBe(false);
+        }
+    });
+
+    it('does not take talk about calls as an order', () => {
+        for (const said of ['ella me llama a Emi', 'voy a llamar a Alejandra', 'llama a Pedro', 'llama a Alejandra mañana a las 5', 'no llama a Alejandra', 'dile a Emi que ya voy']) {
+            expect(clearRequest(said, contacts, false)).toBeNull();
+        }
+        expect(clearRequest('ya dile a Emi que ya voy', contacts, true)).toBe('dile a Emi que ya voy');
+        expect(clearRequest('haz una videollamada a Alejandra', contacts, false)).toBe('haz una videollamada a Alejandra');
     });
 
     it('hears the name split in two pieces and ignores other talk', () => {
@@ -110,7 +131,7 @@ describe('driving mode: listening between messages', () => {
         t.say('vamos a almorzar a la casa', true); vi.advanceTimersByTime(5000);
         expect(t.onCalled).not.toHaveBeenCalled();
         t.say('hola', true); t.say('Vorian', true); vi.advanceTimersByTime(1600);
-        expect(t.onCalled).toHaveBeenCalledWith('');
+        expect(t.onCalled).toHaveBeenCalledWith('', true);
     });
 
     it('a guess of the name that is corrected does not count', () => {
@@ -151,7 +172,7 @@ describe('driving mode: listening between messages', () => {
         expect(t.onProblem).not.toHaveBeenCalled();
         t.say('oye Vorian, dile a Emi que ya voy', true); vi.advanceTimersByTime(1600);
         expect(t.onHearing).toHaveBeenCalledWith('oye Vorian, dile a Emi que ya voy');
-        expect(t.onCalled).toHaveBeenCalledWith('dile a Emi que ya voy');
+        expect(t.onCalled).toHaveBeenCalledWith('dile a Emi que ya voy', true);
 
         const broken = setup();
         broken.recognizer.start.mockImplementation(() => { setTimeout(() => broken.emit('error', { error: 'network' }), 50); });

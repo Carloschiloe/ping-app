@@ -119,6 +119,34 @@ export function readCallRequest(said: string, contacts: Contact[]): CallRequest 
     return { kind: 'to', video, contact: options[0], sure: namedExactly(words.slice(0, used).join(' '), options[0]) };
 }
 
+const CALL_ORDER = /^(?:(?:video)?llama(?:le|la|lo)?|marca(?:le)?|haz(?:le|me)?)$/;
+const SEND_ORDER = /^(?:dile|avisale|cuentale|escribele|mandale|enviale|respondele|preguntale)$/;
+// "ella me llama a Ana", "no llama a Ana": telling something, not asking for it.
+const TELLING = /^(?:me|te|se|le|les|nos|lo|la|que|no|si|cuando|como|quien|el|ella|siempre|nunca|una|un)$/;
+
+/**
+ * "Llama a Ana" said without the name of Vorian (or with the name misheard):
+ * only an order, to someone in the chats and named exactly. Messages count
+ * only right after talking with Vorian. The person is always asked first.
+ */
+export function clearRequest(said: string, contacts: Contact[], justTalked: boolean): string | null {
+    const words = said.trim().split(/\s+/).filter(Boolean);
+    const plain = words.map(normalizeSpoken);
+    for (let i = words.length - 1; i >= 0; i -= 1) {
+        const calls = CALL_ORDER.test(plain[i]);
+        if ((!calls && !(justTalked && SEND_ORDER.test(plain[i]))) || TELLING.test(plain[i - 1] ?? '')) continue;
+        const order = words.slice(i).join(' ');
+        if (calls) {
+            const call = readCallRequest(order, contacts);
+            if (call.kind === 'to' && call.sure && words.length - i <= 10) return order;
+        } else {
+            const send = readSendRequest(order, contacts);
+            if (send.kind === 'to' && namedExactly(order, send.contact)) return order;
+        }
+    }
+    return null;
+}
+
 /** "A Ana", "es Ana Pérez", "la primera": the person named after Vorian asked. */
 export function readWho(said: string, contacts: Contact[]): Contact[] {
     const ordinal = /\b(primer[oa]?|segund[oa]|tercer[oa]?)\b/.exec(normalizeSpoken(said))?.[1];

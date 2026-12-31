@@ -30,7 +30,9 @@ export function createNameListener(input: {
     /** False while someone else (a call) has the microphone. */
     free(): boolean;
     hints: string[];
-    onCalled(request: string): void;
+    onCalled(request: string, byName: boolean): void;
+    /** A request so clear that it counts without the name, or null. */
+    clearRequest?(words: string): string | null;
     /** What it is hearing, to show it on the screen. */
     onHearing?(words: string): void;
     /** It keeps failing and why, or it hears again (null). */
@@ -55,6 +57,7 @@ export function createNameListener(input: {
     let renewTimer: ClockHandle | null = null;
 
     const current = () => `${said} ${partial}`.trim();
+    const asked = () => afterWake(current()) ?? input.clearRequest?.(current()) ?? null;
 
     function close(): void {
         for (const timer of [openTimer, quietTimer, limitTimer, renewTimer]) clock.cancel(timer);
@@ -76,11 +79,12 @@ export function createNameListener(input: {
 
     /** The person finished: hand over what they asked, if it was really the name. */
     function settle(): void {
-        const request = afterWake(current());
+        const request = asked();
+        const byName = afterWake(current()) !== null;
         if (request === null) { called = false; clock.cancel(limitTimer); limitTimer = null; return; }
         wanted = false;
         close();
-        input.onCalled(request);
+        input.onCalled(request, byName);
     }
 
     function heard(event: any): void {
@@ -95,7 +99,8 @@ export function createNameListener(input: {
             if (troubled) { troubled = false; input.onProblem?.(null); }
             input.onHearing?.(current());
         }
-        if (afterWake(current()) === null) {
+        const request = asked();
+        if (request === null) {
             // Nobody called: only the last words matter ("hola" … "Vorian").
             if (event?.isFinal && !called) said = said.split(/\s+/).slice(-2).join(' ');
             return;
@@ -105,7 +110,7 @@ export function createNameListener(input: {
             limitTimer = clock.later(settle, MAX_REQUEST_MS);
         }
         // Only the name so far: the request may be about to come.
-        const finished = Boolean(event?.isFinal && afterWake(current()));
+        const finished = Boolean(event?.isFinal && request);
         if (current() !== before || finished || !quietTimer) {
             clock.cancel(quietTimer);
             quietTimer = clock.later(settle, finished ? QUIET_AFTER_FINAL_MS : QUIET_MS);
@@ -115,7 +120,7 @@ export function createNameListener(input: {
     function ended(): void {
         if (!open) return;
         open = false;
-        if (called && afterWake(current()) !== null) { settle(); return; }
+        if (called && asked() !== null) { settle(); return; }
         // Closing right away again and again: wait longer each time.
         // Hearing nobody is not a failure.
         const silence = lastCode === 'no-speech' || lastCode === 'speech-timeout';
