@@ -11,6 +11,12 @@ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:c
 main{text-align:center;padding:28px}.aura{display:block;width:260px;height:260px;margin:0 auto 6px}.status{font-size:19px;font-weight:600;letter-spacing:-.2px;margin:8px 0}.hint{font-size:14px;color:rgba(244,246,249,.72);line-height:1.5;max-width:290px;margin:0 auto}.stop,.retry,.write{margin-top:30px;border-radius:999px;padding:13px 28px;font-family:inherit;font-size:16px;font-weight:600}.write{color:#F4F6F9;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);margin-right:10px}.stop{color:#F2735F;background:rgba(255,255,255,.10);border:1px solid rgba(242,115,95,.55)}.retry{color:#FFFFFF;border:0;background:linear-gradient(135deg,#5B9BFF,#2563EB);margin-left:8px}
 </style></head><body><main><canvas id="orb" class="aura" aria-hidden="true"></canvas><div id="status" class="status">Conectando…</div><p id="hint" class="hint"></p><button id="write" class="write" type="button" hidden>Escribir</button><button id="stop" class="stop" type="button">Terminar</button><button id="retry" class="retry" type="button" hidden>Reintentar</button><audio id="remote" autoplay playsinline muted></audio></main>`;
 
+// One voice per phone. The app can be alive twice (the morning alarm opening it
+// over a copy still running) and the two copies share nothing but this page: the
+// newest one says so and any older one goes silent, never both.
+export const VOICE_ONE_AT_A_TIME_SOURCE = `  let voiceLine=null,voiceTurn=null;const newerThan=(a,b)=>a.at>b.at||(a.at===b.at&&a.pick>b.pick);try{voiceLine=new BroadcastChannel('vorian-live-voice');voiceLine.onmessage=(event)=>{if(closed||!voiceTurn||!event.data||!newerThan(event.data,voiceTurn))return;post({type:'replaced'});telemetry('voice_stage',{stage:'replaced',detailCode:'newer_voice',sideEffects:0});stop()}}catch{}
+  const takeVoice=()=>{voiceTurn={at:Date.now(),pick:Math.random()};try{if(voiceLine)voiceLine.postMessage(voiceTurn)}catch{}};`;
+
 /** What the person reads. The steps keep their own names for the log; on screen there are only five moments. */
 export const VOICE_PLAIN_STATUS_SOURCE = `  const plainStatus=(name)=>name==='listening'||name==='session_connected'?['Te escucho','Habla cuando quieras.']:name==='barge_in_detected'?['Te escucho','']:name==='audio_output_started'?['Vorian responde','Puedes interrumpirlo cuando quieras.']:name==='core_request_started'||name==='core_response_received'||name==='user_turn_ready'?['Pensando…','']:name==='permission_request'?['Permite el micrófono','Así Vorian puede escucharte.']:name==='webrtc_disconnected'?['Se cortó la conexión','Intentando volver.']:['Conectando…',''];`;
 
@@ -47,6 +53,7 @@ const CLIENT_HTML = `${VOICE_PAGE_HEAD}<script nonce="__M8_SCRIPT_NONCE__">
   const statusEl=document.getElementById('status'),hintEl=document.getElementById('hint'),orb=document.getElementById('orb'),remote=document.getElementById('remote'),retryEl=document.getElementById('retry');
 ${VOICE_AURA_SOURCE}
 ${VOICE_PLAIN_STATUS_SOURCE}
+${VOICE_ONE_AT_A_TIME_SOURCE}
   const CONFIG_PROTOCOL=${M8_VOICE_PROTOCOL_VERSION}, CONFIG_ATTEMPTS=12, CONFIG_INTERVAL=500, TRANSCRIPT_WAIT_MS=1500;
   let cfg=null,pc=null,dc=null,mic=null,startedAt=Date.now(),firstAudioSent=false,assistantSpeaking=false,outputPlaybackPending=false,pendingPlaybackInterruption=false,coreResultReady=false,responseActive=false,responseHasAudio=false,responseProviderId=null,responseTurnId=null,responseOutputText='',responseAudioDeltaCount=0,responsePurpose='tool_selection',coreTurnInFlight=false,closed=false,failed=false,currentStage='bootstrap',providerSessionId=null,providerSessionCreated=false,configAttempts=0,reconnectAttempts=0,configTimer=null,sessionTimer=null,disconnectTimer=null,resolveSessionCreated=null,rejectSessionCreated=null,activeTurnId=null,turnSequence=0,responseCreateCount=0,audioResponseCount=0,lastVadState='idle',lastWebrtcState='new',lastIceState='new',lastAudioState='idle',pendingTranscript=null,pendingTranscriptTurnId=null,pendingTranscriptWaiter=null,resolvePendingTranscript=null;
   let lastCoreInputSource=null,prefetchedCore=null;
@@ -165,9 +172,11 @@ ${VOICE_PLAIN_STATUS_SOURCE}
   async function start(){
     try{
       await waitForConfig();
+      if(closed)return;takeVoice();
       if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection!=='function')throw new Error('webrtc_unavailable');
       stage('permission_request','Solicitando micrófono','Acepta el permiso para hablar con Vorian.');
       mic=await withTimeout(navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}),15000,'microphone_permission_timeout');
+      if(closed){mic.getTracks().forEach(t=>t.stop());return}
       stage('permission_granted','Micrófono listo','Preparando conexión de voz.');
       pc=new RTCPeerConnection();lastWebrtcState=pc.connectionState||'new';lastIceState=pc.iceConnectionState||'new';telemetry('audio_transport',{detailCode:'peer_connection_created',webrtcState:lastWebrtcState,iceState:lastIceState,sideEffects:0});
       pc.ontrack=(event)=>{stage('audio_ready','Audio de Vorian listo','La conversación puede continuar.');remote.srcObject=event.streams[0];remote.play().catch(()=>{})};
@@ -186,6 +195,7 @@ ${VOICE_PLAIN_STATUS_SOURCE}
       stage('voice_session_requested','Autenticando voz','Abriendo una sesión segura con Vorian.');
       const response=await withTimeout(fetch(cfg.apiUrl+'/agent/voice/live/session',{method:'POST',headers:{Authorization:cfg.authorization,'Content-Type':'application/json'},body:JSON.stringify({sdp:normalizedOfferSdp,voiceSessionId:cfg.voiceSessionId,deviceSessionId:cfg.deviceSessionId,conversationId:cfg.conversationId,currentCommitmentId:cfg.currentCommitmentId,locale:cfg.locale,timezone:cfg.timezone})}),20000,'session_request_timeout');
       stage('voice_session_received',response.ok?'Sesión aceptada':'Sesión rechazada','Finalizando conexión.',{httpStatus:response.status});
+      if(closed)return;
       const body=await response.text();let result=null;try{result=JSON.parse(body)}catch{}
       if(!response.ok){const diagnostic=result?.diagnostic||{};const responseHint=typeof body==='string'?body.replace(/Bearer\\s+[^\\s]+/ig,'Bearer [redacted]').replace(/https?:\\/\\/[^\\s]+/ig,'[url redacted]').replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|secret)\\s*[:=]\\s*[^\\s,;]+/ig,'$1=[redacted]').slice(0,160):'';throw Object.assign(new Error(diagnostic.providerErrorMessage||result?.error||responseHint||'live_session_failed'),{httpStatus:diagnostic.httpStatus||response.status,code:diagnostic.errorCode||diagnostic.providerErrorType||'http_'+response.status})}
       if(!result?.sdp||!result?.sessionId)throw new Error('live_session_incomplete');

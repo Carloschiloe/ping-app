@@ -45,6 +45,7 @@ import type { AgentCoreScreenProps } from '../navigation/types';
 import { useAgentVoiceInput } from '../hooks/useAgentVoiceInput';
 import { formatRecordingDuration } from '../utils/audioRecording';
 import { voiceStatusCopy } from '../utils/voiceSession';
+import { briefingOnce, isRepeatedBriefing, quietLiveVoice } from '../utils/oneLiveVoice';
 import { LiveVoiceSession, type LiveVoiceCloseReason } from '../components/agent/LiveVoiceSession';
 
 // Sección 17 del ticket: el backend puede tardar tras cold start -- no se
@@ -130,6 +131,11 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
         voiceEntryRef.current = false;
         setLiveVoiceVisible(true);
     }, []);
+    // Each summary is a conversation of its own, never a change to one already open.
+    const [voiceRun, setVoiceRun] = useState(0);
+    const briefingOpenedAtRef = useRef<number | null>(null);
+    const talkingRef = useRef(liveVoiceVisible);
+    useEffect(() => { talkingRef.current = liveVoiceVisible; }, [liveVoiceVisible]);
     // The day's summary arrived: open the voice to say it, unless Vorian is already talking.
     const [pendingBriefing, setPendingBriefing] = useState<string | undefined>(() => route.params?.briefing);
     const briefingAt = route.params?.briefingAt;
@@ -138,6 +144,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
         if (!briefingAt || briefingAt === lastBriefingAtRef.current || !route.params?.briefing || !liveVoiceEnabled) return;
         lastBriefingAtRef.current = briefingAt;
         if (liveVoiceVisible) return;
+        briefingOpenedAtRef.current = Date.now();
         setPendingBriefing(route.params.briefing);
         voiceEntryRef.current = true;
         setLiveVoiceVisible(true);
@@ -148,19 +155,28 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
     useEffect(() => {
         if (!briefingRequestAt || briefingRequestAt === lastBriefingRequestRef.current || !liveVoiceEnabled) return;
         lastBriefingRequestRef.current = briefingRequestAt;
+        // The alarm touched again while the summary is being said.
+        const repeated = () => isRepeatedBriefing(talkingRef.current, briefingOpenedAtRef.current);
+        if (repeated()) return;
+        quietLiveVoice();
         let alive = true;
         const open = (spoken?: string) => {
-            if (!alive) return;
+            if (!alive || repeated()) return;
+            briefingOpenedAtRef.current = Date.now();
+            setVoiceRun((run) => run + 1);
             setPendingBriefing(spoken);
             voiceEntryRef.current = true;
             setLiveVoiceVisible(true);
         };
         const timeout = setTimeout(() => open(undefined), 12_000);
-        apiClient.post('/agent/briefing', {})
-            .then((result: any) => { clearTimeout(timeout); open(typeof result?.spoken === 'string' ? result.spoken : undefined); })
+        briefingOnce(user?.id ?? '', async () => {
+            const result: any = await apiClient.post('/agent/briefing', {});
+            return typeof result?.spoken === 'string' ? result.spoken : undefined;
+        })
+            .then((spoken) => { clearTimeout(timeout); open(spoken); })
             .catch(() => { clearTimeout(timeout); open(undefined); });
         return () => { alive = false; clearTimeout(timeout); };
-    }, [briefingRequestAt, liveVoiceEnabled]);
+    }, [briefingRequestAt, liveVoiceEnabled, user?.id]);
     // "Hola Vorian" or the app-icon shortcut, while this screen was already open.
     const voiceAt = route.params?.voiceAt;
     const lastVoiceAtRef = useRef(voiceAt);
@@ -175,6 +191,8 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
     const pendingTargetRef = useRef<any>(undefined);
     const closeLiveVoice = useCallback((reason: LiveVoiceCloseReason) => {
         setLiveVoiceVisible(false);
+        // A newer voice is talking: it keeps the screen, and nothing else moves.
+        if (reason === 'replaced') { setPendingBriefing(undefined); voiceEntryRef.current = false; return; }
         // After the summary over the lock screen, the phone locks again as usual.
         releaseLockScreen();
         // Said once; tapping "Hablar" later starts a normal conversation.
@@ -711,6 +729,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                 </Pressable>
             </Modal>
             <LiveVoiceSession
+                key={voiceRun}
                 visible={liveVoiceVisible}
                 instant={voiceEntryRef.current}
                 conversationId={historyConversationId}

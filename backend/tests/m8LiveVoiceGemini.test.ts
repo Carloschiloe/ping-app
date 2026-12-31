@@ -78,6 +78,18 @@ describe("Google's live voice", () => {
         expect(costFor('gemini-3.8-live', recorded[0].usage)).toBeCloseTo(0.00354, 8);
     });
 
+    it('lets only the newest voice of the phone talk, on both pages', () => {
+        for (const html of [getM8LiveVoiceGeminiClientHtml('n'), getM8LiveVoiceClientHtml('n')]) {
+            const script = html.slice(html.indexOf('(function(){'), html.lastIndexOf('})();') + 5);
+            expect(() => new Function(script)).not.toThrow();
+            expect(html).toContain("new BroadcastChannel('vorian-live-voice')");
+            // It says so before asking for the microphone, and a silenced one never takes it.
+            expect(html.indexOf('takeVoice();')).toBeGreaterThan(html.indexOf('await waitForConfig();'));
+            expect(html.indexOf('takeVoice();')).toBeLessThan(html.indexOf('navigator.mediaDevices.getUserMedia('));
+            expect(html).toMatch(/'microphone_permission_timeout'\);\s+if\(closed\)\{/);
+        }
+    });
+
     it('serves a page that only plays what Vorian Core authorised and falls back to OpenAI if Google cannot start', () => {
         const html = getM8LiveVoiceGeminiClientHtml('gemini-test-nonce');
         const script = html.slice(html.indexOf('(function(){'), html.lastIndexOf('})();') + 5);

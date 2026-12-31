@@ -5,6 +5,7 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { setMicBusy } from '../../utils/micBusy';
+import { takeLiveVoice } from '../../utils/oneLiveVoice';
 import * as Localization from 'expo-localization';
 import { getAuthHeaders, API_URL } from '../../api/client';
 import { getDeviceTimeZone } from '../../utils/timeZone';
@@ -29,7 +30,7 @@ interface LiveVoiceSessionProps {
     instant?: boolean;
     /** The day's summary, said out loud instead of the usual hello. */
     briefing?: string;
-    /** `write` when the user chose to keep going by text, `farewell` when they said goodbye, `pending` to see their commitments, `leave` otherwise. */
+    /** `write` when the user chose to keep going by text, `farewell` when they said goodbye, `pending` to see their commitments, `replaced` when a newer voice took over, `leave` otherwise. */
     onClose: (reason: LiveVoiceCloseReason) => void;
     /** What matters most now, in view while talking. Left out over a locked phone. */
     important?: any[];
@@ -37,7 +38,7 @@ interface LiveVoiceSessionProps {
     onOpenPending?: (item?: any) => void;
 }
 
-export type LiveVoiceCloseReason = 'leave' | 'write' | 'farewell' | 'pending';
+export type LiveVoiceCloseReason = 'leave' | 'write' | 'farewell' | 'pending' | 'replaced';
 
 type LiveConfig = {
     apiUrl: string;
@@ -85,6 +86,8 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
     const webViewRef = useRef<WebView>(null);
     const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const closeReasonRef = useRef<LiveVoiceCloseReason>('leave');
+    const onCloseRef = useRef(onClose);
+    useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
     const config = useMemo<LiveConfig | null>(() => authorization ? {
         apiUrl: API_URL.replace(/\/$/, ''),
         authorization,
@@ -187,6 +190,7 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
             const message = JSON.parse(event.nativeEvent.data) as LiveVoiceWebViewMessage;
             if (message.type === 'write') closeReasonRef.current = 'write';
             if (message.type === 'farewell') closeReasonRef.current = 'farewell';
+            if (message.type === 'replaced') { closeReasonRef.current = 'replaced'; scheduleClose(); }
             if (message.type === 'closed') scheduleClose();
             if (message.type === 'config_requested' || message.type === 'webview_ready') injectConfig();
             if (message.type === 'retry') retry();
@@ -209,9 +213,17 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
     // the voice page and the conversation would drop.
     useEffect(() => {
         if (!visible) return;
+        // One voice at a time: a newer one silences this one at once.
+        const giveBack = takeLiveVoice(() => {
+            closeReasonRef.current = 'replaced';
+            try { webViewRef.current?.injectJavaScript("document.getElementById('stop')?.click();true;"); } catch { /* page gone */ }
+            onCloseRef.current('replaced');
+        });
         setMicBusy('live-voice', true);
         void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
         return () => {
+            // The newer voice is using them.
+            if (!giveBack()) return;
             setMicBusy('live-voice', false);
             void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined);
         };

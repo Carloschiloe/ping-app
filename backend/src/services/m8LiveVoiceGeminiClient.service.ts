@@ -2,7 +2,7 @@ import { AppError } from '../utils/AppError';
 import { M8_VOICE_PROTOCOL_VERSION } from './m8VoiceBootstrapProtocol';
 import { M8_VOICE_PRESENTATION_BROWSER_SOURCE } from './m8VoicePresentation.service';
 import { M8_VOICE_FAREWELL_BROWSER_SOURCE } from './m8VoiceFarewell';
-import { VOICE_AURA_SOURCE, VOICE_PLAIN_STATUS_SOURCE, VOICE_PAGE_HEAD } from './m8LiveVoiceClient.service';
+import { VOICE_AURA_SOURCE, VOICE_ONE_AT_A_TIME_SOURCE, VOICE_PLAIN_STATUS_SOURCE, VOICE_PAGE_HEAD } from './m8LiveVoiceClient.service';
 import { GEMINI_SAY_PREFIX } from './m8LiveVoiceGemini.service';
 
 // The live voice page when Google speaks. Same screen, same handshake with the
@@ -18,6 +18,7 @@ const CLIENT_HTML = `${VOICE_PAGE_HEAD}<script nonce="__M8_SCRIPT_NONCE__">
   const statusEl=document.getElementById('status'),hintEl=document.getElementById('hint'),orb=document.getElementById('orb'),retryEl=document.getElementById('retry');
 ${VOICE_AURA_SOURCE}
 ${VOICE_PLAIN_STATUS_SOURCE}
+${VOICE_ONE_AT_A_TIME_SOURCE}
   const CONFIG_PROTOCOL=${M8_VOICE_PROTOCOL_VERSION},CONFIG_ATTEMPTS=12,CONFIG_INTERVAL=500,IN_RATE=16000,OUT_RATE=24000,SAY=${JSON.stringify(GEMINI_SAY_PREFIX)};
   let cfg=null,ws=null,mic=null,inCtx=null,outCtx=null,micNode=null,micSource=null,startedAt=Date.now(),configAttempts=0,currentStage='bootstrap',closed=false,failed=false,connected=false,providerSessionId=null;
   let turnSequence=0,activeTurnId=null,turnTranscript='',lastTranscriptAt=0,toolCallThisTurn=false,coreInFlight=false;
@@ -132,9 +133,11 @@ ${VOICE_PLAIN_STATUS_SOURCE}
   async function start(){
     try{
       await waitForConfig();
+      if(closed)return;takeVoice();
       if(!navigator.mediaDevices?.getUserMedia||typeof WebSocket!=='function'||typeof AudioContext!=='function')throw new Error('audio_unavailable');
       stage('permission_request','Solicitando micrófono','Acepta el permiso para hablar con Vorian.');
       mic=await withTimeout(navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}}),15000,'microphone_permission_timeout');
+      if(closed){releaseMedia();return}
       stage('permission_granted','Micrófono listo','Preparando conexión de voz.');
       try{outCtx=new AudioContext({sampleRate:OUT_RATE})}catch{outCtx=new AudioContext()}
       if(outCtx.state==='suspended')outCtx.resume().catch(()=>{});
@@ -142,6 +145,7 @@ ${VOICE_PLAIN_STATUS_SOURCE}
       const response=await withTimeout(fetch(cfg.apiUrl+'/agent/voice/live/gemini/session',{method:'POST',headers:{Authorization:cfg.authorization,'Content-Type':'application/json'},body:JSON.stringify({voiceSessionId:cfg.voiceSessionId,deviceSessionId:cfg.deviceSessionId,conversationId:cfg.conversationId,currentCommitmentId:cfg.currentCommitmentId,locale:cfg.locale,timezone:cfg.timezone})}),20000,'session_request_timeout');
       stage('voice_session_received',response.ok?'Sesión aceptada':'Sesión rechazada','Finalizando conexión.',{httpStatus:response.status});
       let result=null;try{result=await response.json()}catch{}
+      if(closed)return;
       if(!response.ok||!result?.token||!result?.url||!result?.model)throw Object.assign(new Error((result&&result.error)||'live_session_failed'),{code:'http_'+response.status});
       providerSessionId='gemini-'+String(result.model).slice(0,40);
       stage('provider_connecting','Conectando la voz','Completando la conexión segura.');
