@@ -52,7 +52,7 @@ import * as sharedContentSchema from '../schemas/sharedContent.schema';
 import * as conversationInvitationSchema from '../schemas/conversationInvitation.schema';
 import * as contactDiscoverySchema from '../schemas/contactDiscovery.schema';
 import {
-    requireFeature,
+    requireFeature, isFeatureEnabled,
 } from '../middleware/featureGate';
 import { createAgentRateLimiter } from '../middleware/agentRateLimit';
 import { getRateLimitStoreStatus } from '../middleware/rateLimitStore';
@@ -217,6 +217,7 @@ router.post(
 );
 
 router.get('/conversations', requireAuth, conversationController.list);
+router.get('/conversations/latest', requireAuth, conversationController.latest);
 router.get('/conversations/:id/messages', requireAuth, conversationController.getMessages);
 router.get('/conversations/:id/search', requireAuth, searchController.searchConversation);
 router.get('/conversations/:id/agent-turns', requireAuth, agentConversationTurnController.list);
@@ -462,7 +463,11 @@ router.get('/calendar/auth/google', requireAuth, calendarEnabled, calendarContro
 router.get('/calendar/auth/google/callback', calendarEnabled, calendarController.googleCallback);
 router.get('/calendar/auth/outlook', requireAuth, calendarEnabled, calendarController.getMsAuth);
 router.get('/calendar/auth/outlook/callback', calendarEnabled, calendarController.msCallback);
-router.get('/calendar/accounts', requireAuth, calendarEnabled, calendarController.listAccounts);
+// While calendars are off nobody has a linked account: an empty list, not a
+// failure that the app would keep retrying.
+router.get('/calendar/accounts', requireAuth, (_req, res, next) => {
+    if (isFeatureEnabled('ENABLE_CALENDAR_INTEGRATION')) next(); else res.json([]);
+}, calendarController.listAccounts);
 router.patch('/calendar/accounts/:id', requireAuth, calendarEnabled, calendarController.updateAccount);
 router.delete('/calendar/accounts/:id', requireAuth, calendarEnabled, calendarController.disconnectAccount);
 router.post('/calendar/sync', requireAuth, calendarEnabled, calendarController.syncCommitment);

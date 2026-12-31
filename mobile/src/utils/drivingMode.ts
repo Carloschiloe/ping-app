@@ -12,6 +12,7 @@ import { placeHandsFreeCall } from './handsFreeCall';
 import { drivingHolds } from './callInBackground';
 import { reportAppError } from './appTelemetry';
 import { createNameListener } from './nameListener';
+import { createNewsCheck } from './newsCheck';
 import { createClientMessageId } from './synchronization';
 import { WAKE_HINTS } from './wakeWord';
 import { isDrivingAccount, onDrivingAccountExit } from './drivingAccount';
@@ -1006,13 +1007,22 @@ const CHECK_EVERY_MS = 15_000;
 let checkTimer: { cancel(): void } | null = null;
 let reopenTimer: ClockHandle | null = null;
 let checking = false;
+const news = createNewsCheck(async () => {
+    const answer: any = await apiClient.get('/conversations/latest');
+    return typeof answer?.latest === 'string' ? answer.latest : null;
+});
 
 async function checkForNew(): Promise<void> {
     if (!running || checking) return;
     const drive = generation;
     checking = true;
     try {
-        for (const c of await loadConversations()) {
+        const { look, done } = await news.worthLooking();
+        if (!look || !running || drive !== generation) return;
+        const list = await loadConversations();
+        if (!running || drive !== generation) return;
+        done(list.length > 0);
+        for (const c of list) {
             const last = c?.lastMessage;
             if (!running || !last?.id || seen.has(last.id) || !last.sender_id || last.sender_id === currentUserId) continue;
             if (!last.created_at || Date.parse(last.created_at) < startedAt - 5000) continue;
@@ -1095,6 +1105,7 @@ export async function startDriving(userId: string): Promise<boolean> {
         if (waiting.length > 0 && !isMicBusyBesides('driving')) void drain();
     });
     seen.clear();
+    news.reset();
     void loadConversations();
     openLiveLine(userId);
     checkTimer = clock.every(() => { void checkForNew(); }, CHECK_EVERY_MS);

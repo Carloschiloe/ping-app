@@ -162,7 +162,8 @@ export default function SettingsScreen() {
     }, []);
 
     useEffect(() => {
-        if (!user) return;
+        // Leaving the screen has nothing to read.
+        if (!user || !isFocused) return;
         const initialCalendarLoad = setTimeout(() => {
             void checkCalendars();
             void loadHiddenCalendars();

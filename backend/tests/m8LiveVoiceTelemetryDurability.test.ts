@@ -11,6 +11,7 @@ const storageState = vi.hoisted(() => ({
     bucketListErrorCode: null as string | null,
     uploadFailures: 0,
     uploads: 0,
+    downloads: 0,
 }));
 
 vi.mock('../src/lib/supabaseAdmin', () => ({
@@ -52,6 +53,7 @@ vi.mock('../src/lib/supabaseAdmin', () => ({
                     return { error: null };
                 },
                 download: async (path: string) => {
+                    storageState.downloads += 1;
                     const value = storageState.objects.get(path);
                     return value === undefined
                         ? { data: null, error: { message: 'object not found' } }
@@ -99,6 +101,22 @@ describe('M8 production telemetry durable storage contract', () => {
         storageState.uploadFailures = 0;
         storageState.uploads = 0;
         clearM8LiveVoiceTelemetryForTests();
+    });
+
+    it('reads the saved file once per server and keeps what an earlier one saved', async () => {
+        const send = (atMs: number) => recordM8LiveVoiceTelemetry(actor, {
+            voiceSessionId: voice, deviceSessionId: device, conversationId: conversation, event: 'speech_started', atMs, sideEffects: 0,
+        });
+        await send(1);
+        await send(2);
+        clearM8LiveVoiceTelemetryForTests(); // the server restarts
+        storageState.downloads = 0;
+        await send(3);
+        await send(4);
+        await send(5);
+        expect(storageState.downloads).toBe(1);
+        const saved = await getLatestM8LiveVoiceTelemetryInternal();
+        expect(saved.events.map((event: any) => event.atMs)).toEqual([1, 2, 3, 4, 5]);
     });
 
     it('persists sanitized latest telemetry and recovers it after the process cache is cleared', async () => {
