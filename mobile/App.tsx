@@ -112,7 +112,7 @@ const AppContent = () => {
         <>
             <AppNavigator />
             <ConnectionNotice />
-            <UpdateNotice />
+            <UpdateNotice locked={isLocked} />
             {/* SDK 57: expo-status-bar ya no acepta backgroundColor (Android es edge-to-edge por defecto ahora) -- sólo el estilo de contenido sigue siendo configurable. */}
             <StatusBar style={look === 'dark' ? 'light' : 'dark'} />
             {isLocked && <LockScreen onUnlock={handleUnlock} />}

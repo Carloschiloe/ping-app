@@ -234,8 +234,8 @@ describe('driving mode: listening between messages', () => {
 describe('Improvements arrive without closing the app', () => {
     it('are looked for on opening and on coming back, and never put on in the middle of a drive or a call', () => {
         const notice = fs.readFileSync(path.join(__dirname, '../src/components/UpdateNotice.tsx'), 'utf8');
-        expect(notice).toContain("state === 'active') void look()");
-        expect(notice).toContain('if (!ready || micBusy) return null;');
-        expect(fs.readFileSync(path.join(__dirname, '../App.tsx'), 'utf8')).toContain('<UpdateNotice />');
+        expect(notice).toContain('useEffect(watchForUpdates, [])');
+        expect(notice).toContain('updateNoticeFor({');
+        expect(fs.readFileSync(path.join(__dirname, '../App.tsx'), 'utf8')).toContain('<UpdateNotice locked={isLocked} />');
     });
 });
