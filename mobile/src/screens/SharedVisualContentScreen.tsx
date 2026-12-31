@@ -1,35 +1,26 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useConversations, useDeleteMessage, useSharedContent } from '../api/queries';
+import { useConversations, useSharedContent } from '../api/queries';
 import type { SharedVisualContentScreenProps } from '../navigation/types';
 import type { SharedContentItem, SharedVisualKind } from '../types/sharedContent';
 import { SharedContentThumbnail } from '../components/shared-content/SharedContentThumbnail';
 import { SharedMediaViewer } from '../components/shared-content/SharedMediaViewer';
 import { EMPTY_SHARED_CONTENT_SUMMARY, visualFilters } from '../utils/sharedContent';
-import { useAuth } from '../context/AuthContext';
-import { apiClient } from '../api/client';
+import { useSharedItemActions } from '../hooks/useSharedItemActions';
 import { ForwardMessagesModal } from '../components/ForwardMessagesModal';
-import * as Haptics from 'expo-haptics';
-import { createClientMessageId } from '../utils/synchronization';
 import { colors, radius, space, themed } from '../design/tokens';
 import { fonts, type } from '../design/typography';
 import { ScreenHeader } from '../design/ScreenHeader';
-import { confirmAction } from '../design/ConfirmDialog';
 
 export default function SharedVisualContentScreen({ route, navigation }: SharedVisualContentScreenProps) {
     const { width } = useWindowDimensions();
     const [kind, setKind] = useState<SharedVisualKind | undefined>();
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-    const [forwardItem, setForwardItem] = useState<SharedContentItem | null>(null);
-    const [isForwarding, setIsForwarding] = useState(false);
-    const { user } = useAuth();
     const { data: conversationsData } = useConversations();
-    const queryClient = useQueryClient();
+    const { canDelete, confirmDelete, forwardItem, setForwardItem, isForwarding, forwardToConversation } =
+        useSharedItemActions(route.params.conversationId, () => setViewerIndex(null));
     const query = useSharedContent(route.params.conversationId, 'visual', kind);
-    const { mutateAsync: deleteMessage } = useDeleteMessage(route.params.conversationId);
     const items = query.data?.pages.flatMap((page) => page.items) || [];
     const summary = query.data?.pages[0]?.summary || EMPTY_SHARED_CONTENT_SUMMARY;
     const filters = visualFilters(summary);
@@ -45,41 +36,6 @@ export default function SharedVisualContentScreen({ route, navigation }: SharedV
             groupMetadata: route.params.groupMetadata,
             scrollToMessageId: item.messageId,
         });
-    };
-
-    const canDelete = (item: SharedContentItem) => Boolean(user?.id && item.sender.id === user.id);
-
-    const confirmDelete = async (item: SharedContentItem) => {
-        if (!canDelete(item)) return;
-        const ok = await confirmAction({
-            title: 'Eliminar archivo',
-            message: 'Se eliminará también del chat para todos. Esta acción no se puede deshacer.',
-        });
-        if (!ok) return;
-        void deleteMessage(item.messageId).then(() => {
-            setViewerIndex(null);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        }).catch(() => Alert.alert('No se pudo eliminar', 'Inténtalo nuevamente.'));
-    };
-
-    const forwardToConversation = async (targetConversationId: string) => {
-        if (!forwardItem || isForwarding) return;
-        setIsForwarding(true);
-        try {
-            await apiClient.post(`/conversations/${route.params.conversationId}/messages/${forwardItem.messageId}/forward`, {
-                targetConversationId,
-                clientMessageId: createClientMessageId(),
-            });
-            queryClient.invalidateQueries({ queryKey: ['conversations'] });
-            queryClient.invalidateQueries({ queryKey: ['conversation-messages', targetConversationId] });
-            setForwardItem(null);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            Alert.alert('Reenviado', 'Archivo reenviado.');
-        } catch {
-            Alert.alert('No se pudo reenviar', 'Comprueba tu conexión e inténtalo nuevamente.');
-        } finally {
-            setIsForwarding(false);
-        }
     };
 
     const header = <ScreenHeader title="Fotos y videos" onBack={() => navigation.goBack()} />;

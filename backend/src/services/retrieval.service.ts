@@ -43,9 +43,6 @@ import type {
     RetrievalMessage,
     RetrievalMessageWindow,
     RetrievalPerson,
-    RetrievalProvenance,
-    RetrievalResult,
-    RetrievalSourceType,
     RetrievalTimeRange,
     RetrievalTranscript,
     RetrieveContextInput,
@@ -72,14 +69,6 @@ export function clampLimit(requested: number | undefined, fallback: number): num
     return Math.min(Math.floor(n), fallback * MAX_LIMIT_MULTIPLIER);
 }
 
-const ALL_TYPES: RetrievalSourceType[] = [
-    'person', 'commitment', 'commitment_event', 'message', 'transcription', 'attachment',
-];
-
-function typeSet(types?: RetrievalSourceType[]): Set<RetrievalSourceType> {
-    return new Set(types && types.length > 0 ? types : ALL_TYPES);
-}
-
 // ─── Dedupe (sección 14) ────────────────────────────────────────────────────
 export function dedupeById<T extends { id: string }>(rows: T[]): T[] {
     const seen = new Set<string>();
@@ -88,18 +77,6 @@ export function dedupeById<T extends { id: string }>(rows: T[]): T[] {
         if (seen.has(row.id)) continue;
         seen.add(row.id);
         result.push(row);
-    }
-    return result;
-}
-
-export function dedupeProvenance(items: RetrievalProvenance[]): RetrievalProvenance[] {
-    const seen = new Set<string>();
-    const result: RetrievalProvenance[] = [];
-    for (const item of items) {
-        const key = `${item.sourceType}:${item.sourceId}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        result.push(item);
     }
     return result;
 }
@@ -431,80 +408,6 @@ export async function retrieveCommitments(input: RetrieveContextInput, limit: nu
     // aquí mismo, para que un caller directo (no sólo retrieveContext) reciba
     // ya el resultado correctamente rankeado y acotado a `limit`.
     return textQuery ? rankCommitments(rows, input).slice(0, limit) : rows;
-}
-
-/**
- * Exact count over the same authorized commitment universe and structured
- * filters as retrieveCommitments. This deliberately selects no rows and has
- * no limit: the count is supplied by PostgreSQL, never by an in-memory page.
- */
-export async function countVisibleCommitments(input: RetrieveContextInput): Promise<number> {
-    const participantProposalIds = await getParticipantProposalIds(input.actorUserId);
-    const visibilityFilter = buildCommitmentVisibilityFilter(input.actorUserId, participantProposalIds);
-    let query = supabaseAdmin
-        .from('commitments')
-        .select('id', { count: 'exact', head: true })
-        .or(visibilityFilter)
-        .is('archived_at', null);
-    query = applyCommitmentReadFilters(query, input);
-    const { count, error } = await query;
-    if (error) throw new AppError(error.message, 500);
-    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) throw new AppError('Unable to determine exact commitment count', 500);
-    return count;
-}
-
-function applyProposalEffectiveDateCountRange(query: any, timeRange?: RetrieveContextInput['timeRange']): any {
-    if (!timeRange?.from && !timeRange?.to) return query;
-    const original: string[] = ['latest_counterproposal_due_at.is.null'];
-    const counterproposal: string[] = ['latest_counterproposal_due_at.not.is.null'];
-    if (timeRange.from) {
-        original.push(`due_at.gte.${timeRange.from}`);
-        counterproposal.push(`latest_counterproposal_due_at.gte.${timeRange.from}`);
-    }
-    if (timeRange.to) {
-        original.push(`due_at.lt.${timeRange.to}`);
-        counterproposal.push(`latest_counterproposal_due_at.lt.${timeRange.to}`);
-    }
-    return query.or(`and(${original.join(',')}),and(${counterproposal.join(',')})`);
-}
-
-/**
- * Exact count over the same non-confirmed proposal universe used by the
- * normal Agent list. This intentionally excludes proposalFocus because that
- * query needs participation rows (who has/hasn't responded) and is counted
- * by the Core's bounded, participation-aware result instead.
- */
-export async function countVisibleCommitmentProposals(input: RetrieveContextInput): Promise<number> {
-    const participantProposalIds = await getParticipantProposalIds(input.actorUserId);
-    const visibilityFilter = buildCommitmentProposalVisibilityFilter(input.actorUserId, participantProposalIds);
-    let query = supabaseAdmin
-        .from('commitment_proposals')
-        .select('id', { count: 'exact', head: true })
-        .or(visibilityFilter)
-        .neq('status', 'confirmed');
-
-    if (input.conversationId) query = query.eq('conversation_id', input.conversationId);
-    if (input.personId) query = query.or(`proposed_responsible_user_id.eq.${input.personId},proposed_by_user_id.eq.${input.personId}`);
-    if (input.contactId) query = query.eq('counterparty_contact_id', input.contactId);
-    query = applyProposalEffectiveDateCountRange(query, input.timeRange);
-    if (input.query?.trim()) query = query.textSearch('search_tsv', input.query.trim(), { type: 'websearch', config: FTS_CONFIG });
-
-    if (input.statuses && input.statuses.length > 0) {
-        const wanted = new Set(input.statuses);
-        const clauses: string[] = [];
-        if (wanted.has('rejected')) clauses.push('status.eq.rejected');
-        if (wanted.has('proposed')) clauses.push('and(status.eq.pending,latest_counterproposal_due_at.is.null)');
-        if (wanted.has('counter_proposal')) clauses.push('and(status.eq.pending,latest_counterproposal_due_at.not.is.null)');
-        // No proposal row can represent accepted/resolved/cancelled, so an
-        // empty translated set is an exact zero, not an unconstrained query.
-        if (clauses.length === 0) return 0;
-        query = query.or(clauses.join(','));
-    }
-
-    const { count, error } = await query;
-    if (error) throw new AppError(error.message, 500);
-    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) throw new AppError('Unable to determine exact commitment proposal count', 500);
-    return count;
 }
 
 // M-5: resolve an already-typed session referent without broad text search.
@@ -1126,31 +1029,6 @@ export async function retrieveTranscriptions(actorUserId: string, conversationId
     return retrieveTranscriptionsInternal(conversationId, limit, timeRange, textQuery);
 }
 
-// Transcripción de un attachment específico — autoriza vía la conversación
-// del propio attachment, sin depender de que el caller ya la conozca.
-export async function retrieveTranscriptionForAttachment(actorUserId: string, attachmentId: string): Promise<RetrievalTranscript | null> {
-    const { data: attachment, error: attErr } = await supabaseAdmin
-        .from('attachments')
-        .select('id, message_id, context_conversation_id, kind, lifecycle_status')
-        .eq('id', attachmentId)
-        .maybeSingle();
-    if (attErr) throw new AppError(attErr.message, 500);
-    if (!attachment || attachment.lifecycle_status === 'tombstoned') return null;
-
-    await assertConversationParticipant(actorUserId, attachment.context_conversation_id);
-    if (attachment.kind !== 'audio') return null;
-
-    const { data, error } = await supabaseAdmin
-        .from('audio_transcriptions')
-        .select('id, attachment_id, status, transcript_text, language_detected, completed_at')
-        .eq('attachment_id', attachmentId)
-        .eq('status', 'completed')
-        .maybeSingle();
-    if (error) throw new AppError(error.message, 500);
-    if (!data || !data.transcript_text) return null;
-    return toRetrievalTranscript(data, attachmentId, attachment.message_id, attachment.context_conversation_id);
-}
-
 // ─── Attachments (sección 12) ────────────────────────────────────────────────
 // Retrieval devuelve REFERENCIAS únicamente: nunca genera signed URLs, nunca
 // descarga contenido, nunca hace OCR/parsing.
@@ -1271,87 +1149,3 @@ export async function resolveDirectConversation(actorUserId: string, otherUserId
     };
 }
 
-// ─── Orquestador principal ───────────────────────────────────────────────────
-export async function retrieveContext(input: RetrieveContextInput): Promise<RetrievalResult> {
-    if (!input.actorUserId) throw new AppError('actorUserId is required', 400);
-
-    const types = typeSet(input.types);
-    const limits = {
-        commitments: clampLimit(input.limits?.commitments, DEFAULT_LIMITS.commitments),
-        events: clampLimit(input.limits?.events, DEFAULT_LIMITS.events),
-        messages: clampLimit(input.limits?.messages, DEFAULT_LIMITS.messages),
-        transcriptions: clampLimit(input.limits?.transcriptions, DEFAULT_LIMITS.transcriptions),
-        attachments: clampLimit(input.limits?.attachments, DEFAULT_LIMITS.attachments),
-    };
-
-    // AUTHORIZATION FIRST: si se pide contexto de una conversación, se
-    // confirma membership antes de ejecutar cualquier otra consulta.
-    if (input.conversationId) {
-        await assertConversationParticipant(input.actorUserId, input.conversationId);
-    }
-
-    const people: RetrievalPerson[] = [];
-    if (types.has('person') && (input.personId || input.contactId)) {
-        const resolution = input.personId
-            ? await resolvePerson(input.actorUserId, { userId: input.personId })
-            : await resolvePerson(input.actorUserId, { contactId: input.contactId });
-        if (resolution.resolved) people.push(resolution.resolved);
-    }
-
-    // Commitments y events pueden ejecutarse en paralelo con messages, ya que
-    // son consultas independientes una vez resuelta la autorización de
-    // conversationId; events depende del resultado de commitments así que va
-    // secuencial después.
-    //
-    // Nota M-1B.1: de aquí en adelante se llama a las variantes INTERNAS
-    // (sin autorización propia) de messages/events/transcriptions/attachments
-    // deliberadamente — conversationId ya fue autorizado arriba, y events
-    // solo recibe IDs que ya salieron de retrieveCommitments (que aplica su
-    // propio filtro de visibilidad). Repetir la autorización aquí sería una
-    // cascada redundante (sección 10 del hardening M-1B.1). Las versiones
-    // PÚBLICAS de estas mismas funciones siguen siendo seguras por defecto
-    // para cualquier otro consumidor que las llame de forma independiente.
-    const [commitmentsRaw, messages] = await Promise.all([
-        types.has('commitment') ? retrieveCommitments(input, limits.commitments) : Promise.resolve([] as RetrievalCommitment[]),
-        types.has('message') ? retrieveMessagesInternal(input, limits.messages) : Promise.resolve([] as RetrievalMessage[]),
-    ]);
-    const commitments = rankCommitments(commitmentsRaw, input);
-
-    const events = types.has('commitment_event') && commitments.length > 0
-        ? await retrieveCommitmentEventsInternal(commitments.map((c) => c.id), limits.events)
-        : [];
-
-    const [transcriptions, attachments] = await Promise.all([
-        types.has('transcription') && input.conversationId
-            ? retrieveTranscriptionsInternal(input.conversationId, limits.transcriptions, input.timeRange, input.query)
-            : Promise.resolve([] as RetrievalTranscript[]),
-        types.has('attachment') && input.conversationId
-            ? retrieveAttachmentsInternal(input.conversationId, limits.attachments, input.attachmentKinds)
-            : Promise.resolve([] as RetrievalAttachment[]),
-    ]);
-
-    const provenance = dedupeProvenance([
-        ...commitments.map((c) => c.provenance),
-        ...events.map((e) => e.provenance),
-        ...messages.map((m) => m.provenance),
-        ...transcriptions.map((t) => t.provenance),
-        ...attachments.map((a) => a.provenance),
-    ]);
-
-    return {
-        query: input.query ?? null,
-        scope: {
-            actorUserId: input.actorUserId,
-            conversationId: input.conversationId ?? null,
-            personId: input.personId ?? null,
-            contactId: input.contactId ?? null,
-        },
-        people,
-        commitments,
-        events,
-        messages,
-        transcriptions,
-        attachments,
-        provenance,
-    };
-}

@@ -105,7 +105,6 @@ export type RootStackParamList = {
 };
 
 export type ChatsTabNavigationProp = BottomTabNavigationProp<MainTabParamList, 'Chats'>;
-export type ConversationsStackNavigationProp = NativeStackNavigationProp<ConversationsStackParamList>;
 export type ChatScreenProps = NativeStackScreenProps<ConversationsStackParamList, 'Chat'>;
 export type ChatInfoScreenProps = NativeStackScreenProps<ConversationsStackParamList, 'ChatInfo'>;
 export type SharedContentScreenProps = NativeStackScreenProps<ConversationsStackParamList, 'SharedContent'>;

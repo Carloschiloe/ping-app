@@ -1,23 +1,6 @@
-import type { AgentTurnResult } from './agentTurn';
 
-export const AGENT_TURN_REPLAY_VERSION = 1 as const;
-export const AGENT_TURN_REPLAY_V2 = 2 as const;
-export const AGENT_TURN_REPLAY_MAX_BYTES = 128 * 1024;
-
-// Normalized, bounded Core input. Provider responses, prompts and raw source
-// utterances are deliberately absent; this is a checkpoint, not memory.
-export interface NormalizedSemanticTurn {
-    intentType: string;
-    objectiveType: string | null;
-    entityHints: string[];
-    slots: Record<string, string | number | boolean | null>;
-    ambiguityFields: string[];
-    confidence: number;
-    source: 'deterministic' | 'llm' | 'fallback';
-}
 
 export const AGENT_TURN_SEMANTIC_V2 = 2 as const;
-export const AGENT_TURN_SEMANTIC_MAX_BYTES = 32 * 1024;
 export type SemanticTurnV2Kind = 'read_request' | 'write_request' | 'slot_answer' | 'lifecycle_command' | 'unknown';
 export type SemanticDomain = 'commitment' | 'messaging' | 'people' | 'historical_read' | 'generic' | 'unknown';
 export type SemanticCompleteness = 'complete' | 'incomplete' | 'unknown';
@@ -109,38 +92,3 @@ export interface NormalizedSemanticTurnV4 extends Omit<NormalizedSemanticTurnV3,
     openObjectiveRelation?: SemanticObjectiveRelationV4;
 }
 
-export interface AgentTurnReplayV1 {
-    kind: 'response' | 'plan' | 'clarification' | 'unsupported';
-    response?: Extract<AgentTurnResult, { kind: 'response' }>['response'];
-    questions?: Extract<AgentTurnResult, { kind: 'clarification' }>['questions'];
-    partialResponse?: Extract<AgentTurnResult, { kind: 'clarification' }>['partialResponse'];
-    plan?: Extract<AgentTurnResult, { kind: 'plan' }>['plan'];
-    presentation?: Extract<AgentTurnResult, { kind: 'plan' }>['presentation'];
-    reason?: Extract<AgentTurnResult, { kind: 'unsupported' }>['reason'];
-    supportedExamples?: Extract<AgentTurnResult, { kind: 'unsupported' }>['supportedExamples'];
-}
-
-export interface AgentTurnReplayV2 {
-    kind: 'read';
-    execution: Extract<AgentTurnResult, { kind: 'read' }>['execution'];
-    scopeFingerprint: string;
-    constraintsFingerprint: string;
-}
-
-export interface AgentTurnDialogueCheckpoint {
-    actorUserId: string;
-    dialogueScopeKey: string;
-    lifecycle: string;
-    activeDialogue: Record<string, unknown> | null;
-    suspendedDialogue: Record<string, unknown> | null;
-    version: number;
-    lastAppliedTurnId: string | null;
-    lastAppliedTurnSequence: number;
-    expiresAt: string;
-}
-
-export interface AgentTurnAtomicApplication {
-    checkpoint: AgentTurnDialogueCheckpoint;
-    replay: AgentTurnReplayV1 | AgentTurnReplayV2;
-    replayed: boolean;
-}

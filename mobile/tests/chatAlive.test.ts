@@ -34,8 +34,11 @@ describe('Chat feels alive and matches the app', () => {
     });
 
     it('deleting a file or a message asks with Ping\'s own card, not the system alert', () => {
-        for (const file of ['screens/SharedContentScreen.tsx', 'screens/SharedVisualContentScreen.tsx', 'screens/ChatScreen.tsx']) {
+        for (const file of ['hooks/useSharedItemActions.ts', 'screens/ChatScreen.tsx']) {
             expect(read(file), file).toContain('await confirmAction({');
+        }
+        for (const file of ['screens/SharedContentScreen.tsx', 'screens/SharedVisualContentScreen.tsx']) {
+            expect(read(file), file).toContain('useSharedItemActions(');
         }
         expect(fs.readFileSync(path.join(__dirname, '..', 'App.tsx'), 'utf-8')).toContain('<ConfirmHost />');
     });

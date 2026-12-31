@@ -70,7 +70,6 @@ import LocationConfirmModal from '../components/LocationConfirmModal';
 import { Glass, GlassBackdrop, GlassStage, EdgeCover } from '../design/Glass';
 import { colors, gradients, radius, space, currentLook, night, themed } from '../design/tokens';
 import { fonts } from '../design/typography';
-import { SheetFill, sheetSurface } from '../design/Sheet';
 import { createClientMessageId } from '../utils/synchronization';
 import {
     canDeleteMessages,

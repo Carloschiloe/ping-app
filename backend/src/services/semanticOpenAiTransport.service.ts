@@ -32,16 +32,6 @@ export interface SemanticProviderErrorMetadata {
     providerErrorType: string | null;
 }
 
-export interface SemanticProviderResponseMetadata {
-    modelActual: string | null;
-    inputTokens: number | null;
-    outputTokens: number | null;
-    reasoningTokens: number | null;
-    cachedInputTokens: number | null;
-    finishReason: string | null;
-    contentPresent: boolean;
-}
-
 const LEGACY_POLICY: SemanticOpenAiTransportPolicy = {
     family: 'legacy_chat', outputTokenParameter: 'max_tokens', outputTokenBudget: 300,
     temperature: 0.1, timeoutMs: 8000, hedgeAfterMs: 4000,
@@ -113,25 +103,6 @@ export function sanitizeSemanticProviderError(error: unknown): SemanticProviderE
         providerHttpStatus: typeof candidate.status === 'number' ? candidate.status : null,
         providerErrorCode: safeString(candidate.code),
         providerErrorType: safeString(candidate.type),
-    };
-}
-
-export function semanticProviderResponseMetadata(response: unknown): SemanticProviderResponseMetadata {
-    const candidate = (response && typeof response === 'object' ? response : {}) as {
-        model?: unknown;
-        usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; prompt_tokens_details?: { cached_tokens?: unknown } | null; completion_tokens_details?: { reasoning_tokens?: unknown } | null } | null;
-        choices?: Array<{ finish_reason?: unknown; message?: { content?: unknown } | null }>;
-    };
-    const usage = candidate.usage;
-    const choice = candidate.choices?.[0];
-    return {
-        modelActual: typeof candidate.model === 'string' ? candidate.model : null,
-        inputTokens: typeof usage?.prompt_tokens === 'number' ? usage.prompt_tokens : null,
-        outputTokens: typeof usage?.completion_tokens === 'number' ? usage.completion_tokens : null,
-        reasoningTokens: typeof usage?.completion_tokens_details?.reasoning_tokens === 'number' ? usage.completion_tokens_details.reasoning_tokens : null,
-        cachedInputTokens: typeof usage?.prompt_tokens_details?.cached_tokens === 'number' ? usage.prompt_tokens_details.cached_tokens : null,
-        finishReason: typeof choice?.finish_reason === 'string' ? choice.finish_reason : null,
-        contentPresent: typeof choice?.message?.content === 'string' && choice.message.content.length > 0,
     };
 }
 

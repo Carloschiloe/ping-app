@@ -8,7 +8,6 @@
   "scripts": {
     "dev": "ts-node-dev src/index.ts",
     "build": "tsc",
-    "schema:build": "node scripts/compose-schema.js",
     "start": "node dist/index.js",
     "test": "vitest run",
     "test:commitment-core:postgres": "node scripts/test-commitment-core-postgres.mjs",
@@ -60,8 +59,6 @@
     "@types/pg": "^8.15.0",
     "@vitest/coverage-v8": "^4.1.10",
     "ts-node-dev": "^2.0.0",
-    "tsc-alias": "^1.8.16",
-    "tsconfig-paths": "^4.2.0",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
   }

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { AppError } from './AppError';
+import { createSignedToken, readSignedToken } from './signedToken';
 
 const INVITATION_TTL_MS = 15 * 60 * 1000;
 const TOKEN_PREFIX = 'PING1';
@@ -11,19 +12,6 @@ type InvitationPayload = {
     expiresAt: number;
     nonce: string;
 };
-
-function signingKey() {
-    const key = process.env.ENCRYPTION_KEY;
-    if (!key) throw new Error('ENCRYPTION_KEY is not configured');
-    return key;
-}
-
-function sign(encodedPayload: string) {
-    return crypto
-        .createHmac('sha256', signingKey())
-        .update(`${TOKEN_PREFIX}.${encodedPayload}`)
-        .digest('base64url');
-}
 
 export function createConversationInvitation(
     inviterUserId: string,
@@ -37,38 +25,17 @@ export function createConversationInvitation(
         expiresAt: now + INVITATION_TTL_MS,
         nonce: crypto.randomBytes(12).toString('base64url'),
     };
-    const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
     return {
-        token: `${TOKEN_PREFIX}.${encoded}.${sign(encoded)}`,
+        token: createSignedToken(TOKEN_PREFIX, payload),
         expiresIn: INVITATION_TTL_MS / 1000,
     };
 }
 
 export function verifyConversationInvitation(token: string, now = Date.now()) {
-    const [prefix, encoded, signature, ...rest] = token.trim().split('.');
-    if (prefix !== TOKEN_PREFIX || !encoded || !signature || rest.length > 0) {
-        throw new AppError('La invitación no es válida', 400);
-    }
-
-    const expected = sign(encoded);
-    const receivedBuffer = Buffer.from(signature);
-    const expectedBuffer = Buffer.from(expected);
+    const payload = readSignedToken<InvitationPayload>(TOKEN_PREFIX, token);
     if (
-        receivedBuffer.length !== expectedBuffer.length
-        || !crypto.timingSafeEqual(receivedBuffer, expectedBuffer)
-    ) {
-        throw new AppError('La invitación no es válida', 400);
-    }
-
-    let payload: InvitationPayload;
-    try {
-        payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
-    } catch {
-        throw new AppError('La invitación no es válida', 400);
-    }
-
-    if (
-        payload.version !== 1
+        !payload
+        || payload.version !== 1
         || typeof payload.inviterUserId !== 'string'
         || typeof payload.inviteeUserId !== 'string'
         || typeof payload.expiresAt !== 'number'

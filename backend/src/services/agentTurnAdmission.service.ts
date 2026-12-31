@@ -101,4 +101,3 @@ export class AgentTurnAdmissionService {
     }
 }
 
-export const agentTurnAdmissionService = new AgentTurnAdmissionService();

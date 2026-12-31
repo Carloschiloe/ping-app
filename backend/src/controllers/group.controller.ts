@@ -9,6 +9,23 @@ import {
 import { removeFromGroup } from '../services/groupMembership.service';
 import { forgetConversationList } from './conversation.controller';
 
+/** The conversation is a group and this person runs it. */
+async function assertGroupAdmin(userId: string, conversationId: string): Promise<void> {
+    const { data: conv, error: convError } = await supabaseAdmin
+        .from('conversations')
+        .select('conversation_type')
+        .eq('id', conversationId)
+        .single();
+
+    if (convError || !conv) throw new AppError(convError?.message || 'Conversation not found', 404);
+
+    if (conv.conversation_type !== 'group') {
+        throw new AppError('This conversation is not a group', 400);
+    }
+
+    await assertConversationAdmin(userId, conversationId);
+}
+
 // POST /groups
 export const createGroup = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -45,20 +62,7 @@ export const addParticipants = async (req: Request, res: Response, next: NextFun
         const conversationId = req.params.id as string;
         const { newParticipantIds } = req.body;
 
-        // Verify if user is admin
-        const { data: conv, error: convError } = await supabaseAdmin
-            .from('conversations')
-            .select('conversation_type')
-            .eq('id', conversationId)
-            .single();
-
-        if (convError || !conv) throw new AppError(convError?.message || 'Conversation not found', 404);
-
-        if (conv.conversation_type !== 'group') {
-            throw new AppError('This conversation is not a group', 400);
-        }
-
-        await assertConversationAdmin(userId, conversationId);
+        await assertGroupAdmin(userId, conversationId);
         await assertCanReferenceProfiles(userId, newParticipantIds);
 
         const participantsData = newParticipantIds.map((id: string) => ({
@@ -97,20 +101,7 @@ export const deleteGroup = async (req: Request, res: Response, next: NextFunctio
         const userId = req.user!.id;
         const conversationId = req.params.id as string;
 
-        // Verify if user is admin
-        const { data: conv, error: convError } = await supabaseAdmin
-            .from('conversations')
-            .select('conversation_type')
-            .eq('id', conversationId)
-            .single();
-
-        if (convError || !conv) throw new AppError(convError?.message || 'Conversation not found', 404);
-
-        if (conv.conversation_type !== 'group') {
-            throw new AppError('This conversation is not a group', 400);
-        }
-
-        await assertConversationAdmin(userId, conversationId);
+        await assertGroupAdmin(userId, conversationId);
 
         await tombstoneConversation(conversationId, userId);
 
@@ -127,20 +118,7 @@ export const updateGroup = async (req: Request, res: Response, next: NextFunctio
         const conversationId = req.params.id as string;
         const { name, avatar_url } = req.body;
 
-        // Verify if user is admin
-        const { data: conv, error: convError } = await supabaseAdmin
-            .from('conversations')
-            .select('conversation_type')
-            .eq('id', conversationId)
-            .single();
-
-        if (convError || !conv) throw new AppError(convError?.message || 'Conversation not found', 404);
-
-        if (conv.conversation_type !== 'group') {
-            throw new AppError('This conversation is not a group', 400);
-        }
-
-        await assertConversationAdmin(userId, conversationId);
+        await assertGroupAdmin(userId, conversationId);
 
         const { data: updated, error: updateErr } = await supabaseAdmin
             .from('conversations')

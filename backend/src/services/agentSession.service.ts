@@ -11,7 +11,6 @@ import type {
     ContextSensitivity,
     ContextSignal,
     ContextSignalType,
-    VoiceSessionState,
 } from '../types/agentInput';
 
 export const AGENT_SESSION_TTL_MS = 15 * 60 * 1000;
@@ -222,23 +221,6 @@ export function getAgentSession(sessionId: string, actorUserId: string, deviceSe
     const refreshed = { ...session, lastInteractionAt: now.toISOString(), signals: freshSignals, referents: freshReferents };
     sessions.set(sessionId, refreshed);
     return refreshed;
-}
-
-const VOICE_TRANSITIONS: Record<VoiceSessionState, VoiceSessionState[]> = {
-    idle: ['listening', 'cancelled'],
-    listening: ['capturing', 'cancelled', 'failed'],
-    capturing: ['transcribing', 'cancelled', 'failed'],
-    transcribing: ['interpreting', 'cancelled', 'failed'],
-    interpreting: ['responding', 'ended', 'cancelled', 'failed'],
-    responding: ['ended', 'cancelled', 'failed'],
-    ended: [],
-    cancelled: [],
-    failed: [],
-};
-
-export function transitionVoiceSession(current: VoiceSessionState, next: VoiceSessionState): VoiceSessionState {
-    if (!VOICE_TRANSITIONS[current].includes(next)) throw new AppError(`Invalid voice session transition: ${current} -> ${next}`, 409);
-    return next;
 }
 
 export function clearAgentSessionsForTests(): void {

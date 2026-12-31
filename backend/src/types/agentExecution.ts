@@ -37,23 +37,6 @@ export type AgentExecutionStepStatus =
     | 'blocked'
     | 'cancelled';
 
-export interface AgentExecutionStepRecord {
-    id: string;
-    authorizationId: string;
-    actorUserId: string;
-    stepId: string;
-    toolId: string;
-    toolVersion: number;
-    idempotencyKey: string;
-    status: AgentExecutionStepStatus;
-    resultRef: Record<string, unknown> | null;
-    failureCode: AgentExecutionFailureCode | null;
-    retryCount: number;
-    startedAt: string | null;
-    completedAt: string | null;
-    traceId: string | null;
-}
-
 // ─── Failure taxonomy (sección 50) — known classes only. ───────────────────
 export type AgentExecutionFailureCode =
     | 'authorization_missing'

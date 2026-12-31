@@ -5,7 +5,6 @@ import fs from 'fs';
 let openai: OpenAI | null = null;
 export const TRANSCRIPTION_PROVIDER = 'openai';
 export const TRANSCRIPTION_MODEL = 'whisper-1';
-export const TRANSCRIPTION_PIPELINE_VERSION = 'c5b-v1';
 export const TRANSCRIPTION_LANGUAGE_REQUESTED = 'es';
 
 export interface TranscriptionProviderInput {

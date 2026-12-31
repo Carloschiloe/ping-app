@@ -328,27 +328,6 @@ export const syncCommitmentToCloud = async (userId: string, commitment: any) => 
     }
 };
 
-export const deleteCloudEvent = async (userId: string, provider: string, eventId: string) => {
-    try {
-        const accessToken = await getValidAccessToken(userId, provider);
-
-        if (provider === 'google') {
-            await axios.delete(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${eventId}`, {
-                headers: { Authorization: `Bearer ${accessToken}` }
-            });
-        } else if (provider === 'outlook') {
-            await axios.delete(`https://graph.microsoft.com/v1.0/me/events/${eventId}`, {
-                headers: { Authorization: `Bearer ${accessToken}` }
-            });
-        }
-        return true;
-    } catch (err) {
-        console.error(`[Cloud Sync] Error deleting event ${eventId} on ${provider}:`, err);
-        // We don't throw because if the event was already deleted externally, it's fine.
-        return false;
-    }
-};
-
 export const updateCloudEventStatus = async (userId: string, provider: string, eventId: string, currentTitle: string, isCompleted: boolean) => {
     try {
         const accessToken = await getValidAccessToken(userId, provider);

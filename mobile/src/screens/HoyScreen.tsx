@@ -15,7 +15,6 @@ import { startOfDay } from 'date-fns/startOfDay';
 import { isSameDay } from 'date-fns/isSameDay';
 import { subDays } from 'date-fns/subDays';
 import { es } from 'date-fns/locale/es';
-import { apiClient } from '../api/client';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
 import { useAuth } from '../context/AuthContext';
 import { normalizeCommitmentStatus } from '../utils/commitmentStatus';

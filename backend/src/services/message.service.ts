@@ -114,7 +114,6 @@ export const processUserMessage = async (
         const match = text.match(/^\[document=([^\]]+)\]([^\s]+)(.*)$/);
         if (match) {
             const docName = match[1];
-            const docUrl = match[2];
             const description = (match[3] || '').trim();
             processingText = description || `Documento: ${docName}`;
         }

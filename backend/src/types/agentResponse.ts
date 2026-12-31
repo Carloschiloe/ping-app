@@ -3,20 +3,8 @@
 // for the user. This layer NEVER queries the database, NEVER decides
 // authorization, NEVER executes anything — it only phrases what
 // `AgentContext` already proved is true and traceable.
-import type { AgentCapabilityGap, AgentChannel, AgentClarification, AgentContext } from './agentContext';
+import type { AgentCapabilityGap, AgentClarification } from './agentContext';
 import type { RetrievalSourceType } from './retrieval';
-
-// ─── Input (sección 4) ───────────────────────────────────────────────────────
-// Deliberadamente NO acepta IDs adicionales ni vuelve a pedir retrieval —
-// `context` ya es la única fuente de verdad (sección 2).
-export interface AgentSynthesisInput {
-    input: string;
-    context: AgentContext;
-    locale?: string;
-    channel?: AgentChannel;
-    // [PING_OVERDUE_TRACE] TEMPORARY — ver backend/src/utils/overdueTrace.ts. Remover junto con esa instrumentación.
-    traceId?: string;
-}
 
 // ─── Status (sección 6) — SIEMPRE calculado determinísticamente por el
 // backend a partir de AgentContext, NUNCA elegido por el modelo. Esto

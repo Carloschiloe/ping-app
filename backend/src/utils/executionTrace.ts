@@ -14,11 +14,3 @@ export function traceExecution(traceId: string | undefined, label: string, data:
     }
 }
 
-export function traceAuth(traceId: string | undefined, label: string, data: Record<string, unknown>): void {
-    if (!traceId) return;
-    try {
-        console.log(`[PING_AUTH_TRACE][${traceId}][${label}]`, JSON.stringify(data));
-    } catch {
-        console.log(`[PING_AUTH_TRACE][${traceId}][${label}] (unserializable payload)`);
-    }
-}
