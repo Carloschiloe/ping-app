@@ -20,7 +20,7 @@ export function DaySummary({ figures }: { figures: Figure[] }) {
                         >
                             {value}
                         </Text>
-                        <Text style={styles.label} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</Text>
+                        <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15}>{label}</Text>
                     </View>
                 ))}
             </Glass>

@@ -88,6 +88,7 @@ import {
 import { resolveMediaTapPresentation } from '../utils/messagePresentation';
 import { getChatKeyboardBehavior, getChatKeyboardOffset } from '../utils/chatKeyboard';
 import { formatRecordingDuration } from '../utils/audioRecording';
+import { draftOf, keepDraft, useDraftText } from '../utils/chatDrafts';
 import { getMessageFocusDecision } from '../utils/messageFocus';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
 import { PingActivityCard } from '../components/PingActivityCard';
@@ -142,7 +143,7 @@ export default function ChatScreen({ route }: ChatScreenProps) {
     const safeAreaInsets = useSafeAreaInsets();
 
     // UI States
-    const [text, setText] = useState('');
+    const [text, setText] = useState(() => draftOf(conversationId)?.text ?? '');
     const [sendingMedia, setSendingMedia] = useState(false);
     const [selectedMsg, setSelectedMsg] = useState<any>(null);
     const [replyingToMsg, setReplyingToMsg] = useState<any>(null);
@@ -193,7 +194,17 @@ export default function ChatScreen({ route }: ChatScreenProps) {
     const [viewingReactionsMsg, setViewingReactionsMsg] = useState<any>(null);
     const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
     const [mentionQuery, setMentionQuery] = useState<string | null>(null);
-    const [mentionedUserId, setMentionedUserId] = useState<string | null>(null);
+    const [mentionedUserId, setMentionedUserId] = useState<string | null>(() => draftOf(conversationId)?.mentionedUserId ?? null);
+    useEffect(() => { keepDraft(conversationId, text, mentionedUserId); }, [conversationId, text, mentionedUserId]);
+    // Opened from a notice, the chat can show before the drafts are read.
+    const storedDraft = useDraftText(conversationId);
+    const draftTaken = useRef(!!storedDraft);
+    useEffect(() => {
+        if (draftTaken.current || !storedDraft) return;
+        draftTaken.current = true;
+        setText((current) => current || storedDraft);
+        setMentionedUserId((current) => current ?? draftOf(conversationId)?.mentionedUserId ?? null);
+    }, [conversationId, storedDraft]);
     const [groupParticipants, setGroupParticipants] = useState<{ id: string; full_name: string; email: string }[]>([]);
     const menuAnim = useRef(new Animated.Value(300)).current;
     const listRef = useRef<FlatList>(null);

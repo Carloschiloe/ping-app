@@ -14,7 +14,7 @@ import {
     Modal,
     Alert,
     Pressable,
-    BackHandler,
+    Keyboard,
 } from 'react-native';
 import { CachedImage } from '../design/CachedImage';
 import Reanimated, { Extrapolation, FadeInDown, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -27,6 +27,7 @@ import { Swipeable, GestureHandlerRootView } from 'react-native-gesture-handler'
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import type { ConversationsListScreenProps } from '../navigation/types';
 import { apiClient } from '../api/client';
@@ -384,11 +385,8 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const day = figures && dayChip(figures);
     const openVorian = React.useCallback(() => navigation.navigate('PingAI', { surface: publicPingSurface(), startWith: 'voice' }), [navigation]);
     // Archivados reads as its own page, so the phone's back button leaves it.
-    React.useEffect(() => {
-        if (!showingArchived || !isFocused) return;
-        const sub = BackHandler.addEventListener('hardwareBackPress', () => { setFilter('all'); return true; });
-        return () => sub.remove();
-    }, [showingArchived, isFocused]);
+    useBackToClose(showingArchived, () => setFilter('all'));
+    useBackToClose(searchQuery.length > 0, () => { Keyboard.dismiss(); setSearchQuery(''); });
     const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [0, 36], [0, 1], Extrapolation.CLAMP) }));
     const listPaddingBottom = Math.max(insets.bottom, 12) + TAB_BAR_CLEARANCE + ORB / 2;
 

@@ -458,9 +458,9 @@ export default function GroupTaskCard({
                 </TouchableOpacity>
             ) : (
                 <View style={[styles.dayBadge, { backgroundColor: colors.glassRaised }]}>
-                    <Text style={[styles.dayBadgeDay, { color: colors.text }]} numberOfLines={1}>{badge.day}</Text>
+                    <Text style={[styles.dayBadgeDay, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>{badge.day}</Text>
                     {!!badge.detail && (
-                        <Text style={[styles.dayBadgeDetail, { color: colors.textFaint }]} numberOfLines={1}>{badge.detail}</Text>
+                        <Text style={[styles.dayBadgeDetail, { color: colors.textFaint }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>{badge.detail}</Text>
                     )}
                 </View>
             )}

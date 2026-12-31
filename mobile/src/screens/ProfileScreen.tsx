@@ -249,6 +249,8 @@ type PlanLine = { icon: React.ComponentProps<typeof Ionicons>['name']; title: st
 /** The person's plan in one row, or null while it is unknown. */
 export function planLine(access: Access | undefined): PlanLine | null {
     if (!access) return null;
+    // While trials do not lock anything, saying one ended would be false.
+    if (!access.enforced && ['trial', 'trial_ending', 'expired'].includes(access.status)) return null;
     switch (access.status) {
         case 'paid':
             return { icon: 'star-outline', title: 'Plan activo' };

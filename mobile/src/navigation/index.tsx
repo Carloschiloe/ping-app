@@ -3,11 +3,14 @@ import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainer
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../context/AuthContext';
-import React, { useEffect, useRef, useState, type RefObject } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 import { useCommitmentSync } from '../hooks/useCommitmentSync';
-import { useOfflineSync } from '../hooks/useOfflineSync';
+import { useQueryClient } from '@tanstack/react-query';
+import { placeSentMessage } from '../api/query-modules/conversations';
+import { useOfflineSync, type PendingMessage } from '../hooks/useOfflineSync';
+import { openDrafts } from '../utils/chatDrafts';
 import { sendPendingMessage } from '../utils/pendingMessageSender';
 import { useOpenInVoice } from '../hooks/useOpenInVoice';
 import { setCallOpener } from '../utils/handsFreeCall';
@@ -165,7 +168,17 @@ setLookBusyCheck(() => navigationRef.isReady() && HOLD_LOOK.has(navigationRef.ge
 const PushNotificationHandler = ({ linkUsed }: { linkUsed: RefObject<boolean> }) => {
     usePushNotifications(navigationRef);
     useCommitmentSync();
-    useOfflineSync(sendPendingMessage);
+    // A message that waited for the internet goes into its chat before it leaves
+    // the waiting line. Otherwise it vanished until the chat was read again.
+    const queryClient = useQueryClient();
+    useOfflineSync(useCallback(async (waiting: PendingMessage) => {
+        const result = await sendPendingMessage(waiting);
+        if (result.state === 'confirmed' && waiting.conversationId) {
+            placeSentMessage(queryClient, waiting.conversationId, result.message);
+            void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        }
+        return result;
+    }, [queryClient]));
     useOpenInVoice(navigationRef);
     // Calls asked for by voice in driving mode.
     useEffect(() => setCallOpener((call) => {
@@ -184,6 +197,7 @@ export const AppNavigator = () => {
     const userId = user?.id ?? null;
     const look = useLook();
     const linkUsed = useRef(false);
+    useEffect(() => { if (initialized) void openDrafts(userId); }, [initialized, userId]);
     const placeKept = useRef<{ owner: string | null; state?: NavigationState }>({ owner: null });
     // null while it is being read for this person.
     const [welcome, setWelcome] = useState<{ owner: string; seen: boolean } | null>(null);
