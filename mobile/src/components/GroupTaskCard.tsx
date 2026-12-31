@@ -1062,47 +1062,6 @@ const styles = themed(() => StyleSheet.create({
         fontFamily: fonts.semibold,
         color: colors.text,
     },
-    agreementSection: {
-        marginBottom: 12,
-        gap: 8,
-    },
-    agreementParticipantRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 10,
-        paddingVertical: 5,
-    },
-    agreementParticipantInfo: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    agreementParticipantCopy: {
-        flex: 1,
-    },
-    agreementParticipantName: {
-        fontSize: 13,
-        fontFamily: fonts.bold,
-        color: colors.text,
-    },
-    agreementParticipantDate: { fontFamily: fonts.regular,
-        marginTop: 2,
-        fontSize: 11,
-        color: colors.textFaint,
-    },
-    agreementResponseBadge: {
-        maxWidth: '48%',
-        borderRadius: 999,
-        paddingHorizontal: 9,
-        paddingVertical: 4,
-    },
-    agreementResponseBadgeText: {
-        fontSize: 10,
-        fontFamily: fonts.extrabold,
-        textAlign: 'center',
-    },
     viewConversationBtn: {
         flexDirection: 'row',
         alignItems: 'center',

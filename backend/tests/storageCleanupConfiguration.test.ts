@@ -28,7 +28,9 @@ describe('storage cleanup configuration', () => {
         expect(renderYaml).not.toMatch(/type:\s*cron/);
     });
 
-    it('does not put attachment cleanup into the in-process scheduler', () => {
+    // Files are only erased by erasure.service, with its own conditions and tests:
+    // of deleted messages, or uploaded and never sent.
+    it('does not put attachment cleanup straight into the in-process scheduler', () => {
         const coordinator = readFileSync(
             resolve(backendRoot, 'src/services/cronCoordinator.ts'),
             'utf8',

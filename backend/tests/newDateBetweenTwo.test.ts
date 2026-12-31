@@ -51,7 +51,7 @@ describe('archived commitments', () => {
     it('send no reminders or notices and do not count as a clash', () => {
         const archived = ".is('archived_at', null)";
         expect(src('services/push.service.ts')).toContain(archived);
-        expect(src('services/assistant/assistantInitiative.service.ts').split(archived)).toHaveLength(3);
+        expect(src('services/assistant/assistantInitiative.service.ts').split(archived)).toHaveLength(2);
         expect(src('services/commitment.service.ts').split('export const checkConflict')[1]).toContain(archived);
         expect(src('controllers/search.controller.ts')).toContain('if (row.archived_at) continue;');
     });

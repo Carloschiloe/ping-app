@@ -210,7 +210,6 @@ const styles = themed(() => StyleSheet.create({
         justifyContent: 'center',
         padding: 20,
     },
-    hint: { fontFamily: fonts.regular, fontSize: 14, marginTop: 4 },
     mapActionsOverlay: {
         position: 'absolute',
         bottom: 12,
@@ -235,19 +234,6 @@ const styles = themed(() => StyleSheet.create({
         fontSize: 12,
         fontFamily: fonts.semibold,
     },
-    mapBadge: {
-        position: 'absolute',
-        bottom: 10,
-        right: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 14,
-        opacity: 0.9,
-    },
-    mapBadgeText: { fontSize: 11, fontFamily: fonts.bold },
     info: {
         flexDirection: 'row',
         alignItems: 'flex-start',

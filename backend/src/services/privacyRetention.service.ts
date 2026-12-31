@@ -1,12 +1,14 @@
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { eraseForgottenFacts } from './memoryFacts.service';
+import { eraseDeletedAccounts, eraseDeletedMessages, eraseOldReports, eraseUnsentFiles } from './erasure.service';
 import { RECORDINGS_BUCKET } from './meetings/meetingRecording.service';
 
 // What Vorian must stop keeping, erased on time:
 //   - the word-for-word text of a recorded call, 90 days after it was made
 //     (the summary and what was agreed stay);
 //   - the audio of a call already summarised, if erasing it failed that day;
-//   - what someone asked Vorian to forget before forgetting really erased.
+//   - what someone asked Vorian to forget before forgetting really erased;
+//   - what was deleted, never sent or is past its date (erasure.service).
 // Every step can run again without harm, and one that fails waits for the next pass.
 
 export const TRANSCRIPT_DAYS = 90;
@@ -66,6 +68,8 @@ export async function runPrivacyRetention(): Promise<void> {
         const done: Record<string, number> = {};
         for (const [name, step] of [
             ['transcripts', eraseOldTranscripts], ['audio', eraseLeftoverAudio], ['facts', eraseForgottenFacts],
+            // Accounts first: their notes become deleted messages, erased right after.
+            ['accounts', eraseDeletedAccounts], ['reports', eraseOldReports], ['messages', eraseDeletedMessages], ['unsent', eraseUnsentFiles],
         ] as Array<[string, () => Promise<number | void>]>) {
             try {
                 done[name] = (await step()) || 0;
@@ -74,7 +78,7 @@ export async function runPrivacyRetention(): Promise<void> {
                 console.error('[Privacy] Erasing failed, tried again later', { step: name, code: error?.code ?? error?.message ?? 'unknown' });
             }
         }
-        if (done.transcripts || done.facts) console.info('[Privacy] Erased', done);
+        if (Object.values(done).some(Boolean)) console.info('[Privacy] Erased', done);
     } finally {
         running = false;
     }
