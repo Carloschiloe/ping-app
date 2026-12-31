@@ -124,6 +124,8 @@ export default function DrivingScreen({ navigation }: any) {
                     </>
                 ) : (
                     <>
+                        {/* Why it turned itself off. */}
+                        {!!state.error && !problem && <Text style={styles.problem}>{state.error}</Text>}
                         <Glass style={styles.card}>
                             <Row icon="chatbubble-ellipses-outline" text="Cuando te escriban en Vorian, te digo quién es y te ofrezco leer el mensaje o poner el audio." />
                             {canBeCalled() && <Row icon="send-outline" text="Tú también puedes empezar: «Vorian, llama a Ana» o «Vorian, dile que voy atrasado»." />}

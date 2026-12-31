@@ -12,6 +12,7 @@ import { placeHandsFreeCall } from './handsFreeCall';
 import { drivingHolds } from './callInBackground';
 import { reportAppError } from './appTelemetry';
 import { createNameListener } from './nameListener';
+import { createDrivingHealth, TROUBLE_LINE, type DrivingTrouble } from './drivingHealth';
 import { createNewsCheck } from './newsCheck';
 import { createClientMessageId } from './synchronization';
 import { WAKE_HINTS } from './wakeWord';
@@ -49,7 +50,9 @@ const initial: DrivingState = { phase: 'off', line: '', heard: '', route: 'phone
 let state: DrivingState = initial;
 const listeners = new Set<(next: DrivingState) => void>();
 
+let changes = 0;
 function update(patch: Partial<DrivingState>): void {
+    changes += 1;
     state = { ...state, ...patch };
     listeners.forEach((listener) => listener(state));
 }
@@ -639,6 +642,7 @@ const nameListener = createNameListener({
     onHearing: (words) => { if (running && !busy) update({ line: '', heard: words.split(/\s+/).slice(-8).join(' ') }); },
     onProblem: (code) => {
         if (!running) return;
+        health.hearing(code);
         update({ error: code ? `No logro escucharte (${code}). Sigo intentando.` : null });
         // So the reason is known without asking the person: only the code, never words.
         if (code) reportAppError(new Error(`No se pudo esperar el nombre: ${code}`), 'Modo conducir');
@@ -646,7 +650,7 @@ const nameListener = createNameListener({
 });
 
 function waitToBeCalled(): void {
-    if (running && !busy && canBeCalled()) nameListener.start();
+    if (running && !busy && !closing && canBeCalled()) nameListener.start();
 }
 
 async function ownRequest(request: string, byName: boolean): Promise<void> {
@@ -889,6 +893,7 @@ async function loadConversations(): Promise<any[]> {
     const drive = generation;
     try {
         const data: any = await apiClient.get('/conversations');
+        health.server(true);
         if (!running || drive !== generation) return [];
         const next = new Map<string, ConversationInfo>();
         for (const c of data?.conversations ?? []) {
@@ -902,7 +907,7 @@ async function loadConversations(): Promise<any[]> {
         }
         conversations = next;
         return data?.conversations ?? [];
-    } catch { return []; /* keep what was known */ }
+    } catch { health.server(false); return []; /* keep what was known */ }
 }
 
 /** The full message as the chat shows it (sender, attachment). */
@@ -954,7 +959,7 @@ function arrived(row: any): void {
 }
 
 async function drain(): Promise<void> {
-    if (busy || !running) return;
+    if (busy || !running || closing) return;
     // In a call: nobody talks over it. The messages are told when it ends.
     if (isMicBusyBesides('driving')) return;
     // The person is asking for something right now: their words go first.
@@ -981,9 +986,12 @@ async function drain(): Promise<void> {
 }
 
 /** One exchange: the car's music pauses and its microphone is used, then everything is given back. */
+const ROUTE_WAIT_MS = 10_000;
+
 async function dialog<T>(run: () => Promise<T>): Promise<T | undefined> {
     const drive = generation;
-    const route = await drivingNative.beginDialog(true);
+    // A car that never answers must not leave Vorian waiting forever.
+    const route = await Promise.race([drivingNative.beginDialog(true), clock.sleep(ROUTE_WAIT_MS).then(() => state.route)]);
     if (!running || drive !== generation) return undefined;
     update({ route });
     try {
@@ -1009,8 +1017,37 @@ let reopenTimer: ClockHandle | null = null;
 let checking = false;
 const news = createNewsCheck(async () => {
     const answer: any = await apiClient.get('/conversations/latest');
+    health.server(true);
     return typeof answer?.latest === 'string' ? answer.latest : null;
 });
+const health = createDrivingHealth();
+
+/** Each check: is driving mode still of any use? If not, it says so and turns itself off. */
+function lookAfterItself(): void {
+    if (!running || closing) return;
+    const trouble = health.check({ busy, phase: state.phase, change: changes, micTaken: isMicBusyBesides('driving') });
+    if (trouble) void giveUp(trouble);
+}
+
+let closing = false;
+async function giveUp(trouble: DrivingTrouble): Promise<void> {
+    closing = true;
+    const drive = generation;
+    const line = TROUBLE_LINE[trouble];
+    reportAppError(new Error(`Se apagó solo: ${trouble}`), 'Modo conducir');
+    try {
+        nameListener.stop();
+        // Said aloud, but turning off never depends on being able to say it.
+        await Promise.race([dialog(() => sayFree(line)), clock.sleep(20_000)]);
+    } finally {
+        closing = false;
+        if (running && drive === generation) {
+            await stopDriving();
+            // Read on the screen on coming back to it.
+            update({ error: line });
+        }
+    }
+}
 
 async function checkForNew(): Promise<void> {
     if (!running || checking) return;
@@ -1106,9 +1143,11 @@ export async function startDriving(userId: string): Promise<boolean> {
     });
     seen.clear();
     news.reset();
+    health.reset();
+    nameListener.forget();
     void loadConversations();
     openLiveLine(userId);
-    checkTimer = clock.every(() => { void checkForNew(); }, CHECK_EVERY_MS);
+    checkTimer = clock.every(() => { lookAfterItself(); void checkForNew(); }, CHECK_EVERY_MS);
     void dialog(async () => {
         const route = drivingNative.route();
         await say(route === 'bluetooth_music' ? START_LINE_BLUETOOTH_MUSIC : START_LINE);
