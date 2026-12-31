@@ -37,6 +37,8 @@ interface LiveVoiceSessionProps {
     onOpenPending?: (item?: any) => void;
 }
 
+const UNATTENDED_ERROR_MS = 2 * 60_000;
+
 export type LiveVoiceCloseReason = 'leave' | 'write' | 'farewell' | 'pending';
 
 type LiveConfig = {
@@ -85,6 +87,8 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
     const webViewRef = useRef<WebView>(null);
     const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const closeReasonRef = useRef<LiveVoiceCloseReason>('leave');
+    const onCloseRef = useRef(onClose);
+    useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
     const config = useMemo<LiveConfig | null>(() => authorization ? {
         apiUrl: API_URL.replace(/\/$/, ''),
         authorization,
@@ -204,6 +208,13 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
             closeTimerRef.current = null;
         }
     }, []);
+
+    // An error nobody is looking at does not keep the phone lit for hours.
+    useEffect(() => {
+        if (!visible || !error) return;
+        const unattended = setTimeout(() => onCloseRef.current('leave'), UNATTENDED_ERROR_MS);
+        return () => clearTimeout(unattended);
+    }, [visible, error]);
 
     // The screen stays on while talking: if it turned off, Android would pause
     // the voice page and the conversation would drop.

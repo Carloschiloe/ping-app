@@ -2,7 +2,7 @@ import { AppError } from '../utils/AppError';
 import { M8_VOICE_PROTOCOL_VERSION } from './m8VoiceBootstrapProtocol';
 import { M8_VOICE_PRESENTATION_BROWSER_SOURCE } from './m8VoicePresentation.service';
 import { M8_VOICE_FAREWELL_BROWSER_SOURCE } from './m8VoiceFarewell';
-import { VOICE_AURA_SOURCE, VOICE_PLAIN_STATUS_SOURCE, VOICE_PAGE_HEAD } from './m8LiveVoiceClient.service';
+import { VOICE_AURA_SOURCE, VOICE_PLAIN_STATUS_SOURCE, VOICE_QUIET_CLOSE_SOURCE, VOICE_PAGE_HEAD } from './m8LiveVoiceClient.service';
 import { GEMINI_SAY_PREFIX } from './m8LiveVoiceGemini.service';
 
 // The live voice page when Google speaks. Same screen, same handshake with the
@@ -50,7 +50,10 @@ ${VOICE_PLAIN_STATUS_SOURCE}
   const releaseMedia=()=>{try{if(micNode){micNode.onaudioprocess=null;micNode.disconnect()}if(micSource)micSource.disconnect()}catch{}if(mic)mic.getTracks().forEach(t=>t.stop());try{if(inCtx)inCtx.close()}catch{}try{if(outCtx)outCtx.close()}catch{}};
   // Google could not start: the same conversation continues with the OpenAI voice.
   const fallbackToOpenAI=(reason)=>{if(connected||closed||failed)return false;failed=true;telemetry('fallback',{detailCode:'gemini_to_openai',errorMessage:safeText(String(reason||'gemini_unavailable'),120),sideEffects:0});try{if(ws)ws.close(1000)}catch{}releaseMedia();setStatus('Conectando…','');setTimeout(()=>location.replace(location.pathname+'?provider=openai'),150);return true};
-  function fail(stageName,error,httpStatus){if(failed||closed)return;if(!connected&&fallbackToOpenAI((stageName||currentStage)+': '+((error&&error.message)||'')))return;failed=true;const details=errorDetails(error);const failedStage=stageName||currentStage||'unknown';telemetry('error',{detailCode:failedStage,httpStatus,...details,sideEffects:0});post({type:'m8_diagnostic_error',stage:failedStage,details});retryEl.hidden=false;setStatus('No se pudo iniciar la voz','Revisa tu conexión e inténtalo de nuevo.')}
+  const inExchange=()=>!connected||assistantSpeaking||sources.length>0||coreInFlight||farewellPending;
+  const hearing=()=>Boolean(activeTurnId)&&Date.now()-lastTranscriptAt<3000;
+${VOICE_QUIET_CLOSE_SOURCE}
+  function fail(stageName,error,httpStatus){if(failed||closed)return;if(connected&&unattended()){stop();return}if(!connected&&fallbackToOpenAI((stageName||currentStage)+': '+((error&&error.message)||'')))return;failed=true;const details=errorDetails(error);const failedStage=stageName||currentStage||'unknown';telemetry('error',{detailCode:failedStage,httpStatus,...details,sideEffects:0});post({type:'m8_diagnostic_error',stage:failedStage,details});retryEl.hidden=false;setStatus('No se pudo iniciar la voz','Revisa tu conexión e inténtalo de nuevo.')}
   // --- What Vorian says: only audio Vorian Core authorised is played. ---
   const stopPlayback=()=>{for(const s of sources){try{s.onended=null;s.stop()}catch{}}sources=[];nextPlayAt=0;assistantSpeaking=false};
   const finishedSpeaking=()=>{if(sources.length||!generationDone)return;assistantSpeaking=false;micHeld=false;if(farewellPending){setTimeout(stop,300);return}if(!closed&&!failed&&currentStage!=='listening')stage('listening','Vorian está listo','Habla cuando quieras.',{detailCode:'audio_output_done',sideEffects:0})};
@@ -93,7 +96,7 @@ ${VOICE_PLAIN_STATUS_SOURCE}
     if(args?.intent==='not_for_vorian'){telemetry('input_ignored',{turnId,transcript:safeText(selected,500),detailCode:'not_addressed_to_vorian',sideEffects:0});if(call)send({toolResponse:{functionResponses:[{id:call.id,name:call.name,response:{core_presentation:{kind:'clarification',authorizedText:''}}}]}});stage('listening','Vorian está listo','Habla cuando quieras.',{detailCode:'not_addressed_to_vorian',sideEffects:0});return}
     if(args?.intent==='end_conversation'||isVoiceFarewell(selected)){sayFarewell(call,args?.intent==='end_conversation'?'intent':'phrase');return}
     if(coreInFlight){telemetry('input_ignored',{turnId,detailCode:'core_turn_already_in_flight',sideEffects:0});return}
-    coreInFlight=true;
+    coreInFlight=true;conversed=true;
     try{await callCore(selected,call,turnId)}finally{coreInFlight=false}
   }
   function onServerMessage(m){

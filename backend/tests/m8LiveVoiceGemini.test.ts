@@ -8,8 +8,8 @@ vi.mock('../src/services/aiUsage.service', async (importOriginal) => ({
 vi.mock('../src/services/voiceSettings.service', () => ({ getVoiceSettings: async () => ({ voice: 'marin', speed: 1 }) }));
 
 import { buildGeminiSetup, createGeminiLiveSession, GEMINI_LIVE_WS_URL, GEMINI_SAY_PREFIX } from '../src/services/m8LiveVoiceGemini.service';
+import { VOICE_QUIET_CLOSE_SOURCE, getM8LiveVoiceClientHtml } from '../src/services/m8LiveVoiceClient.service';
 import { getM8LiveVoiceGeminiClientHtml } from '../src/services/m8LiveVoiceGeminiClient.service';
-import { getM8LiveVoiceClientHtml } from '../src/services/m8LiveVoiceClient.service';
 import { recordLiveVoiceUsage } from '../src/services/m8LiveVoice.service';
 import { costFor } from '../src/services/aiUsage.service';
 
@@ -76,6 +76,34 @@ describe("Google's live voice", () => {
         expect(recorded[0].usage).toMatchObject({ inputTokens: 1000, audioInputTokens: 500, outputTokens: 20, audioOutputTokens: 100 });
         // 1000×0.75 + 500×3 + 20×4.5 + 100×12 = 3540 per million.
         expect(costFor('gemini-3.8-live', recorded[0].usage)).toBeCloseTo(0.00354, 8);
+    });
+
+    it('ends by itself when nobody talks, on both pages, instead of waiting for an error', () => {
+        const watch = VOICE_QUIET_CLOSE_SOURCE;
+        const run = (setup: { briefing?: string; exchange?: () => boolean; hearing?: () => boolean; conversed?: boolean }, seconds: number) => {
+            vi.useFakeTimers();
+            const stop = vi.fn();
+            new Function('cfg', 'closed', 'failed', 'inExchange', 'hearing', 'telemetry', 'stop', 'talked', `${watch}\n if(talked)conversed=true;`)(
+                { briefing: setup.briefing }, false, false, setup.exchange ?? (() => false), setup.hearing ?? (() => false), () => undefined, stop, setup.conversed);
+            vi.advanceTimersByTime(seconds * 1000);
+            vi.useRealTimers();
+            return stop.mock.calls.length > 0;
+        };
+        expect(run({ briefing: 'Hoy…' }, 40)).toBe(false);
+        expect(run({ briefing: 'Hoy…' }, 50)).toBe(true);
+        // Someone who did answer, or opened the voice to talk, gets longer.
+        expect(run({ briefing: 'Hoy…', conversed: true }, 80)).toBe(false);
+        expect(run({}, 95)).toBe(true);
+        expect(run({ exchange: () => true }, 600)).toBe(false);
+        // A TV only delays it.
+        expect(run({ briefing: 'Hoy…', hearing: () => true }, 100)).toBe(false);
+        expect(run({ briefing: 'Hoy…', hearing: () => true }, 110)).toBe(true);
+        for (const html of [getM8LiveVoiceGeminiClientHtml('n'), getM8LiveVoiceClientHtml('n')]) {
+            const script = html.slice(html.indexOf('(function(){'), html.lastIndexOf('})();') + 5);
+            expect(() => new Function(script)).not.toThrow();
+            expect(html).toContain(watch);
+            expect(html).toContain('&&unattended()){stop();return}');
+        }
     });
 
     it('serves a page that only plays what Vorian Core authorised and falls back to OpenAI if Google cannot start', () => {

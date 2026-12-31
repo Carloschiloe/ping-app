@@ -67,6 +67,11 @@ describe('M8 live voice production surface', () => {
         expect(session).toContain('canSwitchToText: true');
     });
 
+    it('does not leave an error lighting the phone when nobody is there', () => {
+        const session = read('src/components/agent/LiveVoiceSession.tsx');
+        expect(session).toContain("setTimeout(() => onCloseRef.current('leave'), UNATTENDED_ERROR_MS)");
+    });
+
     it('uses the canonical self conversation for the main voice entry point', () => {
         const screen = read('src/screens/AgentPreviewScreen.tsx');
         expect(screen).toContain('const historyConversationId = conversationId ?? selfConversationId;');
