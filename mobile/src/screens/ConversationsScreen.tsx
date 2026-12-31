@@ -375,7 +375,9 @@ export default function ConversationsScreen({ navigation }: ConversationsListScr
     const contentPaddingTop = Math.max(insets.top, 16) + 4;
     // The header floats over the list: as the list scrolls, the big title
     // shrinks and a frosted bar fades in behind it.
-    const [headerHeight, setHeaderHeight] = React.useState(0);
+    // Starts at its usual height (title 40, search 42, gaps): from zero, the list
+    // showed under the title for an instant on opening.
+    const [headerHeight, setHeaderHeight] = React.useState(contentPaddingTop + 102);
     const scrollY = useSharedValue(0);
     const onScroll = useAnimatedScrollHandler((event) => { scrollY.value = event.contentOffset.y; });
     const showingArchived = filter === 'archived';
