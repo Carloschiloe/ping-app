@@ -69,7 +69,7 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
     const avatarUrl = isGroup
         ? currentConv?.groupMetadata?.avatar_url || groupMetadata?.avatar_url
         : otherUser?.avatar_url;
-    const initials = isSelf ? 'PM' : isGroup ? groupInitialsOf(name) : initialsOf(name);
+    const initials = isGroup ? groupInitialsOf(name) : initialsOf(name);
 
     const toggleBlock = () => {
         if (!otherUser?.id) return;
@@ -214,7 +214,7 @@ export default function ChatInfoScreen({ route, navigation }: ChatInfoScreenProp
                             <LinearGradient colors={avatarGradient(name)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.avatar}>
                                 {isUpdatingAvatar ? <ActivityIndicator color={colors.onAccent} /> : avatarUrl
                                     ? <CachedImage uri={avatarUrl} style={styles.avatarImage} />
-                                    : <Text style={styles.initials}>{initials}</Text>}
+                                    : isSelf ? <Ionicons name="bookmark" size={38} color={colors.avatarIcon} /> : <Text style={styles.initials}>{initials}</Text>}
                             </LinearGradient>
                             {isAdmin && <View style={styles.camera}><Ionicons name="camera" size={14} color={colors.onAccent} /></View>}
                         </TouchableOpacity>
