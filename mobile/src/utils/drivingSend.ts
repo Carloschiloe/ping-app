@@ -6,8 +6,8 @@ import { asWords, hasTimeCue, normalizeSpoken, type DrivingAnswer } from './driv
 
 export type Contact = { conversationId: string; name: string };
 
-const POLITE = '(?:(?:por favor|porfa|oye|ya|mira|a ver|puedes|podr[ií]as|quiero|necesito|me puedes|quiero que le|necesito que le)[\\s,]+)*';
-const VERB = '(?:dile|decile|d[ií]gale|decirle|diles|digas|av[ií]sale|avisarle|avisa|cu[eé]ntale|contarle|escr[ií]bele|escribirle|escribe|escribir|m[aá]ndale|mandarle|manda|mandar|mandes|env[ií]ale|enviarle|env[ií]a|enviar|env[ií]es|resp[oó]ndele|responderle|contéstale|contestale|preg[uú]ntale|preguntarle)';
+const POLITE = '(?:(?:por favor|porfa|oye|ya|mira|a ver|puedes|podr[ií]as|quiero|necesito|me puedes|le puedes|le podr[ií]as|quiero que|necesito que|quiero que le|necesito que le)[\\s,]+)*';
+const VERB = '(?:dile|decile|d[ií]gale|decirle|diles|digas|av[ií]sale|avisarle|avisa|cu[eé]ntale|contarle|escr[ií]bele|escribirle|escribe|escribir|m[aá]ndale|mandarle|manda|mandar|mandes|env[ií]ale|enviarle|env[ií]a|enviar|env[ií]es|env[ií]e|m[aá]ndame|(?:un\\s+)?mensaje|resp[oó]ndele|responderle|contéstale|contestale|preg[uú]ntale|preguntarle)';
 const THING = '(?:(?:un|el|otro)?\\s*(?:mensaje|mensajito|texto|chat)\\s+)?';
 const SEND = new RegExp(`^${POLITE}(${VERB})\\s+${THING}(?:al?|para)\\s+(.+)$`, 'i');
 const SEND_TO_NOBODY = new RegExp(`^${POLITE}(${VERB})(?:\\s+(?:un|el|otro))?(?:\\s+(?:mensaje|mensajito|texto))?[\\s.!?]*$`, 'i');

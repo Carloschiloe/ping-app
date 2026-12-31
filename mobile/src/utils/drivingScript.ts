@@ -28,13 +28,19 @@ const YES_START = /^(si|sip|sii+|dale|ya|ok|okey|okay|bueno|claro|obvio|por favo
 const YES_FILLER = new Set(['si', 'po', 'pues', 'gracias', 'por', 'favor', 'porfa', 'dale', 'ya', 'claro', 'bueno', 'ok', 'okey', 'okay', 'vorian', 'leelo', 'lee', 'lo', 'leemelo', 'leela', 'ponlo', 'ponmelo', 'reproducelo', 'pon', 'escuchalo', 'escuchar', 'escucharlo', 'escucharlos', 'escuchalos', 'quiero', 'oirlo', 'oir', 'leer', 'hazlo', 'eso', 'a', 'ver', 'de', 'una', 'listo', 'perfecto', 'obvio', 'correcto', 'exacto', 'vale', 'y', 'e', 'que', 'me', 'el', 'mensaje', 'audio', 'agendalo', 'agenda', 'envialo', 'enviale', 'mandalo', 'manda', 'mandaselo', 'enviaselo', 'envia', 'mandale']);
 const NO_ONLY = /^(no |nop )?(no|nop|nopo|no po|no gracias|gracias|nada|no nada|no no|ninguno|negativo|dejalo|olvidalo|no quiero|no (lo |los )?quiero (escuchar|oir|escucharlo|escucharlos|oirlo|oirlos)|no (me )?(lo|los) (leas|pongas|escuches)|no (lo )?(escuches|leas)|no por ahora|no es necesario|no hace falta|asi esta bien|esta bien asi|no respondas|no le respondas|no le digas nada|no lo agendes|no lo envies|no lo mandes|cancela|cancelalo|no vorian|nada mas|no nada mas|eso es todo|eso seria)( gracias| vorian| po)*$/;
 const LATER = /\b(despues|mas tarde|luego|ahora no|ahorita no|en otro momento|en un rato|sigo manejando|estoy manejando|voy manejando|no puedo ahora|cuando llegue|lo veo despues|lo vemos despues|deja para despues|dejalo para despues)\b/;
-const STOP_MODE = /\b(termina|terminar|sal|salir|salte|apaga|apagar|desactiva|desactivar|cierra|cerrar)\b.*\b(modo conducir|modo manejo|modo auto|modo de conducir|modo de manejo)\b|\b(ya llegue|llegue a destino)\b/;
+const STOP_MODE = /\b(termina|terminar|sal|salir|salte|apaga|apagar|desactiva|desactivar|cierra|cerrar)\b.*\b(modo conducir|modo manejo|modo auto|modo de conducir|modo de manejo)\b/;
+// "Dile a Ana que apague el modo auto": words for someone else, never an order to turn off.
+const FOR_SOMEONE = /\b(?:dile|diles|decile|decirle|digale|digas|diga|diciendo|diciendole|avisale|avisarle|avisa|cuentale|escribele|escribirle|escribe|mandale|mandarle|mandes|enviale|enviarle|envies|envia|respondele|responderle|contestale|preguntale|mensaje)\b/;
+// "Ya llegué", said to Vorian and nothing more. Inside other words ("que ya llegué") it is part of a message.
+const ARRIVED = /^(?:(?:hola|oye|vorian|listo|ok|bueno|gracias) )*(?:ya llegue(?: a (?:destino|(?:la |mi )?casa))?|llegue a destino)(?: (?:vorian|gracias|listo))*$/;
+
+const asksToStop = (text: string) => STOP_MODE.test(text) && !FOR_SOMEONE.test(text);
 
 /** Reads a short spoken answer. Silence and noise count as silence. */
 export function readAnswer(heard: string | null | undefined): DrivingAnswer {
     const text = normalizeSpoken(heard ?? '');
     if (!text) return { kind: 'silence' };
-    if (STOP_MODE.test(text)) return { kind: 'stop_mode' };
+    if (asksToStop(text) || ARRIVED.test(text)) return { kind: 'stop_mode' };
     const words = text.split(' ');
     if (LATER.test(text) && words.length <= 10) return { kind: 'later' };
     if (NO_ONLY.test(text)) return { kind: 'no' };
@@ -52,11 +58,21 @@ export function readAnswer(heard: string | null | undefined): DrivingAnswer {
 // "Más tarde", "déjalo para después": leaving it, and not words for someone ("llego más tarde").
 const ONLY_LATER = /^(?:(?:no|ahora|mejor|ya|vorian|gracias|dejalo|deja|dejemoslo|lo vemos|lo veo|para|despues|mas tarde|luego|ahorita|en otro momento|en un rato|no puedo ahora|cuando llegue|(?:sigo|estoy|voy) manejando)\s*)+$/;
 
-/** Reads words that may be the message itself: "que llego más tarde" is not "leave it for later". */
+/**
+ * Reads words that may be the message itself: "que llego más tarde" is not
+ * "leave it for later", and "ya llegué" is what to tell the other person.
+ */
 export function readDictation(heard: string | null | undefined): DrivingAnswer {
     const answer = readAnswer(heard);
+    if (answer.kind === 'stop_mode' && !asksToStop(normalizeSpoken(heard ?? ''))) return { kind: 'other', text: (heard ?? '').trim() };
     if (answer.kind === 'later' && !ONLY_LATER.test(normalizeSpoken(heard ?? ''))) return { kind: 'other', text: (heard ?? '').trim() };
     return answer;
+}
+
+/** Reads what the person asks Vorian for: here "ya llegué" alone does end the drive. */
+export function readRequest(heard: string | null | undefined): DrivingAnswer {
+    const answer = readAnswer(heard);
+    return answer.kind === 'stop_mode' ? answer : readDictation(heard);
 }
 
 /** The original words after a leading yes, keeping accents and punctuation. */

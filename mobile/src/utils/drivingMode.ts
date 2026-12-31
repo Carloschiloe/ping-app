@@ -21,7 +21,7 @@ import { createDrivingClock, type ClockHandle } from './drivingClock';
 import { getDeviceTimeZone } from './timeZone';
 import {
     announcement, ASK_WHAT_TO_SAY, asksToSchedule, CALLED, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName, ONE_MOMENT,
-    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readDictation, readOut, readTranscript, replyInstruction, replyQuestion, replyRequest,
+    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readDictation, readOut, readRequest, readTranscript, replyInstruction, replyQuestion, replyRequest,
     ownReplyCheckNote, saidNothingToSchedule, saysReplySent, scheduleRequest, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
 } from './drivingScript';
 
@@ -579,7 +579,7 @@ async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
             await say(DONE);
             return 'done';
         }
-        const reply = await ask(replyQuestion(items));
+        const reply = await ask(replyQuestion(items), 12000, readDictation);
         if (reply.kind === 'stop_mode') return 'stop';
         if (reply.kind === 'silence' || reply.kind === 'later') return leaveForLater();
         if (reply.kind === 'no') { await say(DONE); return 'done'; }
@@ -591,7 +591,7 @@ async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
         await say(announcement(items).replace(' ¿Quieres responderle?', ''));
         return 'done';
     }
-    const reply = await ask(announcement(items));
+    const reply = await ask(announcement(items), 12000, readDictation);
     if (reply.kind === 'stop_mode') return 'stop';
     if (reply.kind === 'silence' || reply.kind === 'later') return leaveForLater();
     if (reply.kind === 'no') { await say(DONE); return 'done'; }
@@ -714,7 +714,7 @@ async function attend(request: string, byName: boolean): Promise<'done' | 'stop'
         await sayFree(CALLED);
         content = await hear(12000);
     }
-    const asked = readDictation(content);
+    const asked = readRequest(content);
     if (asked.kind === 'stop_mode') return 'stop';
     // Nothing said: it was not for Vorian (the radio, someone in the car).
     if (asked.kind === 'silence') return 'done';
@@ -748,7 +748,7 @@ async function attend(request: string, byName: boolean): Promise<'done' | 'stop'
         if (!text) { await sayFree('Bueno, no envié nada.'); return 'done'; }
     }
     for (let turn = 0; turn < 4 && running; turn += 1) {
-        const decision = readDecision(await askFree(`Para ${to.name}: ${text}. ¿Lo envío?`, 12000, readAnswer));
+        const decision = readDecision(await askFree(`Para ${to.name}: ${text}. ¿Lo envío?`));
         if (decision.kind === 'stop') return 'stop';
         if (decision.kind === 'change') { text = decision.text; continue; }
         if (decision.kind === 'send') await sayFree(await sendTo(to, text) ? 'Listo, enviado.' : 'No pude enviarlo. Revisa la conexión y vuelve a pedírmelo.');
