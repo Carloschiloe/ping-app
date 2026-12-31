@@ -10,7 +10,6 @@ vi.mock('../src/services/voiceSettings.service', () => ({ getVoiceSettings: asyn
 import { buildGeminiSetup, createGeminiLiveSession, GEMINI_LIVE_WS_URL, GEMINI_SAY_PREFIX } from '../src/services/m8LiveVoiceGemini.service';
 import { VOICE_QUIET_CLOSE_SOURCE, getM8LiveVoiceClientHtml } from '../src/services/m8LiveVoiceClient.service';
 import { getM8LiveVoiceGeminiClientHtml } from '../src/services/m8LiveVoiceGeminiClient.service';
-import { getM8LiveVoiceClientHtml } from '../src/services/m8LiveVoiceClient.service';
 import { recordLiveVoiceUsage } from '../src/services/m8LiveVoice.service';
 import { costFor } from '../src/services/aiUsage.service';
 
