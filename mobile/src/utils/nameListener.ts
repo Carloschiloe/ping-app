@@ -55,13 +55,14 @@ export function createNameListener(input: {
     let quietTimer: ClockHandle | null = null;
     let limitTimer: ClockHandle | null = null;
     let renewTimer: ClockHandle | null = null;
+    let steadyTimer: ClockHandle | null = null;
 
     const current = () => `${said} ${partial}`.trim();
     const asked = () => afterWake(current()) ?? input.clearRequest?.(current()) ?? null;
 
     function close(): void {
-        for (const timer of [openTimer, quietTimer, limitTimer, renewTimer]) clock.cancel(timer);
-        openTimer = quietTimer = limitTimer = renewTimer = null;
+        for (const timer of [openTimer, quietTimer, limitTimer, renewTimer, steadyTimer]) clock.cancel(timer);
+        openTimer = quietTimer = limitTimer = renewTimer = steadyTimer = null;
         subscriptions.forEach((s) => s.remove());
         subscriptions = [];
         said = '';
@@ -70,6 +71,10 @@ export function createNameListener(input: {
         if (!open) return;
         open = false;
         try { recognizer.abort(); } catch { /* already stopped */ }
+    }
+
+    function worksAgain(): void {
+        if (troubled) { troubled = false; input.onProblem?.(null); }
     }
 
     function openIn(ms: number): void {
@@ -96,7 +101,7 @@ export function createNameListener(input: {
         } else if (text) partial = text;
         if (current()) {
             failures = 0;
-            if (troubled) { troubled = false; input.onProblem?.(null); }
+            worksAgain();
             input.onHearing?.(current());
         }
         const request = asked();
@@ -125,6 +130,7 @@ export function createNameListener(input: {
         // Hearing nobody is not a failure.
         const silence = lastCode === 'no-speech' || lastCode === 'speech-timeout';
         failures = !silence && Date.now() - openedAt < 5000 ? failures + 1 : 0;
+        if (failures === 0) worksAgain();
         if (failures === 2 && long) { long = false; openIn(300); return; }
         if (failures >= 4 && !troubled) { troubled = true; input.onProblem?.(lastCode || 'closed'); }
         openIn(failures === 0 ? 300 : Math.min(1000 * 2 ** (failures - 1), LONGEST_PAUSE_MS));
@@ -142,6 +148,8 @@ export function createNameListener(input: {
             recognizer.addListener('error', (event) => { lastCode = String(event?.error ?? ''); ended(); }),
         ];
         renewTimer = clock.later(renew, RENEW_MS);
+        // Still open after a while: it listens, even if nobody talks.
+        if (troubled) steadyTimer = clock.later(worksAgain, 6000);
         try {
             recognizer.start({
                 lang: 'es-CL',
@@ -164,8 +172,10 @@ export function createNameListener(input: {
     }
 
     return {
-        start(): void { if (wanted) return; wanted = true; long = true; troubled = false; openIn(OPEN_AFTER_MS); },
+        start(): void { if (wanted) return; wanted = true; long = true; openIn(OPEN_AFTER_MS); },
         stop(): void { wanted = false; failures = 0; close(); },
+        /** A new drive: earlier trouble does not count. */
+        forget(): void { troubled = false; },
         /** Called by name and still talking. */
         inRequest: () => called,
         /** Someone took or gave back the microphone. */

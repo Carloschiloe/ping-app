@@ -181,6 +181,21 @@ describe('driving mode: listening between messages', () => {
         expect(broken.onProblem).toHaveBeenCalledWith('network');
     });
 
+    it('says that it hears again, even if nobody talks', () => {
+        const t = setup();
+        let broken = true;
+        t.recognizer.start.mockImplementation(() => { if (broken) setTimeout(() => t.emit('error', { error: 'network' }), 50); });
+        t.listener.start(); vi.advanceTimersByTime(60_000);
+        expect(t.onProblem).toHaveBeenLastCalledWith('network');
+        // Stopping for a message and going back does not hide the trouble.
+        t.listener.stop(); t.listener.start(); vi.advanceTimersByTime(5000);
+        expect(t.onProblem).toHaveBeenCalledTimes(1);
+        broken = false;
+        vi.advanceTimersByTime(30_000);
+        expect(t.onProblem).toHaveBeenCalledTimes(2);
+        expect(t.onProblem).toHaveBeenLastCalledWith(null);
+    });
+
     it('a quiet car is not a failure', () => {
         const t = setup();
         t.recognizer.start.mockImplementation(() => { setTimeout(() => t.emit('error', { error: 'no-speech' }), 3000); });
