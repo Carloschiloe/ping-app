@@ -482,6 +482,7 @@ router.post('/calendar/sync', requireAuth, calendarEnabled, calendarController.s
 // Agora
 router.get('/agora/token/:channelName', requireAuth, agoraController.getToken);
 router.post('/agora/call/notify', requireAuth, requirePlan, agoraController.notifyCall);
+router.post('/agora/call/ended', requireAuth, agoraController.endCall);
 router.post('/agora/recording/start', requireAuth, callRecordingEnabled, agoraController.startRecording);
 router.post('/agora/recording/:callId/stop', requireAuth, callRecordingEnabled, agoraController.stopRecording);
 // Meeting summaries: switched on from the admin panel; every participant says yes first.
