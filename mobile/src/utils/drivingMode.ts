@@ -20,8 +20,8 @@ import { isDrivingAccount, onDrivingAccountExit } from './drivingAccount';
 import { createDrivingClock, type ClockHandle } from './drivingClock';
 import { getDeviceTimeZone } from './timeZone';
 import {
-    announcement, ASK_WHAT_TO_SAY, asksToSchedule, CALLED, commitmentCheckNote, DONE, END_LINE, expectsAnswer, firstName, ONE_MOMENT,
-    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readDictation, readOut, readRequest, readTranscript, replyInstruction, replyQuestion, replyRequest,
+    accepts, announcement, ASK_WHAT_TO_SAY, asksToSchedule, CALLED, commitmentCheckNote, declines, DONE, END_LINE, expectsAnswer, firstName, ONE_MOMENT,
+    forSpeech, hasTimeCue, heardText, LEAVE_FOR_LATER, NOT_HEARD, onlyMedia, readAnswer, readDictation, readMessage, readOut, readRequest, readTranscript, replyInstruction, replyQuestion, replyRequest,
     ownReplyCheckNote, saidNothingToSchedule, saysReplySent, scheduleRequest, START_LINE, START_LINE_BLUETOOTH_MUSIC, type DrivingAnswer, type DrivingMessage,
 } from './drivingScript';
 
@@ -536,7 +536,7 @@ async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
         const answer = await ask(announcement(items));
         if (answer.kind === 'stop_mode') return 'stop';
         if (answer.kind === 'silence' || answer.kind === 'later') return leaveForLater();
-        if (answer.kind === 'no') {
+        if (declines(answer)) {
             await say('Bueno.');
             markRead(items);
             return 'done';
@@ -601,7 +601,7 @@ async function handle(items: DrivingMessage[]): Promise<'done' | 'stop'> {
 async function dictateReply(items: DrivingMessage[], reply: DrivingAnswer): Promise<'done' | 'stop'> {
     let content = reply.kind === 'yes_with_content' ? reply.content : reply.kind === 'other' ? reply.text : '';
     if (!content) {
-        const dictated = await ask(ASK_WHAT_TO_SAY, 20000, readDictation);
+        const dictated = await ask(ASK_WHAT_TO_SAY, 20000, readMessage);
         if (dictated.kind === 'stop_mode') return 'stop';
         if (dictated.kind === 'silence' || dictated.kind === 'later' || dictated.kind === 'no') {
             await say(LEAVE_FOR_LATER);
@@ -742,15 +742,16 @@ async function attend(request: string, byName: boolean): Promise<'done' | 'stop'
 
     let text = wanted.text;
     if (!text) {
-        const answer = await askFree(ASK_WHAT_TO_SAY, 20000);
+        const answer = await askFree(ASK_WHAT_TO_SAY, 20000, readMessage);
         if (answer.kind === 'stop_mode') return 'stop';
-        text = answer.kind === 'yes_with_content' ? messageFrom(lastHeard()) : messageFrom(wordsOf(answer));
+        text = messageFrom(wordsOf(answer));
         if (!text) { await sayFree('Bueno, no envié nada.'); return 'done'; }
     }
     for (let turn = 0; turn < 4 && running; turn += 1) {
         const decision = readDecision(await askFree(`Para ${to.name}: ${text}. ¿Lo envío?`));
         if (decision.kind === 'stop') return 'stop';
         if (decision.kind === 'change') { text = decision.text; continue; }
+        if (decision.kind === 'add') { text = `${text.replace(/[.\s]+$/, '')}. ${decision.text}`; continue; }
         if (decision.kind === 'send') await sayFree(await sendTo(to, text) ? 'Listo, enviado.' : 'No pude enviarlo. Revisa la conexión y vuelve a pedírmelo.');
         else await sayFree('Bueno, no envié nada.');
         return 'done';
@@ -782,7 +783,7 @@ async function attendCall(call: Exclude<ReturnType<typeof readCallRequest>, { ki
     if (!sure || info.isGroup) {
         const answer = await askFree(`¿Llamo a ${to.name}?`, 12000, readAnswer);
         if (answer.kind === 'stop_mode') return 'stop';
-        if (answer.kind !== 'yes') { await sayFree('Bueno, no llamé.'); return 'done'; }
+        if (!accepts(answer)) { await sayFree('Bueno, no llamé.'); return 'done'; }
     }
     // Android only opens a call with Vorian on the screen.
     if (AppState.currentState !== 'active') {
@@ -810,8 +811,6 @@ function untilOnScreen(ms: number): Promise<boolean> {
         const timer = clock.later(() => finish(false), ms);
     });
 }
-
-const lastHeard = () => state.heard;
 
 /** Like a message typed in the chat. A second try is safe: the server knows it by its id. */
 async function sendTo(to: Contact, text: string): Promise<boolean> {
@@ -996,7 +995,10 @@ async function dialog<T>(run: () => Promise<T>): Promise<T | undefined> {
     update({ route });
     try {
         return await run();
-    } catch {
+    } catch (error) {
+        // Never a silent cut: the person hears it, and the reason is kept.
+        reportAppError(error, 'Modo conducir');
+        if (running && drive === generation) await sayFree('Algo falló. Vuelve a pedírmelo.').catch(() => undefined);
         return undefined;
     } finally {
         if (drive === generation) {

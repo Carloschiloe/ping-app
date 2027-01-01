@@ -87,6 +87,9 @@ describe('driving mode: asking for a message out loud', () => {
         ['step by step', ['Vorian', 'Envíale un mensaje a Alejandra', 'Que ya llegué a la casa', 'Sí'], 'Ya llegué a la casa'],
         ['only the words', ['Vorian', 'Mensaje para Alejandra', 'Ya llegué', 'Sí'], 'Ya llegué'],
         ['a message that says "después"', ['Vorian', 'Mándale un mensaje a Alejandra', 'Que lo vemos después', 'Sí'], 'Lo vemos después'],
+        ['agreeing with other words', ['Vorian', 'Mándale a Alejandra un mensaje que diga que voy atrasado', 'Sí, está bien'], 'Voy atrasado'],
+        ['the message is "voy manejando"', ['Vorian', 'Mándale un mensaje a la Ale', 'Voy manejando', 'Envíalo por favor'], 'Voy manejando'],
+        ['something added', ['Vorian, dile a Alejandra que voy en camino', 'Agrégale que llego a las cinco', 'Sí, señor'], 'Voy en camino. Llego a las cinco'],
     ])('%s: it is sent and driving mode stays on', async (_how, says, text) => {
         await drive(...says);
         expect(phone.sent).toHaveBeenCalledTimes(1);
