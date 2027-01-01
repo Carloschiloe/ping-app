@@ -10,6 +10,8 @@ type EventSubscription = { remove(): void };
 type VorianAlarmNative = {
     configureBriefing(enabled: boolean, hour: number, minute: number, days: number[], title: string, body: string): number | null;
     releaseLockScreen(): void;
+    // Next installer on: the alarm keeps ringing until Vorian is in view.
+    dismissBriefing?(): void;
     canUseFullScreen(): boolean;
     openFullScreenSettings(): void;
     setVoiceShortcut(): boolean;
@@ -43,6 +45,10 @@ export function configureBriefingAlarm(input: { enabled: boolean; hour: number; 
     } catch {
         return null;
     }
+}
+
+export function dismissBriefingAlarm(): void {
+    try { native?.dismissBriefing?.(); } catch { /* not ringing */ }
 }
 
 export function releaseLockScreen(): void {

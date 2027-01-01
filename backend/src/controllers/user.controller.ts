@@ -7,12 +7,16 @@ import { createContactProof } from '../utils/contactDiscovery';
 export function serializeContactMatch(
     profile: { id: string; full_name?: string | null; avatar_url?: string | null },
     contactProof: string,
+    // Only what the person already had in their own address book, so the app
+    // knows which contact it was. The other number or email is never told.
+    matchedBy: { phone?: string; email?: string } = {},
 ) {
     return {
         id: profile.id,
         full_name: profile.full_name,
         avatar_url: profile.avatar_url,
         contactProof,
+        ...matchedBy,
     };
 }
 
@@ -92,10 +96,17 @@ export const syncContacts = async (req: Request, res: Response): Promise<void> =
         for (const profile of [...(phoneResult.data || []), ...(emailResult.data || [])]) {
             profiles.set(profile.id, profile);
         }
-        const users = Array.from(profiles.values()).map((profile) => serializeContactMatch(
-            profile,
-            createContactProof(requesterUserId, profile.id).proof,
-        ));
+        const users = Array.from(profiles.values()).map((profile) => {
+            const email = profile.email?.trim().toLowerCase();
+            return serializeContactMatch(
+                profile,
+                createContactProof(requesterUserId, profile.id).proof,
+                {
+                    ...(phones.includes(profile.phone) ? { phone: profile.phone } : {}),
+                    ...(email && emails.includes(email) ? { email } : {}),
+                },
+            );
+        });
         res.json({ users });
     } catch (error: any) {
         const status = typeof error?.statusCode === 'number' ? error.statusCode : 500;
@@ -135,6 +146,10 @@ export const updateProfile = async (req: Request, res: Response): Promise<void> 
         if (error) throw error;
         res.json({ user: data });
     } catch (error: any) {
+        if (error?.code === '23505') {
+            res.status(409).json({ error: 'Ese número ya está en otra cuenta de Vorian' });
+            return;
+        }
         const status = typeof error?.statusCode === 'number' ? error.statusCode : 500;
         if (status === 500) {
             console.error('[UserProfile] update failed', {

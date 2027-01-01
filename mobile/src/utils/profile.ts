@@ -1,3 +1,5 @@
+import { normalizePhone } from './deviceContacts';
+
 export function normalizeDisplayName(value: string): string {
     return value.trim().replace(/\s+/g, ' ');
 }
@@ -13,6 +15,8 @@ export function getDisplayNameValidationError(value: string): string | null {
 export function normalizeOptionalPhone(value: string): string | null {
     const trimmed = value.trim();
     if (!trimmed) return null;
+    const known = normalizePhone(trimmed);
+    if (known) return known;
 
     let normalized = trimmed.replace(/[^\d+]/g, '');
     if (!normalized.startsWith('+')) {

@@ -73,6 +73,9 @@ class VorianAlarmModule : Module() {
       BriefingScheduler.scheduleNext(context)?.toDouble()
     }
 
+    /** Vorian is in view and about to say the summary: the alarm stops ringing. */
+    Function("dismissBriefing") { BriefingScheduler.dismiss(context) }
+
     /** The summary is over: Vorian no longer shows over the lock screen. */
     Function("releaseLockScreen") {
       BriefingScheduler.dismiss(context)

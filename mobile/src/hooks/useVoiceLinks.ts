@@ -4,7 +4,7 @@ import * as Linking from 'expo-linking';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { setVoiceShortcut } from '../../modules/vorian-alarm';
+import { dismissBriefingAlarm, setVoiceShortcut } from '../../modules/vorian-alarm';
 import { syncBriefingAlarm } from '../utils/briefingAlarm';
 
 // Ways into the live voice from outside the app:
@@ -23,6 +23,9 @@ export function voiceLinkKind(url: string | null | undefined): 'briefing' | 'voi
 }
 
 const LINK_WAIT_MS = 5000;
+// The alarm can open Vorian behind a locked screen: the summary waits for the
+// person as long as the alarm's own notice does (BriefingScheduler.kt).
+const BRIEFING_WAIT_MS = 10 * 60_000;
 
 export function openVoiceFromLink(
     navigationRef: any,
@@ -40,6 +43,7 @@ export function openVoiceFromLink(
             return;
         }
         settled?.();
+        if (kind === 'briefing') dismissBriefingAlarm();
         try {
             if (kind === 'driving') {
                 nav.navigate('Driving');
@@ -82,7 +86,7 @@ export function useVoiceLinks(navigationRef: any, linkUsed: RefObject<boolean>) 
             if (kind) {
                 receivedLink = true;
                 pending = kind;
-                expiresAt = Date.now() + LINK_WAIT_MS;
+                expiresAt = Date.now() + (kind === 'briefing' ? BRIEFING_WAIT_MS : LINK_WAIT_MS);
                 flush();
             }
         };

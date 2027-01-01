@@ -145,12 +145,15 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
     // The summary alarm rang: ask Vorian for the day, then open the voice to say it.
     const briefingRequestAt = route.params?.briefingRequestAt;
     const lastBriefingRequestRef = useRef<number | undefined>(undefined);
+    const talkingRef = useRef(liveVoiceVisible);
+    useEffect(() => { talkingRef.current = liveVoiceVisible; }, [liveVoiceVisible]);
     useEffect(() => {
         if (!briefingRequestAt || briefingRequestAt === lastBriefingRequestRef.current || !liveVoiceEnabled) return;
         lastBriefingRequestRef.current = briefingRequestAt;
         let alive = true;
         const open = (spoken?: string) => {
-            if (!alive) return;
+            // The same summary may have been opened from its notice meanwhile.
+            if (!alive || talkingRef.current) return;
             setPendingBriefing(spoken);
             voiceEntryRef.current = true;
             setLiveVoiceVisible(true);
