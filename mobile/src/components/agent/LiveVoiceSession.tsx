@@ -17,6 +17,8 @@ import { useAuth } from '../../context/AuthContext';
 import { night as colors, nightGradients as gradients, radius, space } from '../../design/tokens';
 import { fonts, nightType as type } from '../../design/typography';
 import { GlassBackdrop } from '../../design/Glass';
+import { briefingAttended, dismissBriefingAlarm, insistBriefing } from '../../../modules/vorian-alarm';
+import type { WakeWords } from '../../utils/briefingAlarm';
 import { CommitmentCards } from './CommitmentCards';
 
 // The voice page draws over the app's own glass background, keeping only its blue glow.
@@ -29,6 +31,8 @@ interface LiveVoiceSessionProps {
     instant?: boolean;
     /** The day's summary, said out loud instead of the usual hello. */
     briefing?: string;
+    /** The alarm rang: ask first, and come back later if nobody answers. */
+    wake?: WakeWords;
     /** `write` when the user chose to keep going by text, `farewell` when they said goodbye, `pending` to see their commitments, `leave` otherwise. */
     onClose: (reason: LiveVoiceCloseReason) => void;
     /** What matters most now, in view while talking. Left out over a locked phone. */
@@ -54,6 +58,7 @@ type LiveConfig = {
     firstName?: string;
     canSwitchToText: boolean;
     briefing?: string;
+    wake?: WakeWords;
 };
 
 type LiveVoiceWebViewMessage = {
@@ -76,7 +81,7 @@ function voiceLocale(): string {
 
 const KEEP_AWAKE_TAG = 'vorian-live-voice';
 
-export function LiveVoiceSession({ visible, conversationId, instant = false, briefing, onClose, important, onOpenPending }: LiveVoiceSessionProps) {
+export function LiveVoiceSession({ visible, conversationId, instant = false, briefing, wake, onClose, important, onOpenPending }: LiveVoiceSessionProps) {
     const insets = useSafeAreaInsets();
     const { profile, user } = useAuth();
     const [authorization, setAuthorization] = useState<string | null>(null);
@@ -102,7 +107,8 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
         firstName: profile?.full_name?.trim().split(/\s+/)[0] || undefined,
         canSwitchToText: true,
         briefing: briefing?.trim() || undefined,
-    } : null, [authorization, conversationId, profile?.full_name, briefing]);
+        wake,
+    } : null, [authorization, conversationId, profile?.full_name, briefing, wake]);
     const injected = useMemo(() => config
         ? `(function(){window.__PING_CONFIG=${JSON.stringify(config).replace(/</g, '\\u003c')};window.dispatchEvent(new Event('ping-config'));try{window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify({type:'native_ready',protocolVersion:1,handshakeId:window.__PING_CONFIG.handshakeId}))}catch{};true;})()`
         : '', [config]);
@@ -172,7 +178,10 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
             onClose(reason);
         }
     }, [onClose, scheduleClose]);
-    const requestClose = useCallback(() => endWith('leave'), [endWith]);
+    const requestClose = useCallback(() => {
+        if (wake) briefingAttended();
+        endWith('leave');
+    }, [endWith, wake]);
     const openPending = useCallback((item?: any) => {
         onOpenPending?.(item);
         endWith('pending');
@@ -193,6 +202,10 @@ export function LiveVoiceSession({ visible, conversationId, instant = false, bri
             if (message.type === 'farewell') closeReasonRef.current = 'farewell';
             if (message.type === 'closed') scheduleClose();
             if (message.type === 'config_requested' || message.type === 'webview_ready') injectConfig();
+            // The alarm rings until Vorian is ready to talk.
+            if (message.type === 'stage' && message.stage === 'session_connected') dismissBriefingAlarm();
+            if (message.type === 'snooze') insistBriefing();
+            if (message.type === 'wake_answered') briefingAttended();
             if (message.type === 'retry') retry();
             if (message.type === 'error') setError('No se pudo iniciar la conversación de voz.');
             if (message.type === 'm8_diagnostic_error') {

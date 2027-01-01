@@ -3,6 +3,7 @@ import { M8_VOICE_PROTOCOL_VERSION } from './m8VoiceBootstrapProtocol';
 import { M8_VOICE_PRESENTATION_BROWSER_SOURCE } from './m8VoicePresentation.service';
 import { M8_VOICE_FAREWELL_BROWSER_SOURCE } from './m8VoiceFarewell';
 import { VOICE_AURA_SOURCE, VOICE_PLAIN_STATUS_SOURCE, VOICE_QUIET_CLOSE_SOURCE, VOICE_PAGE_HEAD } from './m8LiveVoiceClient.service';
+import { VOICE_WAKE_SOURCE } from './m8VoiceWake';
 import { GEMINI_SAY_PREFIX } from './m8LiveVoiceGemini.service';
 
 // The live voice page when Google speaks. Same screen, same handshake with the
@@ -53,6 +54,8 @@ ${VOICE_PLAIN_STATUS_SOURCE}
   const inExchange=()=>!connected||assistantSpeaking||sources.length>0||coreInFlight||farewellPending;
   const hearing=()=>Boolean(activeTurnId)&&Date.now()-lastTranscriptAt<3000;
 ${VOICE_QUIET_CLOSE_SOURCE}
+  const sayLast=(text,cause)=>{farewellPending=true;say(text,cause);setTimeout(stop,9000)};
+${VOICE_WAKE_SOURCE}
   function fail(stageName,error,httpStatus){if(failed||closed)return;if(connected&&unattended()){stop();return}if(!connected&&fallbackToOpenAI((stageName||currentStage)+': '+((error&&error.message)||'')))return;failed=true;const details=errorDetails(error);const failedStage=stageName||currentStage||'unknown';telemetry('error',{detailCode:failedStage,httpStatus,...details,sideEffects:0});post({type:'m8_diagnostic_error',stage:failedStage,details});retryEl.hidden=false;setStatus('No se pudo iniciar la voz','Revisa tu conexión e inténtalo de nuevo.')}
   // --- What Vorian says: only audio Vorian Core authorised is played. ---
   const stopPlayback=()=>{for(const s of sources){try{s.onended=null;s.stop()}catch{}}sources=[];nextPlayAt=0;assistantSpeaking=false};
@@ -62,7 +65,7 @@ ${VOICE_QUIET_CLOSE_SOURCE}
   // A greeting or the morning summary: Google says this text as it is.
   const say=(text,cause)=>{allowSpeech();telemetry('response_create',{detailCode:cause,responseHasAudio:true,sideEffects:0});send({clientContent:{turns:[{role:'user',parts:[{text:SAY+' '+text}]}],turnComplete:true}})};
   const answer=(call,presentation)=>{if(cancelledCalls.has(call.id)){telemetry('input_ignored',{detailCode:'tool_call_cancelled_by_provider',sideEffects:0});return}allowSpeech();send({toolResponse:{functionResponses:[{id:call.id,name:call.name,response:{core_presentation:presentation}}]}});telemetry('function_call_output',{detailCode:'ping_core_turn_output',coreKind:['response','plan','clarification','unsupported','error'].includes(presentation.kind)?presentation.kind:undefined,coreAnswer:safeText(presentation.authorizedText,800),sideEffects:0})};
-  const greet=()=>{if(greeted||closed||failed)return;greeted=true;micHeld=true;const briefing=typeof cfg?.briefing==='string'?cfg.briefing.trim().slice(0,1500):'';setTimeout(()=>{micHeld=false},briefing?45000:9000);const name=String((cfg&&cfg.firstName)||'').replace(/[^A-Za-zÀ-ÿ' -]/g,'').trim().slice(0,30);say(briefing||('Hola'+(name?' '+name:'')+', ¿cómo estás? ¿En qué te puedo ayudar hoy?'),briefing?'daily_briefing':'greeting')};
+  const greet=()=>{if(greeted||closed||failed)return;greeted=true;micHeld=true;const briefing=typeof cfg?.briefing==='string'?cfg.briefing.trim().slice(0,1500):'';setTimeout(()=>{micHeld=false},briefing?45000:9000);const name=String((cfg&&cfg.firstName)||'').replace(/[^A-Za-zÀ-ÿ' -]/g,'').trim().slice(0,30);const question=wakeQuestion();say(question||briefing||('Hola'+(name?' '+name:'')+', ¿cómo estás? ¿En qué te puedo ayudar hoy?'),question?'wake_question':briefing?'daily_briefing':'greeting')};
   // A goodbye said out loud: Vorian answers in one line, ends the voice once it has spoken and the app goes back to the chat list.
   const sayFarewell=(call,reason)=>{farewellPending=true;post({type:'farewell'});telemetry('voice_stage',{stage:'farewell_reason',detailCode:reason,sideEffects:0});telemetry('voice_stage',{stage:'farewell',detailCode:'closed_by_voice',sideEffects:0});const presentation={kind:'farewell',authorizedText:'Listo, hasta luego.'};if(call)answer(call,presentation);else say(presentation.authorizedText,'farewell');setTimeout(stop,6000)};
   // --- Vorian Core: the same brain as the chat. ---
@@ -94,10 +97,12 @@ ${VOICE_QUIET_CLOSE_SOURCE}
     telemetry('transcript_received',{turnId,transcript:safeText(selected,500),detailCode:usable(heard)?'input_transcription_selected_for_core':'provider_tool_input_fallback',sideEffects:0});
     // A TV, someone else in the room, or the person talking to somebody else: Vorian stays quiet and keeps listening.
     if(args?.intent==='not_for_vorian'){telemetry('input_ignored',{turnId,transcript:safeText(selected,500),detailCode:'not_addressed_to_vorian',sideEffects:0});if(call)send({toolResponse:{functionResponses:[{id:call.id,name:call.name,response:{core_presentation:{kind:'clarification',authorizedText:''}}}]}});stage('listening','Vorian está listo','Habla cuando quieras.',{detailCode:'not_addressed_to_vorian',sideEffects:0});return}
+    const wake=takeWake(selected);
+    if(wake&&wake.text){if(wake.end){farewellPending=true;setTimeout(stop,9000)}const presentation={kind:wake.end?'farewell':'response',authorizedText:wake.text};if(call)answer(call,presentation);else say(wake.text,'wake_answer');return}
     if(args?.intent==='end_conversation'||isVoiceFarewell(selected)){sayFarewell(call,args?.intent==='end_conversation'?'intent':'phrase');return}
     if(coreInFlight){telemetry('input_ignored',{turnId,detailCode:'core_turn_already_in_flight',sideEffects:0});return}
     coreInFlight=true;conversed=true;
-    try{await callCore(selected,call,turnId)}finally{coreInFlight=false}
+    try{await callCore((wake&&wake.ask)||selected,call,turnId)}finally{coreInFlight=false}
   }
   function onServerMessage(m){
     if(m.setupComplete){connected=true;telemetry('session_connected',{detailCode:'gemini_live',sideEffects:0});stage('session_connected','Vorian está escuchando','Habla cuando quieras.');stage('listening','Vorian está listo','Habla cuando quieras.');startMic();greet();return}
@@ -157,7 +162,7 @@ ${VOICE_QUIET_CLOSE_SOURCE}
     }catch(error){fail(currentStage,error,error?.httpStatus)}
   }
   function stop(){if(closed)return;closed=true;stopPlayback();try{if(ws)ws.close(1000)}catch{}releaseMedia();if(cfg)telemetry('session_closed',{sideEffects:0});setStatus('Conversación terminada','');post({type:'closed'})}
-  document.getElementById('stop').addEventListener('click',stop);document.getElementById('write').addEventListener('click',()=>{post({type:'write'});stop()});retryEl.addEventListener('click',()=>{post({type:'retry'});if(!window.ReactNativeWebView)location.reload()});window.addEventListener('beforeunload',stop);post({type:'webview_ready',protocolVersion:CONFIG_PROTOCOL});void start();
+  document.getElementById('stop').addEventListener('click',()=>{wakeTouched();stop()});document.getElementById('write').addEventListener('click',()=>{wakeTouched();post({type:'write'});stop()});retryEl.addEventListener('click',()=>{post({type:'retry'});if(!window.ReactNativeWebView)location.reload()});window.addEventListener('beforeunload',stop);post({type:'webview_ready',protocolVersion:CONFIG_PROTOCOL});void start();
 })();
 </script></body></html>`;
 

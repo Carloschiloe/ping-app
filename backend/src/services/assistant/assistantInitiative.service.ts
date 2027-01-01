@@ -57,14 +57,14 @@ export function greetingFor(hour: number): string {
 }
 
 /** The note that starts the summary turn: greeting by name, what is on, said to be heard. */
-export function summaryNote(input: { firstName: string | null; hour: number; evening: boolean; hasAgenda: boolean }): string {
+export function summaryNote(input: { firstName: string | null; hour: number; evening: boolean; hasAgenda: boolean; greeted?: boolean }): string {
     const hello = `${greetingFor(input.hour)}${input.firstName ? ` ${input.firstName}` : ''}`;
     const what = !input.hasAgenda
         ? 'No tiene nada pendiente: díselo con buen ánimo y ofrécele ayuda para organizar su día.'
         : input.evening
             ? 'Cuéntale lo que le queda para hoy, lo que tiene mañana y lo que quedó atrasado y sigue abierto.'
             : 'Cuéntale lo que tiene para hoy, con quién y a qué hora, y lo que quedó atrasado y sigue abierto.';
-    return `${INITIATIVE_NOTE_PREFIX} es la hora del resumen que el usuario eligió. Empieza con «${hello}». ${what} Sin proponer cambios todavía. ${SPOKEN_STYLE}`;
+    return `${INITIATIVE_NOTE_PREFIX} es la hora del resumen que el usuario eligió. ${input.greeted ? 'Ya lo saludaste y te dijo que sí quiere escucharlo: no saludes de nuevo, empieza directo.' : `Empieza con «${hello}».`} ${what} Sin proponer cambios todavía. ${SPOKEN_STYLE}`;
 }
 
 /** What the notification says: an invitation to hear the day, not the summary squeezed in. */
@@ -284,14 +284,14 @@ async function owedNotice(recipient: InitiativeRecipient, deps: InitiativeDeps):
  * counts as that day's summary, so the server does not send it again later;
  * when the summary already went out, a fresh one is told without saving it.
  */
-export async function briefingNow(recipient: InitiativeRecipient, deps: InitiativeDeps, persist: boolean): Promise<{ spoken: string }> {
+export async function briefingNow(recipient: InitiativeRecipient, deps: InitiativeDeps, persist: boolean, greeted = false): Promise<{ spoken: string }> {
     const { hour } = localHourAndMinute(deps.now, recipient.timezone);
     const localDate = localDateKey(deps.now, recipient.timezone);
     const evening = hour >= EVENING_SUMMARY_HOUR;
     const lastDay = evening ? localDateKey(new Date(deps.now.getTime() + 24 * 60 * 60 * 1000), recipient.timezone) : localDate;
     const until = localDayRangeToIso(undefined, lastDay, recipient.timezone)?.to;
     const hasAgenda = until ? await deps.hasAgendaUntil(recipient.userId, until) : true;
-    const note = summaryNote({ firstName: recipient.firstName ?? null, hour, evening, hasAgenda });
+    const note = summaryNote({ firstName: recipient.firstName ?? null, hour, evening, hasAgenda, greeted });
     const key = `daily_summary:${recipient.userId}:${localDate}`;
     const claimed = persist && await deps.claim(key, recipient.userId, 'daily_summary', localDate);
     try {
@@ -348,10 +348,10 @@ function recipientFromRow(row: any): InitiativeRecipient {
 }
 
 /** The summary for one person, now (the phone's alarm rang). */
-export async function briefingNowForUser(userId: string): Promise<{ spoken: string }> {
+export async function briefingNowForUser(userId: string, greeted = false): Promise<{ spoken: string }> {
     const { data, error } = await supabaseAdmin.from('profiles').select(RECIPIENT_COLUMNS).eq('id', userId).single();
     if (error || !data) throw new Error(`profiles: ${error?.message ?? 'not_found'}`);
-    return briefingNow(recipientFromRow(data), productionInitiativeDeps(), isAgentConversationTurnPersistenceEnabled());
+    return briefingNow(recipientFromRow(data), productionInitiativeDeps(), isAgentConversationTurnPersistenceEnabled(), greeted);
 }
 
 const MAX_LATE_ITEMS = 5;

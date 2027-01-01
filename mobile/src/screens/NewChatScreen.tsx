@@ -14,9 +14,8 @@ import {
 } from 'expo-contacts';
 import * as Linking from 'expo-linking';
 import { apiClient } from '../api/client';
-import { useConversations, useUpdateProfile } from '../api/queries';
-import { useAuth } from '../context/AuthContext';
-import { contactQuestions, mapDeviceContacts, markRegistered, normalizePhone, withKnownPeople, type DeviceContact } from '../utils/deviceContacts';
+import { useConversations } from '../api/queries';
+import { contactQuestions, mapDeviceContacts, markRegistered, withKnownPeople, type DeviceContact } from '../utils/deviceContacts';
 import { PING_PUBLIC_INVITE_URL, inviteMessage } from '../utils/pingInvitation';
 import { openLegal } from '../utils/legalLinks';
 import { colors, gradients, radius, space, themed } from '../design/tokens';
@@ -284,8 +283,6 @@ export default function NewChatScreen({ navigation }: any) {
                 </View>
             ) : null}
 
-            <MyNumber />
-
             {contactsLoading ? (
                 <View style={styles.centerState}>
                     <ActivityIndicator size="large" color={colors.accentBright} />
@@ -358,55 +355,6 @@ export default function NewChatScreen({ navigation }: any) {
 }
 
 /** Without a number in the account, nobody can recognise this person in their own address book. */
-function MyNumber() {
-    const { profile, refreshProfile } = useAuth();
-    const { mutateAsync: updateProfile, isPending } = useUpdateProfile();
-    const [number, setNumber] = useState('');
-    const [problem, setProblem] = useState<string | null>(null);
-    if (!profile || profile.phone) return null;
-
-    const save = async () => {
-        const phone = normalizePhone(number);
-        if (!phone) {
-            setProblem('Escríbelo completo, por ejemplo 9 1234 5678.');
-            return;
-        }
-        setProblem(null);
-        try {
-            await updateProfile({ phone });
-            await refreshProfile();
-        } catch (error: any) {
-            setProblem(error?.message || 'No se guardó. Inténtalo nuevamente.');
-        }
-    };
-
-    return (
-        <Glass style={styles.myNumber}>
-            <Text style={styles.name}>Agrega tu número</Text>
-            <Text style={styles.sub}>Así quienes te tienen en su agenda te encuentran en Vorian.</Text>
-            <View style={styles.myNumberRow}>
-                <TextInput
-                    style={[styles.searchInput, styles.myNumberInput]}
-                    placeholder="9 1234 5678"
-                    placeholderTextColor={colors.textFaint}
-                    selectionColor={colors.accent}
-                    value={number}
-                    onChangeText={setNumber}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    textContentType="telephoneNumber"
-                    accessibilityLabel="Tu número de teléfono"
-                />
-                <TouchableOpacity style={styles.contactAction} onPress={save} disabled={isPending} accessibilityRole="button">
-                    <LinearGradient colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                    <Text style={styles.chatActionText}>{isPending ? 'Guardando…' : 'Guardar'}</Text>
-                </TouchableOpacity>
-            </View>
-            {!!problem && <Text style={styles.myNumberProblem}>{problem}</Text>}
-        </Glass>
-    );
-}
-
 function EmptyIcon({ name }: { name: React.ComponentProps<typeof Ionicons>['name'] }) {
     return (
         <View style={styles.emptyIcon}>
@@ -445,10 +393,6 @@ const styles = themed(() => StyleSheet.create({
         marginTop: space.lg,
     },
     searchInput: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text },
-    myNumber: { marginHorizontal: space.lg, marginTop: space.md, padding: space.md, borderRadius: radius.md },
-    myNumberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: space.sm },
-    myNumberInput: { height: 42, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: colors.glassRaised },
-    myNumberProblem: { ...type.caption, color: colors.warning, marginTop: 6 },
     privacyNote: {
         flexDirection: 'row',
         alignItems: 'center',

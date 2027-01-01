@@ -26,6 +26,11 @@ object BriefingScheduler {
   const val NOTIFICATION_ID = 7303
   private const val ALARM_REQUEST = 7301
   private const val OPEN_REQUEST = 7302
+  private const val INSIST_REQUEST = 7304
+  const val INSIST_ACTION = "expo.modules.vorianalarm.INSIST"
+  private const val INSIST_MINUTES = 10
+  /** After the chosen time it insists this many times, then lets the person be. */
+  private const val MAX_INSISTS = 3
   const val BRIEFING_URL = "ping://briefing"
 
   fun save(context: Context, enabled: Boolean, hour: Int, minute: Int, days: List<Int>, title: String, body: String) {
@@ -61,6 +66,52 @@ object BriefingScheduler {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+  private fun insistPending(context: Context): PendingIntent =
+    PendingIntent.getBroadcast(
+      context,
+      INSIST_REQUEST,
+      Intent(context, BriefingAlarmReceiver::class.java).setAction(INSIST_ACTION),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+  private fun setAlarm(context: Context, alarmManager: AlarmManager, at: Long, pending: PendingIntent) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+      alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+    } else {
+      alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at, openPending(context)), pending)
+    }
+  }
+
+  /** It rang: 0 at the chosen time, then 1, 2, 3 as it insists. */
+  fun round(context: Context): Int =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("round", 0)
+
+  /**
+   * Rings again in ten minutes, unless someone attends it first. Set as soon as
+   * the alarm rings, so it does not depend on Vorian having managed to open.
+   */
+  fun insistLater(context: Context): Boolean {
+    val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return false
+    alarmManager.cancel(insistPending(context))
+    if (round(context) >= MAX_INSISTS) return false
+    setAlarm(context, alarmManager, System.currentTimeMillis() + INSIST_MINUTES * 60_000L, insistPending(context))
+    return true
+  }
+
+  fun rang(context: Context, insisting: Boolean) {
+    val round = if (insisting) round(context) + 1 else 0
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("round", round).commit()
+    dismiss(context)
+    ring(context)
+    insistLater(context)
+  }
+
+  /** Someone answered or closed it: no more insisting today. */
+  fun attended(context: Context) {
+    context.getSystemService(AlarmManager::class.java)?.cancel(insistPending(context))
+    dismiss(context)
+  }
+
   /** Next moment at hour:minute on one of the chosen days (0 = Sunday), or null. */
   fun nextTime(now: Calendar, hour: Int, minute: Int, days: Set<Int>): Long? {
     if (days.isEmpty()) return null
@@ -83,17 +134,16 @@ object BriefingScheduler {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return null
     alarmManager.cancel(alarmPending(context))
-    if (!prefs.getBoolean("enabled", false)) return null
+    if (!prefs.getBoolean("enabled", false)) {
+      alarmManager.cancel(insistPending(context))
+      return null
+    }
     val days = (prefs.getString("days", "") ?: "")
       .split(",")
       .mapNotNull { it.trim().toIntOrNull() }
       .toSet()
     val at = nextTime(Calendar.getInstance(), prefs.getInt("hour", 8), prefs.getInt("minute", 0), days) ?: return null
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-      alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarmPending(context))
-    } else {
-      alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at, openPending(context)), alarmPending(context))
-    }
+    setAlarm(context, alarmManager, at, alarmPending(context))
     return at
   }
 

@@ -124,7 +124,7 @@ describe("Google's live voice", () => {
         expect(html).toContain(`parts:[{text:SAY+' '+text}]`);
         // Speech not addressed to Vorian (TV, someone else, a phone call) is never sent to Vorian Core.
         expect(html).toContain("if(args?.intent==='not_for_vorian'){telemetry('input_ignored',{turnId,transcript:safeText(selected,500),detailCode:'not_addressed_to_vorian'");
-        expect(html.indexOf("args?.intent==='not_for_vorian'")).toBeLessThan(html.indexOf('await callCore(selected,call,turnId)'));
+        expect(html.indexOf("args?.intent==='not_for_vorian'")).toBeLessThan(html.indexOf('const wake=takeWake(selected)'));
         // Goodbyes by meaning or by phrase, as on the OpenAI page.
         expect(html).toContain("if(args?.intent==='end_conversation'||isVoiceFarewell(selected)){sayFarewell(");
         // Spending is reported as Google's.

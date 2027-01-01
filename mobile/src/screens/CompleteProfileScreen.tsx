@@ -12,15 +12,19 @@ import {
 import { useUpdateProfile } from '../api/queries';
 import { useAuth } from '../context/AuthContext';
 import { createRequestGate } from '../utils/authRegistration';
-import { getDisplayNameValidationError, normalizeDisplayName } from '../utils/profile';
+import { getDisplayNameValidationError, normalizeDisplayName, ownPhone } from '../utils/profile';
 import { signOutHere } from '../utils/signOut';
 import { night as colors } from '../design/tokens';
 import { fonts } from '../design/typography';
 
 export default function CompleteProfileScreen() {
-    const { user, refreshProfile } = useAuth();
+    const { user, profile, refreshProfile } = useAuth();
     const { mutateAsync: updateProfile } = useUpdateProfile();
-    const [fullName, setFullName] = useState('');
+    // Accounts from before the number was required already have a name.
+    const hasName = !!profile?.full_name?.trim();
+    const [fullName, setFullName] = useState(profile?.full_name ?? '');
+    const [phone, setPhone] = useState(profile?.phone ?? '');
+    const number = ownPhone(phone);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     const requestGate = useRef(createRequestGate());
@@ -36,20 +40,26 @@ export default function CompleteProfileScreen() {
             return;
         }
 
+        if (!number.phone) {
+            requestGate.current.finish();
+            setMessage(phone.trim() ? `Revisa tu celular. ${number.hint}` : 'Escribe tu celular.');
+            return;
+        }
+
         setMessage(null);
         setSaving(true);
         try {
-            await updateProfile({ full_name: normalizedName });
+            await updateProfile({ full_name: normalizedName, phone: number.phone });
             const refreshed = await refreshProfile();
-            if (!refreshed?.full_name) {
-                throw new Error('Profile refresh did not return a display name');
+            if (!refreshed?.full_name || !refreshed.phone) {
+                throw new Error('Profile refresh did not return the name and number');
             }
         } catch (error: any) {
             console.warn('[Onboarding] profile completion failed', {
                 name: error?.name || 'UnknownError',
                 status: typeof error?.status === 'number' ? error.status : null,
             });
-            setMessage('Tu nombre no se guardó. Inténtalo nuevamente.');
+            setMessage(error?.status >= 400 && error.status < 500 && error.message ? error.message : 'No se guardó. Revisa tu conexión e inténtalo nuevamente.');
         } finally {
             requestGate.current.finish();
             setSaving(false);
@@ -60,9 +70,9 @@ export default function CompleteProfileScreen() {
         <AuthScaffold condensedBrand>
             <View style={styles.intro}>
                 <Text style={styles.eyebrow}>ÚLTIMO PASO</Text>
-                <Text style={styles.title}>¿Cómo te llamas?</Text>
+                <Text style={styles.title}>{hasName ? 'Agrega tu celular' : 'Tu nombre y tu celular'}</Text>
                 <Text style={styles.description}>
-                    Así Vorian te saluda y tus contactos te reconocen en las conversaciones.
+                    Con tu número, quienes te tienen en su agenda te encuentran en Vorian.
                 </Text>
             </View>
 
@@ -92,11 +102,30 @@ export default function CompleteProfileScreen() {
                     textContentType="name"
                     maxLength={100}
                     editable={!saving}
-                    autoFocus
-                    returnKeyType="done"
-                    onSubmitEditing={handleContinue}
+                    autoFocus={!hasName}
                     accessibilityLabel="Nombre visible"
                 />
+
+                <Text style={styles.label}>Celular</Text>
+                <AuthField
+                    icon="call-outline"
+                    placeholder="9 1234 5678"
+                    value={phone}
+                    onChangeText={(value) => {
+                        setPhone(value);
+                        if (message) setMessage(null);
+                    }}
+                    keyboardType="phone-pad"
+                    autoComplete="tel"
+                    textContentType="telephoneNumber"
+                    maxLength={22}
+                    editable={!saving}
+                    autoFocus={hasName}
+                    returnKeyType="done"
+                    onSubmitEditing={handleContinue}
+                    accessibilityLabel="Celular"
+                />
+                <Text style={[styles.phoneHint, !!number.phone && styles.phoneReady]} accessibilityLiveRegion="polite">{number.hint}</Text>
 
                 {!!message && <AuthMessage tone="error">{message}</AuthMessage>}
 
@@ -108,7 +137,7 @@ export default function CompleteProfileScreen() {
                 />
 
                 <Text style={styles.optional}>
-                    La foto y el teléfono son opcionales y podrás agregarlos después.
+                    ¿Tu número es de otro país? Escríbelo con + y su código.
                 </Text>
 
                 <Pressable
@@ -173,6 +202,8 @@ const styles = StyleSheet.create({
     },
     email: { color: colors.success, fontSize: 12, fontFamily: fonts.semibold, flexShrink: 1 },
     label: { color: colors.text, fontSize: 13, fontFamily: fonts.semibold, marginBottom: 8, marginLeft: 2 },
+    phoneHint: { fontFamily: fonts.regular, color: colors.textSoft, fontSize: 13, lineHeight: 18, marginTop: -4, marginBottom: 12, marginLeft: 2 },
+    phoneReady: { color: colors.success, fontFamily: fonts.semibold },
     optional: { fontFamily: fonts.regular, color: colors.textSoft, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 15 },
     signOut: {
         flexDirection: 'row',

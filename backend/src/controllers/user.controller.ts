@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { supabaseAdmin } from '../lib/supabaseAdmin';
 import { getSharedProfileIds } from '../utils/authz';
-import { normalizeFullNameInput, normalizePhoneInput } from '../utils/profileValidation';
+import { normalizeFullNameInput, normalizeOwnPhoneInput, normalizePhoneInput } from '../utils/profileValidation';
 import { createContactProof } from '../utils/contactDiscovery';
 
 export function serializeContactMatch(
@@ -129,7 +129,9 @@ export const updateProfile = async (req: Request, res: Response): Promise<void> 
 
         if (full_name !== undefined) updates.full_name = normalizeFullNameInput(full_name);
         if (avatar_url !== undefined) updates.avatar_url = avatar_url;
-        if (phone !== undefined) updates.phone = normalizePhoneInput(phone);
+        // Required in every account: it can be changed, not taken away.
+        const ownPhone = phone === undefined ? null : normalizeOwnPhoneInput(phone);
+        if (ownPhone) updates.phone = ownPhone;
 
         if (Object.keys(updates).length === 0) {
             res.status(400).json({ error: 'No hay cambios de perfil para guardar' });

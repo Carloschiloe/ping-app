@@ -10,8 +10,11 @@ type EventSubscription = { remove(): void };
 type VorianAlarmNative = {
     configureBriefing(enabled: boolean, hour: number, minute: number, days: number[], title: string, body: string): number | null;
     releaseLockScreen(): void;
-    // Next installer on: the alarm keeps ringing until Vorian is in view.
+    // App 1.0.10 and later: it rings until Vorian is about to talk, and insists if nobody answers.
     dismissBriefing?(): void;
+    briefingRound?(): number;
+    insistBriefing?(): boolean;
+    briefingAttended?(): void;
     canUseFullScreen(): boolean;
     openFullScreenSettings(): void;
     setVoiceShortcut(): boolean;
@@ -49,6 +52,20 @@ export function configureBriefingAlarm(input: { enabled: boolean; hour: number; 
 
 export function dismissBriefingAlarm(): void {
     try { native?.dismissBriefing?.(); } catch { /* not ringing */ }
+}
+
+/** How many times the alarm has insisted today; null when this app cannot insist. */
+export function briefingRound(): number | null {
+    try { return native?.briefingRound?.() ?? null; } catch { return null; }
+}
+
+/** Nobody answered: it rings again ten minutes from now. */
+export function insistBriefing(): void {
+    try { native?.insistBriefing?.(); } catch { /* it was already set when it rang */ }
+}
+
+export function briefingAttended(): void {
+    try { native?.briefingAttended?.(); } catch { /* nothing to cancel */ }
 }
 
 export function releaseLockScreen(): void {

@@ -4,7 +4,7 @@ import * as Linking from 'expo-linking';
 import { publicPingSurface } from '../api/agentSurfaceAdapter';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { dismissBriefingAlarm, setVoiceShortcut } from '../../modules/vorian-alarm';
+import { setVoiceShortcut } from '../../modules/vorian-alarm';
 import { syncBriefingAlarm } from '../utils/briefingAlarm';
 
 // Ways into the live voice from outside the app:
@@ -43,7 +43,6 @@ export function openVoiceFromLink(
             return;
         }
         settled?.();
-        if (kind === 'briefing') dismissBriefingAlarm();
         try {
             if (kind === 'driving') {
                 nav.navigate('Driving');
