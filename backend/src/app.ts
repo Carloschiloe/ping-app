@@ -20,7 +20,7 @@ import { waitlistRouter } from './waitlist/waitlist.routes';
 import { AUTH_CONFIRM_PAGE, AUTH_CONFIRM_PATH, AUTH_CONFIRM_SCRIPT, AUTH_CONFIRM_SCRIPT_PATH } from './legal/authConfirm';
 import { legacyMediaUrls } from './middleware/legacyMediaUrls';
 import { adminRouter } from './admin/admin.routes';
-import { firstNameOf, invitePage } from './legal/invite';
+import { androidAssetLinks, firstNameOf, invitePage } from './legal/invite';
 import { verifyInviteLinkToken } from './utils/inviteLink';
 import { supabaseAdmin } from './lib/supabaseAdmin';
 import { captureFailedResponses } from './services/appTelemetry.service';
@@ -97,6 +97,11 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 // so the app can connect the two people; the plain one is for older links.
 // WhatsApp reads the page's title for the preview. Nothing here is private.
 const isAndroid = (req: express.Request) => /android/i.test(req.get('user-agent') ?? '');
+// Android asks for this once, to let invitation links open Vorian itself.
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.json(androidAssetLinks());
+});
 app.get('/invite', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.type('html').send(invitePage({ firstName: null, token: null, android: isAndroid(req) }));

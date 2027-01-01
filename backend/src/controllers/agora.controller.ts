@@ -11,6 +11,7 @@ import { assertCallConversationParticipant, assertCallInConversation, assertConv
 import { groupOf } from '../services/groupName.service';
 import { serializeForInlineScript } from '../utils/inlineScript';
 import { sendRealtimeBroadcast } from '../utils/realtimeBroadcast';
+import { ringsByItself } from '../utils/appVersion';
 
 /** Names by call number. Without them the call still works, only unlabelled. */
 async function callPeople(conversationId: string): Promise<Record<string, string>> {
@@ -304,6 +305,67 @@ export const notifyCall = async (req: Request, res: Response): Promise<void> => 
         console.error('[Agora Controller] notifyCall failed:', error);
         const statusCode = error instanceof AppError ? error.statusCode : 500;
         res.status(statusCode).json({ error: statusCode === 500 ? 'Unable to notify call participants' : error.message });
+    }
+};
+
+/**
+ * The caller hung up before anyone answered: the phones that ring by
+ * themselves (app 1.0.10 and later) stop and show «Llamada perdida». Older
+ * apps are not told: they only showed a notice, and would not understand this.
+ */
+export const endCall = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const callerId = req.user!.id;
+        const callId = req.body?.callId;
+        if (typeof callId !== 'string' || !/^[0-9a-f-]{36}$/i.test(callId)) {
+            res.status(400).json({ error: 'callId is required' });
+            return;
+        }
+        const { data: call } = await supabaseAdmin
+            .from('calls').select('id, conversation_id, meta').eq('id', callId).maybeSingle();
+        const meta = (call?.meta ?? {}) as { callerId?: string; callType?: string };
+        if (!call || meta.callerId !== callerId) {
+            res.status(404).json({ error: 'Call not found' });
+            return;
+        }
+        await assertConversationParticipant(callerId, call.conversation_id);
+
+        const [{ data: members }, { data: caller }, group] = await Promise.all([
+            supabaseAdmin.from('conversation_participants').select('user_id').eq('conversation_id', call.conversation_id).neq('user_id', callerId),
+            supabaseAdmin.from('profiles').select('full_name, email').eq('id', callerId).single(),
+            groupOf(call.conversation_id),
+        ]);
+        const others = (members || []).map((member: any) => member.user_id as string);
+        const [{ data: profiles }, { data: installs }] = others.length === 0 ? [{ data: [] }, { data: [] }] : await Promise.all([
+            supabaseAdmin.from('profiles').select('id, expo_push_token').in('id', others).not('expo_push_token', 'is', null),
+            supabaseAdmin.from('app_installs').select('user_id, app_version, last_seen').in('user_id', others).order('last_seen', { ascending: false }),
+        ]);
+        const versions = new Map<string, string | null>();
+        for (const install of (installs || []) as Array<{ user_id: string; app_version: string | null }>) {
+            if (!versions.has(install.user_id)) versions.set(install.user_id, install.app_version);
+        }
+        const messages = (profiles || [])
+            .filter((profile: any) => ringsByItself(versions.get(profile.id)))
+            .map((profile: any) => ({
+                to: profile.expo_push_token as string,
+                priority: 'high' as const,
+                // A phone that was off still learns that someone called.
+                ttl: 24 * 60 * 60,
+                data: {
+                    type: 'call_ended',
+                    conversationId: call.conversation_id,
+                    callId,
+                    callType: meta.callType === 'video' ? 'video' : 'voice',
+                    callerName: caller?.full_name || caller?.email?.split('@')[0] || 'Alguien',
+                    ...(group ? { isGroup: true, groupName: group.name } : {}),
+                },
+            }));
+        if (messages.length > 0) await NotificationService.sendPushNotifications(messages);
+        res.status(200).json({ ok: true, notified: messages.length });
+    } catch (error: any) {
+        console.error('[Agora Controller] endCall failed', { code: error?.code });
+        const statusCode = error instanceof AppError ? error.statusCode : 500;
+        res.status(statusCode).json({ error: statusCode === 500 ? 'Unable to end the call' : error.message });
     }
 };
 

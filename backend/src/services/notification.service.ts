@@ -3,8 +3,9 @@ import { supabaseAdmin } from '../lib/supabaseAdmin';
 
 interface PushMessage {
     to: string | string[];
-    title: string;
-    body: string;
+    /** Without title and body nothing is shown: only Vorian receives it. */
+    title?: string;
+    body?: string;
     data?: any;
     sound?: 'default' | null;
     /** Android channel (its sound and vibration), e.g. «calls». */
@@ -42,7 +43,7 @@ function normalizeMessages(messages: PushMessage | PushMessage[]): ExpoPushMessa
                 title: message.title,
                 body: message.body,
                 data: message.data,
-                sound: message.sound === undefined ? 'default' : message.sound,
+                ...(message.title || message.body ? { sound: message.sound === undefined ? 'default' as const : message.sound } : {}),
                 ...(message.channelId ? { channelId: message.channelId } : {}),
                 ...(message.categoryId ? { categoryId: message.categoryId } : {}),
                 // Otherwise Android holds the notice while the phone rests.

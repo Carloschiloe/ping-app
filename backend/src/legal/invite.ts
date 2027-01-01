@@ -7,6 +7,20 @@ import { MARK } from './home';
 
 const ANDROID_PACKAGE = 'com.carloschiloe.ping';
 
+/**
+ * Public fingerprint of the key that signs the installer. Google Play signs
+ * again with a key of its own: add that one here when Vorian is published there.
+ */
+const SIGNING_CERTIFICATES = [
+    '9E:E8:A5:91:98:E9:01:AF:2D:55:1F:96:73:BA:4B:78:38:DA:5F:D6:56:28:CD:B2:10:C6:8D:DF:6C:5E:32:7D',
+];
+
+/** Tells Android that vorian.app and the installed Vorian belong together. */
+export const androidAssetLinks = () => [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: SIGNING_CERTIFICATES },
+}];
+
 const escapeHtml = (value: string) =>
     value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
