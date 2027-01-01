@@ -60,6 +60,7 @@ describe('driving mode: short spoken answers', () => {
     it('ending the mode by voice', () => {
         expect(readAnswer('termina el modo conducir').kind).toBe('stop_mode');
         expect(readAnswer('Vorian, ya llegué').kind).toBe('stop_mode');
+        expect(readAnswer('ya llegué a la casa').kind).toBe('stop_mode');
     });
 });
 
