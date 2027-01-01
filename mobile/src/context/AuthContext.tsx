@@ -100,7 +100,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const nextProfile = (data || null) as AuthProfile | null;
         setProfile((shown) => (JSON.stringify(shown) === JSON.stringify(nextProfile) ? shown : nextProfile));
         saveProfile(userId, nextProfile);
-        setProfileComplete(!!nextProfile?.full_name?.trim());
+        setProfileComplete(!!nextProfile?.full_name?.trim() && !!nextProfile.phone);
         return nextProfile;
     }, []);
 

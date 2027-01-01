@@ -5,7 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { getDisplayNameValidationError, normalizeDisplayName, normalizeOptionalPhone } from '../../utils/profile';
+import { getDisplayNameValidationError, normalizeDisplayName, ownPhone } from '../../utils/profile';
 import { uploadPrivateProfileAvatar, uploadPrivateProfileCover } from '../../lib/privateFiles';
 
 import { colors, themed } from '../../design/tokens';
@@ -82,6 +82,12 @@ export function EditProfileSheet({
             return;
         }
 
+        const number = ownPhone(phone);
+        if (!number.phone) {
+            Alert.alert('Revisa tu celular', number.hint);
+            return;
+        }
+
         setSaving(true);
         try {
             // First save avatar if changed
@@ -122,7 +128,7 @@ export function EditProfileSheet({
             }
 
             // Then save text data
-            await onSaveProfile(normalizedName, normalizeOptionalPhone(phone) || '');
+            await onSaveProfile(normalizedName, number.phone);
             onClose();
         } catch (e: any) {
             Alert.alert('Error', e.message || 'No se pudo actualizar el perfil');
@@ -205,15 +211,18 @@ export function EditProfileSheet({
                             onChangeText={setFullName}
                         />
 
-                        <Text style={[styles.fieldLabel, { color: colors.textFaint, marginTop: 16 }]}>Teléfono</Text>
+                        <Text style={[styles.fieldLabel, { color: colors.textFaint, marginTop: 16 }]}>Celular</Text>
                         <TextInput
                             style={[styles.input, { backgroundColor: colors.glassRaised, color: colors.text, borderColor: colors.glassBorder }]}
-                            placeholder="+56912345678"
+                            placeholder="9 1234 5678"
                             placeholderTextColor={colors.textFaint}
                             value={phone}
                             onChangeText={setPhone}
                             keyboardType="phone-pad"
+                            maxLength={22}
+                            accessibilityLabel="Celular"
                         />
+                        <Text style={[styles.phoneHint, { color: ownPhone(phone).phone ? colors.success : colors.textSoft }]}>{ownPhone(phone).hint}</Text>
                     </View>
                 </TouchableOpacity>
             </TouchableOpacity>
@@ -234,6 +243,7 @@ const styles = themed(() => StyleSheet.create({
         paddingTop: 12,
         ...sheetSurface,
     },
+    phoneHint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, marginTop: 6 },
     handle: {
         alignSelf: 'center',
         width: 36,

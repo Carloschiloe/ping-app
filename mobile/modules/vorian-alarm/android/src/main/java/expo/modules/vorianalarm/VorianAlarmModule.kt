@@ -73,6 +73,17 @@ class VorianAlarmModule : Module() {
       BriefingScheduler.scheduleNext(context)?.toDouble()
     }
 
+    /** Vorian is in view and about to say the summary: the alarm stops ringing. */
+    Function("dismissBriefing") { BriefingScheduler.dismiss(context) }
+
+    /** How many times it has insisted today, and whether it will again if nobody answers. */
+    Function("briefingRound") { BriefingScheduler.round(context) }
+
+    /** Nobody answered: ten minutes from now. False when it already insisted enough. */
+    Function("insistBriefing") { BriefingScheduler.insistLater(context) }
+
+    Function("briefingAttended") { BriefingScheduler.attended(context) }
+
     /** The summary is over: Vorian no longer shows over the lock screen. */
     Function("releaseLockScreen") {
       BriefingScheduler.dismiss(context)

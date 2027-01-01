@@ -23,6 +23,9 @@ export function voiceLinkKind(url: string | null | undefined): 'briefing' | 'voi
 }
 
 const LINK_WAIT_MS = 5000;
+// The alarm can open Vorian behind a locked screen: the summary waits for the
+// person as long as the alarm's own notice does (BriefingScheduler.kt).
+const BRIEFING_WAIT_MS = 10 * 60_000;
 
 export function openVoiceFromLink(
     navigationRef: any,
@@ -82,7 +85,7 @@ export function useVoiceLinks(navigationRef: any, linkUsed: RefObject<boolean>) 
             if (kind) {
                 receivedLink = true;
                 pending = kind;
-                expiresAt = Date.now() + LINK_WAIT_MS;
+                expiresAt = Date.now() + (kind === 'briefing' ? BRIEFING_WAIT_MS : LINK_WAIT_MS);
                 flush();
             }
         };

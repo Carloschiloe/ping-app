@@ -23,8 +23,8 @@ describe('Call notices reach the phone as calls', () => {
         expect(sent[0]).toMatchObject({ channelId: 'calls', categoryId: 'incoming_call', priority: 'high', ttl: 45, sound: 'default' });
     });
 
-    it('leaves a normal message as it was', async () => {
+    it('a normal message arrives at once, also while the phone rests', async () => {
         await NotificationService.sendPushNotifications({ to: 'ExponentPushToken[x]', title: 't', body: 'b', data: { conversationId: 'c' } });
-        expect(sent[0]).toEqual({ to: 'ExponentPushToken[x]', title: 't', body: 'b', data: { conversationId: 'c' }, sound: 'default' });
+        expect(sent[0]).toEqual({ to: 'ExponentPushToken[x]', title: 't', body: 'b', data: { conversationId: 'c' }, sound: 'default', priority: 'high' });
     });
 });

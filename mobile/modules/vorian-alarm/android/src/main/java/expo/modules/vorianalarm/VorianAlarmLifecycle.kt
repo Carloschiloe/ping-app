@@ -40,7 +40,7 @@ class VorianAlarmLifecycleListener : ReactActivityLifecycleListener {
 
   private fun handle(activity: Activity, intent: Intent?) {
     if (intent?.data?.toString() != BriefingScheduler.BRIEFING_URL) return
-    BriefingScheduler.dismiss(activity)
+    // Not silenced here: behind a locked screen nobody would hear anything.
     VorianActivity.showOverLockScreen(activity, true)
   }
 }

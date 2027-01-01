@@ -7,7 +7,7 @@ import android.content.Intent
 /** The alarm went off: ring, light the screen, and set the next one. */
 class BriefingAlarmReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
-    BriefingScheduler.ring(context)
+    BriefingScheduler.rang(context, intent?.action == BriefingScheduler.INSIST_ACTION)
     BriefingScheduler.scheduleNext(context)
   }
 }

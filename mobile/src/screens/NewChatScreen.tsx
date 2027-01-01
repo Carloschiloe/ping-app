@@ -14,7 +14,8 @@ import {
 } from 'expo-contacts';
 import * as Linking from 'expo-linking';
 import { apiClient } from '../api/client';
-import { mapDeviceContacts, type DeviceContact } from '../utils/deviceContacts';
+import { useConversations } from '../api/queries';
+import { contactQuestions, mapDeviceContacts, markRegistered, withKnownPeople, type DeviceContact } from '../utils/deviceContacts';
 import { PING_PUBLIC_INVITE_URL, inviteMessage } from '../utils/pingInvitation';
 import { openLegal } from '../utils/legalLinks';
 import { colors, gradients, radius, space, themed } from '../design/tokens';
@@ -37,6 +38,8 @@ export default function NewChatScreen({ navigation }: any) {
     const [busyContactId, setBusyContactId] = useState<string | null>(null);
     const [matchingContacts, setMatchingContacts] = useState(false);
     const [discoveryWarning, setDiscoveryWarning] = useState<string | null>(null);
+    const { data: conversations } = useConversations();
+    const everyone = useMemo(() => withKnownPeople(deviceContacts, conversations), [deviceContacts, conversations]);
 
     // Android's permission prompt only comes after the person has read, on
     // this screen, what Ping does with their contacts (Google Play's
@@ -81,30 +84,11 @@ export default function NewChatScreen({ navigation }: any) {
 
             try {
                 const matchedUsers: RegisteredContact[] = [];
-                for (let index = 0; index < contacts.length; index += 200) {
-                    const batch = contacts.slice(index, index + 200);
-                    const result = await apiClient.post('/users/sync-contacts', {
-                        phones: Array.from(new Set(
-                            batch.map((contact) => contact.phone).filter(Boolean)
-                        )),
-                        emails: Array.from(new Set(
-                            batch.map((contact) => contact.email).filter(Boolean)
-                        )),
-                    });
+                for (const question of contactQuestions(contacts)) {
+                    const result = await apiClient.post('/users/sync-contacts', question);
                     matchedUsers.push(...(result.users || []));
                 }
-                const matchesByPhone = new Map<string, RegisteredContact>();
-                const matchesByEmail = new Map<string, RegisteredContact>();
-                for (const user of matchedUsers) {
-                    if (user.phone) matchesByPhone.set(user.phone, user);
-                    if (user.email) matchesByEmail.set(user.email.toLowerCase(), user);
-                }
-
-                setDeviceContacts(contacts.map((contact) => ({
-                    ...contact,
-                    registered: (contact.phone ? matchesByPhone.get(contact.phone) : undefined)
-                        || (contact.email ? matchesByEmail.get(contact.email) : undefined),
-                })));
+                setDeviceContacts(markRegistered(contacts, matchedUsers));
             } catch (error: any) {
                 console.warn('[Contacts] Remote matching failed', {
                     name: error?.name || 'UnknownError',
@@ -165,6 +149,10 @@ export default function NewChatScreen({ navigation }: any) {
     };
 
     const openRegisteredContact = async (contact: DeviceContact) => {
+        if (contact.conversationId) {
+            navigation.replace('Chat', { conversationId: contact.conversationId, otherUser: contact.registered });
+            return;
+        }
         if (!contact.registered?.contactProof) return;
         setBusyContactId(contact.id);
         try {
@@ -207,16 +195,17 @@ export default function NewChatScreen({ navigation }: any) {
 
     const filteredContacts = useMemo(() => {
         const normalizedQuery = query.trim().toLocaleLowerCase('es');
-        if (!normalizedQuery) return deviceContacts;
+        if (!normalizedQuery) return everyone;
         const digits = query.replace(/\D/g, '');
-        return deviceContacts.filter((contact) =>
+        return everyone.filter((contact) =>
             contact.name.toLocaleLowerCase('es').includes(normalizedQuery)
+            || !!contact.registered?.full_name?.toLocaleLowerCase('es').includes(normalizedQuery)
             || (!!digits && !!contact.phone && contact.phone.replace(/\D/g, '').includes(digits))
             || (!!contact.email && contact.email.includes(normalizedQuery))
         );
-    }, [deviceContacts, query]);
+    }, [everyone, query]);
 
-    const registeredCount = deviceContacts.filter((contact) => !!contact.registered).length;
+    const registeredCount = everyone.filter((contact) => !!contact.registered).length;
 
     const renderContact = ({ item, index }: { item: DeviceContact; index: number }) => {
         const isRegistered = !!item.registered;
@@ -238,7 +227,7 @@ export default function NewChatScreen({ navigation }: any) {
                     </LinearGradient>
                     <View style={styles.info}>
                         <Text style={styles.name} numberOfLines={1}>{label}</Text>
-                        <Text style={styles.sub} numberOfLines={1}>{item.phone || item.email}</Text>
+                        <Text style={styles.sub} numberOfLines={1}>{item.phone || item.email || 'Ya conversan en Vorian'}</Text>
                     </View>
                     {isBusy ? (
                         <ActivityIndicator size="small" color={colors.accentBright} />
@@ -316,7 +305,7 @@ export default function NewChatScreen({ navigation }: any) {
                 <>
                     <Text style={styles.sectionLabel}>
                         {matchingContacts
-                            ? `${deviceContacts.length} CONTACTOS · COMPROBANDO QUIÉN USA PING…`
+                            ? `${deviceContacts.length} CONTACTOS · COMPROBANDO QUIÉN USA VORIAN…`
                             : `${registeredCount} EN VORIAN · ${deviceContacts.length} CONTACTOS`}
                     </Text>
                     {discoveryWarning ? (
@@ -365,6 +354,7 @@ export default function NewChatScreen({ navigation }: any) {
     );
 }
 
+/** Without a number in the account, nobody can recognise this person in their own address book. */
 function EmptyIcon({ name }: { name: React.ComponentProps<typeof Ionicons>['name'] }) {
     return (
         <View style={styles.emptyIcon}>

@@ -18,6 +18,15 @@ export function normalizeFullNameInput(value: unknown): string {
     return normalized;
 }
 
+/** The person's own number: in Chile, a complete mobile. */
+export function normalizeOwnPhoneInput(value: unknown): string | null {
+    const phone = normalizePhoneInput(value);
+    if (phone?.startsWith('+56') && !/^\+569\d{8}$/.test(phone)) {
+        throw new AppError('El celular chileno tiene 9 números y empieza con 9, por ejemplo 9 1234 5678', 400);
+    }
+    return phone;
+}
+
 export function normalizePhoneInput(value: unknown): string | null {
     if (value === null || value === '') return null;
     if (typeof value !== 'string') {

@@ -45,7 +45,8 @@ function normalizeMessages(messages: PushMessage | PushMessage[]): ExpoPushMessa
                 sound: message.sound === undefined ? 'default' : message.sound,
                 ...(message.channelId ? { channelId: message.channelId } : {}),
                 ...(message.categoryId ? { categoryId: message.categoryId } : {}),
-                ...(message.priority ? { priority: message.priority } : {}),
+                // Otherwise Android holds the notice while the phone rests.
+                priority: message.priority ?? 'high',
                 ...(message.ttl !== undefined ? { ttl: message.ttl } : {}),
             });
         });

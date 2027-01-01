@@ -304,7 +304,7 @@ describe('M8 live voice environment boundary', () => {
         expect(html).toContain("if(event.type==='response.audio.delta'||event.type==='response.output_audio_transcript.delta'||event.type==='response.output_audio.delta'){if(!coreResultReady){telemetry('error',{detailCode:'audio_before_core_result'");
         expect(html).toContain("const selectedInput=await chooseCoreInput(providerInput,turnId)");
         expect(html).toContain("const wasPendingPlaybackInterruption=pendingPlaybackInterruption");
-        expect(html).toContain("await callCore(selectedInput,event.call_id,turnId)");
+        expect(html).toContain("await callCore((wake&&wake.ask)||selectedInput,event.call_id,turnId)");
         expect(html).toContain("if(event.type==='session.closed'){closed=true;clearPending();telemetry('session_closed'");
     });
 

@@ -184,7 +184,7 @@ export const apiClient = {
         }, options.timeoutMs);
         if (!response.ok) {
             const error = await response.json().catch(() => ({}));
-            throw new Error(error.error || `Error PATCH ${url}`);
+            throw new ApiError(error.error || `Error PATCH ${url}`, response.status, false);
         }
         return response.json();
     },

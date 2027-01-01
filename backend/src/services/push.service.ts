@@ -171,6 +171,8 @@ export const sendPushWithAcceptance = async (pushToken: string, title: string, b
         const [ticket] = await expo.sendPushNotificationsAsync([{
             to: pushToken,
             sound: 'default',
+            // Without this Android holds it until the phone is picked up.
+            priority: 'high',
             title,
             body,
             ...(data ? { data } : {}),

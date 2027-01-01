@@ -44,7 +44,7 @@ vi.mock('../src/utils/appTelemetry', () => ({ sayHello: async () => undefined })
 vi.mock('../src/utils/drivingAccount', () => ({ setDrivingAccount: () => undefined }));
 
 const ana = { access_token: 'a', refresh_token: 'r', user: { id: 'ana' } };
-const profile = { id: 'ana', full_name: 'Ana', email: '', avatar_url: null, phone: null };
+const profile = { id: 'ana', full_name: 'Ana', email: '', avatar_url: null, phone: '+56912345678' };
 const never = new Promise<never>(() => undefined);
 const settle = async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); };
 let provider: any;

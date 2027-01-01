@@ -3,6 +3,7 @@
 // idempotent self-chat while semantic dialogue scope remains Core-owned.
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { wakeWords, type WakeWords } from '../utils/briefingAlarm';
 import { ReportSheet, type ReportTarget } from '../components/safety/ReportSheet';
 import {
     View, Text, TextInput, TouchableOpacity, FlatList, ScrollView,
@@ -95,7 +96,9 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
     const localInteractionRef = useRef(false);
 
     const queryClient = useQueryClient();
-    const { user } = useAuth();
+    const { user, profile } = useAuth();
+    const firstNameRef = useRef(profile?.full_name);
+    useEffect(() => { firstNameRef.current = profile?.full_name; }, [profile?.full_name]);
     const { data: commitments } = useCommitmentsDashboard();
     // Only when the person opened Vorian by hand: a voice opened by the alarm
     // or by «Hola Vorian» can be over a locked phone, where nothing private shows.
@@ -143,20 +146,25 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
         setLiveVoiceVisible(true);
     }, [briefingAt, route.params?.briefing, liveVoiceEnabled, liveVoiceVisible]);
     // The summary alarm rang: ask Vorian for the day, then open the voice to say it.
+    const [wake, setWake] = useState<WakeWords | undefined>(undefined);
     const briefingRequestAt = route.params?.briefingRequestAt;
     const lastBriefingRequestRef = useRef<number | undefined>(undefined);
+    const talkingRef = useRef(liveVoiceVisible);
+    useEffect(() => { talkingRef.current = liveVoiceVisible; }, [liveVoiceVisible]);
     useEffect(() => {
         if (!briefingRequestAt || briefingRequestAt === lastBriefingRequestRef.current || !liveVoiceEnabled) return;
         lastBriefingRequestRef.current = briefingRequestAt;
         let alive = true;
         const open = (spoken?: string) => {
-            if (!alive) return;
+            // The same summary may have been opened from its notice meanwhile.
+            if (!alive || talkingRef.current) return;
             setPendingBriefing(spoken);
+            setWake(wakeWords(firstNameRef.current));
             voiceEntryRef.current = true;
             setLiveVoiceVisible(true);
         };
         const timeout = setTimeout(() => open(undefined), 12_000);
-        apiClient.post('/agent/briefing', {})
+        apiClient.post('/agent/briefing', { greeted: true })
             .then((result: any) => { clearTimeout(timeout); open(typeof result?.spoken === 'string' ? result.spoken : undefined); })
             .catch(() => { clearTimeout(timeout); open(undefined); });
         return () => { alive = false; clearTimeout(timeout); };
@@ -179,6 +187,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
         releaseLockScreen();
         // Said once; tapping "Hablar" later starts a normal conversation.
         setPendingBriefing(undefined);
+        setWake(undefined);
         // A voice session can confirm actions this chat never saw.
         invalidateCommitmentViews(queryClient, { includeAgreementProposals: true, includeAgentTurns: true });
         // Saying goodbye out loud ends at the chat list, wherever the voice was opened from.
@@ -715,6 +724,7 @@ export default function AgentPreviewScreen({ navigation, route }: AgentCoreScree
                 instant={voiceEntryRef.current}
                 conversationId={historyConversationId}
                 briefing={pendingBriefing}
+                wake={wake}
                 onClose={closeLiveVoice}
                 important={openedByHand && voiceEntryRef.current ? important : undefined}
                 onOpenPending={(item) => { pendingTargetRef.current = item; }}

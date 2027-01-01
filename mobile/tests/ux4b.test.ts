@@ -5,7 +5,7 @@
 /// <reference types="jest" />
 import { describe, expect, it } from 'vitest';
 
-import { getDisplayNameValidationError, normalizeDisplayName, normalizeOptionalPhone } from '../src/utils/profile';
+import { getDisplayNameValidationError, normalizeDisplayName, ownPhone } from '../src/utils/profile';
 
 // ─── Focus Mode Helpers (mirrors ProfileScreen logic) ──────────────────────────
 
@@ -37,9 +37,9 @@ describe('UX-4B.1: Profile — normalización de nombre', () => {
         expect(getDisplayNameValidationError('Ana')).toBeNull();
     });
 
-    it('normalizes optional phone', () => {
-        expect(normalizeOptionalPhone('+56 9 1234 5678')).toBe('+56912345678');
-        expect(normalizeOptionalPhone('')).toBeNull();
+    it('asks for a complete phone', () => {
+        expect(ownPhone('+56 9 1234 5678').phone).toBe('+56912345678');
+        expect(ownPhone('').phone).toBeNull();
     });
 });
 
