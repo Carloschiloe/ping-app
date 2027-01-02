@@ -42,6 +42,14 @@ describe('invitation page', () => {
         expect(html).not.toMatch(/\bPing\b/);
     });
 
+    it('offers the short video after the button, and not when the link expired', () => {
+        const html = invitePage({ firstName: 'Carlos', token: null, android: true });
+        expect(html.indexOf('/landing/conoce-vorian.mp4')).toBeGreaterThan(html.indexOf('Abrir Vorian'));
+        expect(html).toContain('preload="none"');
+        expect(html).not.toContain('autoplay');
+        expect(invitePage({ firstName: null, token: null, android: true, expired: true })).not.toContain('<video');
+    });
+
     it('opens the app through an intent on Android, falling back to the page', () => {
         const link = appLinkFor('T'.repeat(48), true);
         expect(link).toBe(`intent://invite?token=${'T'.repeat(48)}#Intent;scheme=ping;package=com.carloschiloe.ping;S.browser_fallback_url=${encodeURIComponent(`https://vorian.app/invite/${'T'.repeat(48)}`)};end`);
@@ -77,6 +85,14 @@ describe('GET /invite pages', () => {
         const html = await res.text();
         expect(html).toContain('Te invitaron a Vorian');
         expect(html).not.toMatch(/\bPing\b/);
+    });
+
+    it('serves the video in parts, as phones ask for it', async () => {
+        const res = await fetch(`${baseUrl}/landing/conoce-vorian.mp4`, { headers: { range: 'bytes=0-99' } });
+        expect(res.status).toBe(206);
+        expect(res.headers.get('content-type')).toBe('video/mp4');
+        expect((await res.arrayBuffer()).byteLength).toBe(100);
+        expect((await fetch(`${baseUrl}/landing/conoce-vorian-poster.webp`)).status).toBe(200);
     });
 
     it('a broken link shows a page, not an error', async () => {
