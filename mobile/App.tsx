@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AppState, AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ConnectionNotice } from './src/components/ConnectionNotice';
+import { ErrorScreen } from './src/components/ErrorScreen';
 import { UpdateNotice } from './src/components/UpdateNotice';
 import LockScreen from './src/components/LockScreen';
 import NetInfo from '@react-native-community/netinfo';
@@ -40,7 +41,9 @@ function AccountQueries() {
     const client = useAccountQueryClient(user?.id);
     return (
         <QueryClientProvider client={client}>
-            <AppContent />
+            <ErrorScreen>
+                <AppContent />
+            </ErrorScreen>
             <React.Fragment key={`${user?.id ?? 'signed-out'}:${look}`}>
                 <ConfirmHost />
             </React.Fragment>

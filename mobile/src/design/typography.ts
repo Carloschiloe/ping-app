@@ -32,12 +32,13 @@ export const type = themed(() => scale(colors));
 export const nightType = scale(night);
 
 export function useDesignFonts() {
-    const [loaded] = useFonts({
+    const [loaded, error] = useFonts({
         PlusJakartaSans_400Regular,
         PlusJakartaSans_500Medium,
         PlusJakartaSans_600SemiBold,
         PlusJakartaSans_700Bold,
         PlusJakartaSans_800ExtraBold,
     });
-    return loaded;
+    // Without its letters Vorian opens with the phone's own: never a blank screen.
+    return loaded || !!error;
 }

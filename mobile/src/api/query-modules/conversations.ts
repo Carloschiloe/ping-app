@@ -114,7 +114,8 @@ export const useConversations = () => {
 
     return useQuery({
         queryKey: ['conversations'],
-        queryFn: () => apiClient.get('/conversations'),
+        // Said out loud: the list comes inside an object, it is not the list itself.
+        queryFn: (): Promise<{ conversations?: any[] }> => apiClient.get('/conversations'),
         staleTime: 5_000,
         refetchOnMount: true,
         refetchOnReconnect: 'always',
