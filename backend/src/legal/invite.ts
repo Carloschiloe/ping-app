@@ -50,7 +50,14 @@ export function invitePage(input: { firstName: string | null; token: string | nu
         : `<h1>${title}</h1>
   <p class="lead">${lead}</p>
   <a class="open" href="${escapeHtml(appLinkFor(input.token, input.android))}">Abrir Vorian</a>
-  <p class="hint">Si todavía no tienes Vorian, instálala, crea tu cuenta y vuelve a tocar este enlace.</p>`;
+  <p class="hint">Si todavía no tienes Vorian, instálala, crea tu cuenta y vuelve a tocar este enlace.</p>
+  <section class="film">
+    <h2>Mira lo que hace, en 24 segundos</h2>
+    <video controls playsinline preload="none" poster="/landing/conoce-vorian-poster.webp" width="540" height="960" aria-label="Video: conoce Vorian">
+      <source src="/landing/conoce-vorian.mp4" type="video/mp4">
+      <a href="/landing/conoce-vorian.mp4">Ver el video</a>
+    </video>
+  </section>`;
     return `<!doctype html>
 <html lang="es">
 <head>
@@ -77,6 +84,10 @@ export function invitePage(input: { firstName: string | null; token: string | nu
     .open { display: block; padding: 15px 18px; border-radius: 16px; color: #fff; font-weight: 700; text-decoration: none;
       background: linear-gradient(180deg, #4f93f7, #1d4ed8); box-shadow: 0 10px 26px rgba(29,78,216,0.35), inset 0 1px 0 rgba(255,255,255,0.35); }
     .hint { margin: 18px 0 0; font-size: 13px; color: #93a3ba; line-height: 1.5; }
+    .film { margin-top: 28px; padding-top: 24px; border-top: 1px solid rgba(200,215,235,0.16); }
+    .film h2 { margin: 0 0 16px; font-size: 17px; font-weight: 600; }
+    .film video { display: block; width: min(100%, 270px); height: auto; aspect-ratio: 9 / 16; margin: 0 auto; border-radius: 22px; background: #16295a;
+      border: 1px solid rgba(200,215,235,0.28); box-shadow: 0 18px 44px rgba(4,10,28,0.45); }
   </style>
 </head>
 <body><main>
