@@ -38,8 +38,8 @@ export default function NewChatScreen({ navigation }: any) {
     const [busyContactId, setBusyContactId] = useState<string | null>(null);
     const [matchingContacts, setMatchingContacts] = useState(false);
     const [discoveryWarning, setDiscoveryWarning] = useState<string | null>(null);
-    const { data: conversations } = useConversations();
-    const everyone = useMemo(() => withKnownPeople(deviceContacts, conversations), [deviceContacts, conversations]);
+    const { data: chats } = useConversations();
+    const everyone = useMemo(() => withKnownPeople(deviceContacts, chats?.conversations), [deviceContacts, chats]);
 
     // Android's permission prompt only comes after the person has read, on
     // this screen, what Ping does with their contacts (Google Play's
